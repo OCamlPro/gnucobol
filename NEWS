@@ -132,6 +132,11 @@ NEWS - user visible changes				-*- outline -*-
    this has no effect on calculations it can create problems on
    later binary comparison of the field as well as on group MOVEs
 
+** OPEN OUTPUT no longer empties a SEQUENTIAL, LINE SEQUENTIAL or RELATIVE
+   file when it is refused because the file is in use (status 61), and
+   UNLOCK (as well as COMMIT and ROLLBACK) no longer releases the file-level
+   lock taken at OPEN, which is now held until CLOSE
+
 ** #918: COB_LS_VALIDATE (io status 09 and 71) were partial broken
 
 ** #948: Comparison with HIGH-VALUE in presence of collating sequences
