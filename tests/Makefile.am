@@ -69,7 +69,9 @@ testsuite_sources = \
 	testsuite.src/data_pointer.at \
 	testsuite.src/backcomp.at \
 	testsuite.src/numeric-dump.cob \
-	testsuite.src/numeric-display.cob
+	testsuite.src/numeric-display.cob \
+	testsuite.src/file-sharing.cob \
+	testsuite.src/file-sharing-2.cob
 
 testsuite_manual_sources = \
 	testsuite.src/run_manual_screen.at

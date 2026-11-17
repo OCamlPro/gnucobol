@@ -201,6 +201,9 @@ CB_CONFIG_BOOLEAN (cb_device_mnemonics, "device-mnemonics",
 CB_CONFIG_BOOLEAN (cb_xml_parse_xmlss, "xml-parse-xmlss",
 	"XML PARSE XMLSS")
 
+CB_CONFIG_BOOLEAN (cb_output_sharing_all_exclusive, "output-sharing-all-exclusive",
+	_("OPEN OUTPUT with SHARING WITH ALL OTHER is exclusive"))
+
 CB_CONFIG_BOOLEAN (cb_areacheck, "areacheck",
 	_("check contents of Area A (when reference format supports Area A enforcement),\n"
 	  "                         enabled checks include:\n"

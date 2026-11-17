@@ -1,4 +1,11 @@
 
+2026-12-14  David Declerck <david.declerck@ocamlpro.com>
+
+	* parser.y (sharing_option): pass all SHARING options to the runtime
+	* config.def, typeck.c (cb_emit_open): new dialect option
+	  output-sharing-all-exclusive, passing SHARING WITH NO OTHER for
+	  OPEN OUTPUT with SHARING WITH ALL OTHER
+
 2026-12-12  David Declerck <david.declerck@ocamlpro.com>
 
 	* parser.y (collating_sequence_clause, collating_sequence_clause_key,

@@ -1,4 +1,8 @@
 
+2026-12-14  David Declerck <david.declerck@ocamlpro.com>
+
+	* *.conf: new option output-sharing-all-exclusive, enabled in mf-strict
+
 2026-11-17  Simon Sobisch <simonsobisch@gnu.org>
 
 	* runtime.cfg: document new "unsafe" runtime file handling (disabling

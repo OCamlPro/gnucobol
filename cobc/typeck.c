@@ -13436,6 +13436,13 @@ cb_emit_open (cb_tree file, cb_tree mode, cb_tree sharing)
 			sharing = cb_int0;
 		}
 	}
+	/* As per MF, OUTPUT with SHARING WITH ALL OTHER is exclusive */
+	if (cb_output_sharing_all_exclusive
+	 && open_mode == COB_OPEN_OUTPUT
+	 && CB_INTEGER_P (sharing)
+	 && CB_INTEGER (sharing)->val == COB_SHARE_ALL_OTHER) {
+		sharing = cb_int (COB_SHARE_NO_OTHER);
+	}
 
 	/* TODO: replace sharing with tree containing a string constant
 	         (defines in common.h / codegen like COB_OPEN_I_O) */
