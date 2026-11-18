@@ -21,10 +21,12 @@
        FILE-CONTROL.
            SELECT F ASSIGN "shared.dat"
               ORGANIZATION IS @ORGANIZATION@
+              @KEY@
               LOCK MODE IS MANUAL
               FILE STATUS IS FS.
            SELECT G ASSIGN "shared.dat"
               ORGANIZATION IS @ORGANIZATION@
+              @KEY2@
               LOCK MODE IS MANUAL
               FILE STATUS IS GS.
        DATA DIVISION.

@@ -21,6 +21,7 @@
        FILE-CONTROL.
            SELECT F ASSIGN "shared.dat"
               ORGANIZATION IS @ORGANIZATION@
+              @KEY@
               @CLAUSES@
               FILE STATUS IS FS.
        DATA DIVISION.

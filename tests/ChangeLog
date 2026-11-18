@@ -11,6 +11,8 @@
 	  output-sharing-all-exclusive
 	* testsuite.src/file-sharing.cob, testsuite.src/file-sharing-2.cob,
 	  Makefile.am: new templates for the file sharing tests
+	* testsuite.src/run_file.at: add file sharing tests for INDEXED files
+	  and remove the expected failure of the former ones
 
 2026-11-23  Simon Sobisch <simonsobisch@gnu.org>
 

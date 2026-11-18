@@ -1,6 +1,7 @@
 
 2026-12-14  David Declerck <david.declerck@ocamlpro.com>
 
+	* runtime.cfg: document DB_HOME
 	* *.conf: new option output-sharing-all-exclusive, enabled in mf-strict
 
 2026-11-17  Simon Sobisch <simonsobisch@gnu.org>
