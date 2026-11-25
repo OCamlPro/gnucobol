@@ -14965,14 +14965,19 @@ cb_emit_string (cb_tree items, cb_tree into, cb_tree pointer)
 /* UNLOCK statement */
 
 void
-cb_emit_unlock (cb_tree ref)
+cb_emit_unlock (cb_tree ref, cb_tree unlock_file)
 {
 	cb_tree	file;
 
 	file = cb_ref (ref);
 	if (file != cb_error_node) {
-		cb_emit (CB_BUILD_FUNCALL_2 ("cob_unlock_file",
-			 file, CB_FILE(file)->file_status));
+		if (unlock_file == cb_int1) {
+			cb_emit (CB_BUILD_FUNCALL_2 ("cob_unlock_file",
+				 file, CB_FILE(file)->file_status));
+		} else {
+			cb_emit (CB_BUILD_FUNCALL_2 ("cob_unlock_records",
+				 file, CB_FILE(file)->file_status));
+		}
 		current_statement->file = file;
 	}
 }

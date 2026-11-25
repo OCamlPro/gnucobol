@@ -13,6 +13,7 @@
 	  Makefile.am: new templates for the file sharing tests
 	* testsuite.src/run_file.at: add file sharing tests for INDEXED files
 	  and remove the expected failure of the former ones
+	* testsuite.src/syn_file.at: add test for LOCK and UNLOCK statements
 
 2026-11-23  Simon Sobisch <simonsobisch@gnu.org>
 

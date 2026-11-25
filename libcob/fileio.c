@@ -6567,8 +6567,9 @@ indexed_rewrite (cob_file *f, const int opt)
 }
 
 
+/* Release the record locks of the file */
 static void
-cob_file_unlock (cob_file *f)
+cob_file_unlock_records (cob_file *f)
 {
 	if (COB_FILE_SPECIAL(f)) {
 		return;
@@ -6593,7 +6594,6 @@ cob_file_unlock (cob_file *f)
 #if	defined(WITH_DB)
 				if (bdb_env != NULL) {
 					unlock_record (f);
-					unlock_file (f);
 				}
 #else
 				struct indexfile	*fh = f->file;
@@ -6603,6 +6603,63 @@ cob_file_unlock (cob_file *f)
 #endif
 		}
 	}
+}
+
+/* UNLOCK file-name FILE */
+static void
+cob_file_unlock (cob_file *f)
+{
+	cob_file_unlock_records (f);
+
+#if 1 /* Release the file-level lock established at OPEN time,
+	 as opposed to a temporary lock */
+	if (COB_FILE_SPECIAL(f)
+	 || f->open_mode == COB_OPEN_CLOSED
+	 || f->open_mode == COB_OPEN_LOCKED
+	 || f->organization == COB_ORG_SORT) {
+		return;
+	}
+	if (f->organization != COB_ORG_INDEXED) {
+#ifndef	WITH_SEQRA_EXTFH
+		if (f->fd >= 0
+		 && !(f->lock_mode & COB_FILE_EXCLUSIVE)
+		 && (f->share_mode & COB_SHARE_ACTIVE)) {
+#ifdef	HAVE_FCNTL
+			struct flock	lock;
+			struct stat	st;
+
+			f->share_mode = (unsigned char)(f->share_mode & ~COB_SHARE_ACTIVE);
+			memset ((void *)&lock, 0, sizeof (struct flock));
+			lock.l_type = F_UNLCK;
+			lock.l_whence = SEEK_SET;
+			lock.l_start = 0;
+			lock.l_len = 0;
+			fcntl (f->fd, F_SETLK, &lock);
+			/* That dropped the locks of the other file connectors too */
+			if (fstat (f->fd, &st) == 0) {
+				share_restore_locks (f, &st);
+			}
+#elif defined _WIN32
+			HANDLE		h = (HANDLE)_get_osfhandle (f->fd);
+			unsigned int	i;
+
+			f->share_mode = (unsigned char)(f->share_mode & ~COB_SHARE_ACTIVE);
+			if (h != INVALID_HANDLE_VALUE) {
+				for (i = 0; i < COB_SHARE_NUM_LOCKS; i++) {
+					share_unlock (h, i);
+				}
+			}
+#endif
+		}
+#endif
+	} else {
+#if	defined(WITH_DB) && !defined(WITH_INDEX_EXTFH)
+		if (f->file && bdb_env != NULL) {
+			unlock_file (f);
+		}
+#endif
+	}
+#endif
 }
 
 /* Global functions */
@@ -6714,10 +6771,19 @@ cob_file_free (cob_file **pfl, cob_file_key **pky)
 }
 
 
+/* UNLOCK file-name FILE */
 void
 cob_unlock_file (cob_file *f, cob_field *fnstatus)
 {
 	cob_file_unlock (f);
+	save_status (f, fnstatus, COB_STATUS_00_SUCCESS);
+}
+
+/* UNLOCK file-name [RECORDS] */
+void
+cob_unlock_records (cob_file *f, cob_field *fnstatus)
+{
+	cob_file_unlock_records (f);
 	save_status (f, fnstatus, COB_STATUS_00_SUCCESS);
 }
 
@@ -7511,7 +7577,7 @@ cob_commit (void)
 
 	for (l = file_cache; l; l = l->next) {
 		if (l->file) {
-			cob_file_unlock (l->file);
+			cob_file_unlock_records (l->file);
 		}
 	}
 }
@@ -7523,7 +7589,7 @@ cob_rollback (void)
 
 	for (l = file_cache; l; l = l->next) {
 		if (l->file) {
-			cob_file_unlock (l->file);
+			cob_file_unlock_records (l->file);
 		}
 	}
 }
@@ -11335,7 +11401,7 @@ org_handling:
 		break;
 
 	case OP_UNLOCK_REC:
-		cob_unlock_file (f, fs);
+		cob_unlock_records (f, fs);
 		update_file_to_fcd (f, fcd, fnstatus);
 		break;
 

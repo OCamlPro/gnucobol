@@ -5,6 +5,12 @@
 	* config.def, typeck.c (cb_emit_open): new dialect option
 	  output-sharing-all-exclusive, passing SHARING WITH NO OTHER for
 	  OPEN OUTPUT with SHARING WITH ALL OTHER
+	* parser.y (unlock_body, lock_statement): add UNLOCK file-name FILE
+	  and the LOCK statement (not implemented yet)
+	* parser.y (_close_option, _open_option, with_lock): prefer the LOCK
+	  phrase over the LOCK statement
+	* typeck.c (cb_emit_unlock): call cob_unlock_file for UNLOCK FILE,
+	  cob_unlock_records otherwise
 
 2026-12-12  David Declerck <david.declerck@ocamlpro.com>
 

@@ -2607,7 +2607,7 @@ extern void		cb_emit_stop_thread (cb_tree);
 
 extern void		cb_emit_string (cb_tree, cb_tree, cb_tree);
 
-extern void		cb_emit_unlock (cb_tree);
+extern void		cb_emit_unlock (cb_tree, cb_tree);
 
 extern void		cb_emit_unstring (cb_tree, cb_tree, cb_tree, cb_tree,
 					  cb_tree);

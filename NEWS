@@ -54,6 +54,9 @@ NEWS - user visible changes				-*- outline -*-
 ** support the COLLATING SEQUENCE clause on indexed files
    (currently only with the BDB backend)
 
+** the LOCK statement is now parsed, but not implemented yet;
+   UNLOCK file-name FILE is now recognized
+
 ** cobc now checks for binary and multi-byte encoded files and early exit
    parsing those; the error output for format errors (for example invalid
    indicator column) is now limited to 5 per source file

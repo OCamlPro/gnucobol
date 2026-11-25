@@ -3663,6 +3663,7 @@ current_super_class (void) {
 %nonassoc INSPECT
 %nonassoc INVOKE
 %nonassoc JSON
+%nonassoc LOCK
 %nonassoc MERGE
 %nonassoc MODIFY
 %nonassoc MOVE
@@ -12219,6 +12220,7 @@ statement:
 | invoke_statement
 | json_generate_statement
 | json_parse_statement
+| lock_statement
 | merge_statement
 | modify_statement
 | move_statement
@@ -13599,9 +13601,10 @@ close_files:
 ;
 
 _close_option:
-  /* empty */			{ $$ = cb_int (COB_CLOSE_NORMAL); }
+  /* empty */ %prec SHIFT_PREFER	{ $$ = cb_int (COB_CLOSE_NORMAL); }
 | _with NO REWIND		{ $$ = cb_int (COB_CLOSE_NO_REWIND); }
-| _with LOCK			{ $$ = cb_int (COB_CLOSE_LOCK); }
+| LOCK				{ $$ = cb_int (COB_CLOSE_LOCK); }
+| WITH LOCK			{ $$ = cb_int (COB_CLOSE_LOCK); }
 | reel_or_unit			{ $$ = cb_int (COB_CLOSE_UNIT); }
 | reel_or_unit _for REMOVAL	{ $$ = cb_int (COB_CLOSE_UNIT_REMOVAL); }
 | reel_or_unit _with NO REWIND		{ $$ = cb_int (COB_CLOSE_UNIT); }	/* PENDING */
@@ -15966,6 +15969,19 @@ _with_detail:
 | _with DETAIL			{ $$ = cb_int0; }
 ;
 
+/* LOCK statement */
+
+lock_statement:
+  LOCK
+  {
+	begin_statement (STMT_LOCK_FILE, 0);
+  }
+  _file file_name
+  {
+	CB_PENDING ("LOCK statement");
+  }
+;
+
 /* MERGE statement */
 
 merge_statement:
@@ -16136,7 +16152,7 @@ _open_sharing:
 ;
 
 _open_option:
-  /* empty */			{ $$ = NULL; }
+  /* empty */ %prec SHIFT_PREFER	{ $$ = NULL; }
 | lock_allowing		{ $$ = $1; }
 | open_option_sequential { $$ = NULL; }
 /* note: RM/COBOL allow lock together with the other options,
@@ -16151,7 +16167,9 @@ _open_option:
 ;
 
 lock_allowing:
-  _with_for open_lock_option	{ $$ = $2; }
+  open_lock_option		{ $$ = $1; }
+| WITH open_lock_option		{ $$ = $2; }
+| FOR open_lock_option		{ $$ = $2; }
 | ALLOWING allowing_option	{ $$ = $2; }
 ;
 
@@ -16574,7 +16592,7 @@ retry_options:
 ;
 
 _extended_with_lock:
-  /* empty */	{ $$ = NULL; }
+  /* empty */ %prec SHIFT_PREFER	{ $$ = NULL; }
 | extended_with_lock
 ;
 
@@ -16776,7 +16794,7 @@ rewrite_body:
 ;
 
 _with_lock:
-  /* empty */
+  /* empty */ %prec SHIFT_PREFER
   {
 	$$ = NULL;
   }
@@ -16784,7 +16802,11 @@ _with_lock:
 ;
 
 with_lock:
-  _with LOCK
+  LOCK
+  {
+	$$ = cb_int1;
+  }
+| WITH LOCK
   {
 	$$ = cb_int1;
   }
@@ -17767,17 +17789,22 @@ unlock_statement:
 ;
 
 unlock_body:
-  file_name _records
+  file_name unlock_option
   {
 	if (CB_VALID_TREE ($1)) {
 		if (CB_FILE (cb_ref ($1))->organization == COB_ORG_SORT) {
 			cb_error_x (CB_TREE (current_statement),
 				    _("UNLOCK invalid for SD files"));
 		} else {
-			cb_emit_unlock ($1);
+			cb_emit_unlock ($1, $2);
 		}
 	}
   }
+;
+
+unlock_option:
+  _records			{ $$ = cb_int0; }
+| TOK_FILE _records		{ $$ = cb_int1; }
 ;
 
 /* UNSTRING statement */
@@ -21119,6 +21146,7 @@ verb:
 | INITIATE
 | INSPECT
 | INQUIRE
+| LOCK
 | MERGE
 | MODIFY
 | MOVE
@@ -21340,7 +21368,6 @@ _up:		| UP ;
 _when:		| WHEN ;
 _when_set_to:	| WHEN SET TO ;
 _with:		| WITH ;
-_with_for:	| WITH | FOR ;
 
 _exception:	  %prec SHIFT_PREFER | EXCEPTION ;
 
