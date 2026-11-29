@@ -69,7 +69,6 @@
    /* Force symbol exports */
 #define	COB_LIB_EXPIMP
 #include "common.h"
-
 #include "cobgetopt.h"
 
 /* internal definition start */
@@ -555,7 +554,7 @@ cob_getopt_long_long (const int argc, char *const *argv, const char *optstring,
     optstring++;
 
   if (optstring[0] == ':')
-    print_errors = 0;  
+    print_errors = 0;
 
   /* Test whether ARGV[optind] points to a non-option argument.  */
 #define NONOPTION_P (argv[optind][0] != '-' || argv[optind][1] == '\0')
