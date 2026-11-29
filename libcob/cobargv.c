@@ -61,7 +61,7 @@ Boston, MA 02110-1301, USA.  */
 #define	COB_LIB_EXPIMP
 
 #include "coblocal.h"
-#include <cobgetopt.h>
+#include "cobgetopt.h"
 #include <ctype.h>
 /*
 
