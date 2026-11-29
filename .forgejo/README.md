@@ -20,7 +20,8 @@ change into Forgejo, and removing it would stop this CI and the sync.
   branch of `github.com/OCamlPro/gnucobol` and of the GitHub repository
   of the customers (not forced; each push is skipped while its secrets
   are not set).
-- `workflows/sync-svn.yml`: every 6 hours, and by hand (Actions, "Sync
+- `workflows/sync-svn.yml` (the copy that runs is the one of the
+  branch `meta`, see below): every 6 hours, and by hand (Actions, "Sync
   with SVN", "Run workflow"), merges the branches that the SVN mirror
   pushes to `github.com/OCamlPro/gnucobol` into the gitside branches of
   Forgejo: `master` into `gitside-master`, `gnucobol-3.x` into
@@ -37,8 +38,11 @@ SVN --(existing mirror)--> GitHub master, gnucobol-3.x
 ```
 
 Forgejo runs a `schedule:` from the default branch of the repository
-only: `sync-svn.yml` must be in that branch (today
-`gitside-gnucobol-3.x`).
+only, and shows the "Run workflow" button of the workflows of that
+branch only. The default branch is `meta`, a branch without code (it
+describes the branches of the repository): the copy of `sync-svn.yml`
+that runs is the one of `meta`. The copy in the gitside branches is not
+run any more; a change to the sync goes to `meta`.
 
 ## Secrets (Forgejo, repository settings, Actions, Secrets)
 
