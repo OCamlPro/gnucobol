@@ -4334,6 +4334,83 @@ $COBCRUN_DIRECT ./caller], [0], [], [])
 AT_CLEANUP
 
 
+AT_SETUP([library visibility via COB_LOAD_VISIBILITY])
+AT_KEYWORDS([runmisc dynamic_linking COB_LOAD_VISIBILITY dlsym])
+
+AT_DATA([visibility_target.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. visibility_target.
+       PROCEDURE DIVISION.
+           DISPLAY "COBOL module called"
+           GOBACK.
+])
+
+AT_DATA([caller.c], [
+#include <stdio.h>
+#include <stdlib.h>
+#include <dlfcn.h>
+#include <libcob.h>
+
+typedef int (*cobol_program_fn)(void);
+
+int main (int argc, char **argv) {
+    cobol_program_fn program;
+    void *symbol;
+    const char *error;
+
+    cob_init (argc, argv);
+
+    /* Let libcob load the module using the configured visibility. */
+    program = (cobol_program_fn) cob_resolve ("visibility_target");
+    if (!program) {
+        fprintf (stderr, "Failed to resolve visibility_target.\n");
+        cob_tidy ();
+        return EXIT_FAILURE;
+    }
+    program ();
+
+    /* Look in the global scope, not through the module's own handle. */
+    dlerror ();
+    symbol = dlsym (RTLD_DEFAULT, "visibility_target");
+    error = dlerror ();
+
+    puts (!error && symbol
+          ? "Target globally visible"
+          : "Target not globally visible");
+
+    cob_tidy ();
+    return EXIT_SUCCESS;
+}
+])
+
+AT_CHECK([$COMPILE_MODULE visibility_target.cob], [0], [], [])
+AT_CHECK([$COMPILE -ldl caller.c], [0], [], [], [
+   echo "compilation / linking failed, skipping rest of group"
+   AT_SKIP_IF([:])
+])
+
+AT_CHECK([COB_LOAD_VISIBILITY=GLOBAL \
+$COBCRUN_DIRECT ./caller], [0],
+[COBOL module called
+Target globally visible
+], [])
+
+AT_CHECK([COB_LOAD_VISIBILITY=LOCAL_PREFERRED \
+$COBCRUN_DIRECT ./caller], [0],
+[COBOL module called
+Target not globally visible
+], [])
+
+AT_CHECK([COB_LOAD_VISIBILITY=LOCAL_ONLY \
+$COBCRUN_DIRECT ./caller], [0],
+[COBOL module called
+Target not globally visible
+], [])
+
+
+AT_CLEANUP
+
+
 AT_SETUP([isolated resolve / exec with parallel threads])
 AT_KEYWORDS([runmisc COB_LOAD_VISIBILITY COB_PRE_LOAD COB_PHYSICAL_CANCEL
 cob_resolve cob_cancel cob_tidy dlmopen pthread])
@@ -4346,7 +4423,6 @@ cob_resolve cob_cancel cob_tidy dlmopen pthread])
 # The test also contains an alternative C11 implementation that may be needed
 # for portability in the future.
 
-
 AT_DATA([caller.c], [
 #define _GNU_SOURCE
 #include <stdio.h>
@@ -4354,10 +4430,10 @@ AT_DATA([caller.c], [
 #include <dlfcn.h>   /* For dynamic library loading */
 #include <libcob.h>
 
-#if defined (USE_PTHREAD)
-#include <pthread.h>
-#elif defined (USE_C11_THREADS)
+#if defined (USE_C11_THREADS)
 #include <threads.h>
+#else
+#include <pthread.h>
 #endif
 
 #if defined (__SANITIZE_ADDRESS__)
@@ -4429,14 +4505,7 @@ callCobol () {
     RESOLVE_SYMBOL (cob_tidy, cob_tidy_fn);
     cob_init (0, NULL);
 
-
-#if defined(USE_PTHREAD) || defined(USE_C11_THREADS)
-    iteration = 0;
-#else
-    iteration = 1; /* Unthreaded test does not interact with COB_PHYSICAL_CANCEL */
-#endif
-
-    for (; iteration < 2; iteration++) {
+    for (iteration = 0; iteration < 2; iteration++) {
         /* Resolve prog every iteration due to cancellation: 
            physical cancellation unloads prog if it is not preloaded. */
         program = cob_resolve ("prog");
@@ -4456,37 +4525,28 @@ callCobol () {
 }
 
 /* Thread function wrapper around `callCobol` */
-
-#if defined (USE_PTHREAD)
+#if defined (USE_C11_THREADS)
+static int threadFunction (void *arg)
+{
+    (void) arg;
+    return callCobol ();
+}
+#else
 static void *threadFunction (void *arg)
 {
     int *result = arg;
     *result = callCobol ();
     return NULL;
 }
-#elif defined (USE_C11_THREADS)
-static int threadFunction (void *arg)
-{
-    (void) arg;
-    return callCobol ();
-}
 #endif
 
 /* Main function */
-int main (int argc, char **argv)
-{
-#if !defined(USE_PTHREAD) && !defined(USE_C11_THREADS)
-    /* dlmopen test with no threads */
-    (void) argc;
-    (void) argv;
-    return callCobol ();
-#else
-
+int main (int argc, char **argv) {
 #define NUM_THREADS 2
-#if defined (USE_PTHREAD)
-    pthread_t threads[[NUM_THREADS]];
-#else
+#if defined (USE_C11_THREADS)
     thrd_t threads[[NUM_THREADS]];
+#else
+    pthread_t threads[[NUM_THREADS]];
 #endif
     int results[[NUM_THREADS]];
     int i;
@@ -4505,10 +4565,10 @@ int main (int argc, char **argv)
 
     /* Create multiple threads */
     for (i = 0; i < NUM_THREADS; i++) {
-#if defined (USE_PTHREAD)
-        int thread_created = pthread_create (&threads[[i]], NULL, threadFunction, &results[[i]]) == 0;
-#else
+#if defined (USE_C11_THREADS)
         int thread_created = thrd_create (&threads[[i]], threadFunction, NULL) == thrd_success;
+#else
+        int thread_created = pthread_create (&threads[[i]], NULL, threadFunction, &results[[i]]) == 0;      
 #endif
         if (!thread_created) {
             fprintf (stderr, "Main thread: Failed to create thread %d.\n", i);
@@ -4520,10 +4580,10 @@ int main (int argc, char **argv)
     }
     /* Wait for all threads to finish */
     for (j = 0; j < i; j++) {
-#if defined (USE_PTHREAD)
-        int thread_joined = pthread_join (threads[[j]], NULL) == 0;
-#else
+#if defined (USE_C11_THREADS)
         int thread_joined = thrd_join (threads[[j]], &results[[j]]) == thrd_success;
+#else
+        int thread_joined = pthread_join (threads[[j]], NULL) == 0;
 #endif
         if (!thread_joined) {
             fprintf (stderr, "Main thread: Failed to join thread %d.\n", j);
@@ -4535,7 +4595,6 @@ int main (int argc, char **argv)
     }
     cob_tidy ();
     return result;
-#endif
 }
 ])
 
@@ -4558,6 +4617,8 @@ AT_CHECK([$COMPILE -ldl -lpthread caller.c], [0], [], [], [
    echo "C compilation / linking failed, skipping rest of group"
    AT_SKIP_IF([:])
 ])
+
+AT_CHECK([$COMPILE_MODULE thread_sleep.cob], [0], [], [])
 
 AT_DATA([prog.cob], [
        IDENTIFICATION DIVISION.
@@ -4596,28 +4657,9 @@ AT_DATA([preloaded.cob], [
            GOBACK.
 ])
 
-AT_CHECK([$COMPILE_MODULE preloaded.cob], [0], [], [])
+AT_CHECK([$COMPILE_MODULE -o preloaded.$COB_MODULE_EXT preloaded.cob], [0], [], [])
 
-# Unthreaded basic dlmopen test
-AT_CHECK([$COMPILE -ldl caller.c], [0], [], [], [
-   echo "C compilation / linking failed, skipping rest of group"
-   AT_SKIP_IF([:])
-])
-AT_CHECK([COB_LOAD_VISIBILITY=LOCAL_PREFERRED \
-$COBCRUN_DIRECT ./caller], [0],
-[Final count: 01000
-], [])
-AT_CHECK([COB_PRE_LOAD=preloaded COB_LOAD_VISIBILITY=LOCAL_ONLY \
-$COBCRUN_DIRECT ./caller], [0],
-[Preloaded count: 01000
-], [])
-
-
-# Same test as above, but threaded and with/out COB_PHYSICAL_CANCEL
-AT_CHECK([$COMPILE -ldl -lpthread -A -DUSE_PTHREAD caller.c], [0], [], [], [
-   echo "pthread compilation / linking failed, skipping rest of group"
-   AT_SKIP_IF([:])
-])
+# Parallel execution with and without COB_PHYSICAL_CANCEL.
 AT_CHECK([COB_PHYSICAL_CANCEL=NO COB_LOAD_VISIBILITY=LOCAL_PREFERRED \
 $COBCRUN_DIRECT ./caller], [0],
 [Final count: 01000
@@ -4647,6 +4689,7 @@ Preloaded count: 01000
 Preloaded count: 01000
 Preloaded count: 01000
 ], [])
+
 
 AT_CLEANUP
 
