@@ -3325,7 +3325,7 @@ cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 			n = mpz_get_ui (pd2->value);
 			mpz_pow_ui (pd1->value, pd1->value, n);
 			if (pd1->scale) {
-				pd1->scale *= n;
+				pd1->scale *= (long)n;
 				cob_trim_decimal (pd1);
 			}
 			mpz_set (pd2->value, pd1->value);
@@ -3344,7 +3344,7 @@ cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 			n = mpz_get_ui (pd2->value);
 			mpz_pow_ui (pd1->value, pd1->value, n);
 			if (pd1->scale) {
-				pd1->scale *= n;
+				pd1->scale *= (long)n;
 				cob_trim_decimal (pd1);
 			}
 			return;
