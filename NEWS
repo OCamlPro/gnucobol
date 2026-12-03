@@ -92,7 +92,16 @@ NEWS - user visible changes				-*- outline -*-
 
   more work in progress
 
-* Changes that potentially effect recompilation of existing programs:
+* Changes that potentially affect existing programs:
+
+** MOVE statement: if the source item has a floating-point data-type and the
+   target does not, then the behaviour is implementor defined; previous versions
+   truncated so a MOVE to and back from floating-point was often off by 1 in the
+   last digit;
+   we now follow IBM, so in those cases use an intermediate item and a final
+   COMPUTE no-float-dest = intermediate ROUNDED AWAY-FROM-ZERO
+
+* Changes that potentially affect recompilation of existing programs:
 
 ** runtime checks for invalid numerical data in emitter fields of MOVE or SET
    statements are now performed only when at least one receiver field
@@ -351,7 +360,7 @@ For more known issues see the bug tracker.
 
 ** the system function x'91' has been extended to support more functions
 
-* Changes that potentially effect existing programs:
+* Changes that potentially affect existing programs:
 
 ** ALLOCATE statement: earlier versions of GnuCOBOL initialized the memory
    (to binary zero) if the INITIALIZED clause was not specified,
@@ -452,7 +461,7 @@ For more known issues see the bug tracker.
    if you set those via COB_SWITCH environment variables you need to adjust
    their numbers
 
-* Changes that potentially effect recompilation of existing programs:
+* Changes that potentially affect recompilation of existing programs:
 
 ** the reserved word list and intrinsic functions was updated, especially
    to cater for new features of COBOL 2023; if compiling with any non-strict

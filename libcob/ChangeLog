@@ -1,4 +1,26 @@
 
+2026-12-03  Simon Sobisch <simonsobisch@gnu.org>
+
+	* move.c (cob_move): if source is floating-point and target is
+	  non-floating numeric, internally apply ROUNDED AWAY-FROM-ZERO,
+	  following IBM
+
+2026-12-02  Simon Sobisch <simonsobisch@gnu.org>
+
+	* numeric.c (cob_decimal_set_mpf_core): let mpz_set_str handle
+	  leading minus as negative
+	* numeric.c (cob_decimal_set_field, cob_decimal_set_double):
+	  integer shortcut for simple values
+	* numeric.c (cob_decimal_set_mpf_core_digits): renamed from
+	  cob_decimal_set_mpf_core and added digits parameter
+	* numeric.c (cob_decimal_set_double): integer shortcut for simple values
+	* numeric.c (cob_pow5, cob_pow5_init): added for use in 
+	  cob_decimal_set_double_exact
+
+	assisted by Claude Sonnet 5.5 High
+	* numeric.c (cob_decimal_set_double_exact): new function for non-string
+	  exact conversion to decimal
+
 2026-11-25  Simon Sobisch <simonsobisch@gnu.org>
 
 	* fileio.c (unique_copy): replaced by plain memcpy
