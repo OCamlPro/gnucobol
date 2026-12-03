@@ -1921,12 +1921,6 @@ cob_move (cob_field *src, cob_field *dst)
 		case COB_TYPE_NUMERIC_L_DOUBLE:
 			cob_move_fp_to_fp (src, dst);
 			return;
-		case COB_TYPE_NUMERIC_BINARY:
-		case COB_TYPE_NUMERIC_COMP5:
-			cob_decimal_setget_fld (src, dst, opt);
-			return;
-		case COB_TYPE_NUMERIC_PACKED:
-		case COB_TYPE_NUMERIC_DISPLAY:
 		case COB_TYPE_NUMERIC_FP_BIN32:
 		case COB_TYPE_NUMERIC_FP_BIN64:
 		case COB_TYPE_NUMERIC_FP_BIN128:
@@ -1934,9 +1928,25 @@ cob_move (cob_field *src, cob_field *dst)
 		case COB_TYPE_NUMERIC_FP_DEC128:
 			cob_decimal_setget_fld (src, dst, 0);
 			return;
+#if 1 /* CHECKME: should this be dialect specific, should default be move_temp? */
+		default:
+			/* note: MOVE flt TO num (at least per IBM) operates like
+			         COMPUTE ... ROUNDED NEAREST-AWAY-FROM-ZERO */
+			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_AWAY_FROM_ZERO);
+			return;
+#else
+		case COB_TYPE_NUMERIC_BINARY:
+		case COB_TYPE_NUMERIC_COMP5:
+			cob_decimal_setget_fld (src, dst, opt);
+			return;
+		case COB_TYPE_NUMERIC_PACKED:
+		case COB_TYPE_NUMERIC_DISPLAY:
+			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_AWAY_FROM_ZERO);
+			return;
 		default:
 			cob_decimal_move_temp (src, dst);
 			return;
+#endif
 		}
 
 	case COB_TYPE_NUMERIC_DOUBLE:
@@ -1948,12 +1958,6 @@ cob_move (cob_field *src, cob_field *dst)
 		case COB_TYPE_NUMERIC_L_DOUBLE:
 			cob_move_fp_to_fp (src, dst);
 			return;
-		case COB_TYPE_NUMERIC_BINARY:
-		case COB_TYPE_NUMERIC_COMP5:
-			cob_decimal_setget_fld (src, dst, opt);
-			return;
-		case COB_TYPE_NUMERIC_PACKED:
-		case COB_TYPE_NUMERIC_DISPLAY:
 		case COB_TYPE_NUMERIC_FP_BIN32:
 		case COB_TYPE_NUMERIC_FP_BIN64:
 		case COB_TYPE_NUMERIC_FP_BIN128:
@@ -1961,9 +1965,25 @@ cob_move (cob_field *src, cob_field *dst)
 		case COB_TYPE_NUMERIC_FP_DEC128:
 			cob_decimal_setget_fld (src, dst, 0);
 			return;
+#if 1 /* CHECKME: should this be dialect specific, should default be move_temp? */
+		default:
+			/* note: MOVE flt TO num (at least per IBM) operates like
+			         COMPUTE ... ROUNDED NEAREST-AWAY-FROM-ZERO */
+			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_AWAY_FROM_ZERO);
+			return;
+#else
+		case COB_TYPE_NUMERIC_BINARY:
+		case COB_TYPE_NUMERIC_COMP5:
+			cob_decimal_setget_fld (src, dst, opt);
+			return;
+		case COB_TYPE_NUMERIC_PACKED:
+		case COB_TYPE_NUMERIC_DISPLAY:
+			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_AWAY_FROM_ZERO);
+			return;
 		default:
 			cob_decimal_move_temp (src, dst);
 			return;
+#endif
 		}
 
 	case COB_TYPE_NUMERIC_L_DOUBLE:
@@ -1975,12 +1995,6 @@ cob_move (cob_field *src, cob_field *dst)
 		case COB_TYPE_NUMERIC_FLOAT:
 			cob_move_fp_to_fp (src, dst);
 			return;
-		case COB_TYPE_NUMERIC_BINARY:
-		case COB_TYPE_NUMERIC_COMP5:
-			cob_decimal_setget_fld (src, dst, opt);
-			return;
-		case COB_TYPE_NUMERIC_PACKED:
-		case COB_TYPE_NUMERIC_DISPLAY:
 		case COB_TYPE_NUMERIC_FP_BIN32:
 		case COB_TYPE_NUMERIC_FP_BIN64:
 		case COB_TYPE_NUMERIC_FP_BIN128:
@@ -1988,9 +2002,59 @@ cob_move (cob_field *src, cob_field *dst)
 		case COB_TYPE_NUMERIC_FP_DEC128:
 			cob_decimal_setget_fld (src, dst, 0);
 			return;
+#if 1 /* CHECKME: should this be dialect specific, should default be move_temp? */
+		default:
+			/* note: MOVE flt TO num (at least per IBM) operates like
+			         COMPUTE ... ROUNDED NEAREST-AWAY-FROM-ZERO */
+			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_AWAY_FROM_ZERO);
+			return;
+#else
+		case COB_TYPE_NUMERIC_BINARY:
+		case COB_TYPE_NUMERIC_COMP5:
+			cob_decimal_setget_fld (src, dst, opt);
+			return;
+		case COB_TYPE_NUMERIC_PACKED:
+		case COB_TYPE_NUMERIC_DISPLAY:
+			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_AWAY_FROM_ZERO);
+			return;
 		default:
 			cob_decimal_move_temp (src, dst);
 			return;
+#endif
+		}
+
+	case COB_TYPE_NUMERIC_FP_BIN32:
+	case COB_TYPE_NUMERIC_FP_BIN64:
+	case COB_TYPE_NUMERIC_FP_BIN128:
+		switch (COB_FIELD_TYPE (dst)) {
+		case COB_TYPE_NUMERIC_L_DOUBLE:
+		case COB_TYPE_NUMERIC_DOUBLE:
+		case COB_TYPE_NUMERIC_FLOAT:
+		case COB_TYPE_NUMERIC_FP_BIN32:
+		case COB_TYPE_NUMERIC_FP_BIN64:
+		case COB_TYPE_NUMERIC_FP_BIN128:
+			/* CHECKME: just convert to mpf and back? */
+			cob_decimal_setget_fld (src, dst, 0);
+			return;
+#if 1 /* CHECKME: should this be dialect specific, should default be move_temp? */
+		default:
+			/* note: MOVE flt TO num (at least per IBM) operates like
+			         COMPUTE ... ROUNDED NEAREST-AWAY-FROM-ZERO */
+			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_AWAY_FROM_ZERO);
+			return;
+#else
+		case COB_TYPE_NUMERIC_BINARY:
+		case COB_TYPE_NUMERIC_COMP5:
+			cob_decimal_setget_fld (src, dst, opt);
+			return;
+		case COB_TYPE_NUMERIC_PACKED:
+		case COB_TYPE_NUMERIC_DISPLAY:
+			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_AWAY_FROM_ZERO);
+			return;
+		default:
+			cob_decimal_move_temp (src, dst);
+			return;
+#endif
 		}
 
 	case COB_TYPE_NUMERIC_FP_DEC64:
