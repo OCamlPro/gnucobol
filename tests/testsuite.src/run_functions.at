@@ -3561,15 +3561,61 @@ AT_DATA([prog.cob], [
        DATA             DIVISION.
        WORKING-STORAGE  SECTION.
        01  Y   PIC   S99V99   COMP VALUE -1.0.
+       01  YD  PIC    99      COMP.
        PROCEDURE        DIVISION.
+       CHECK.
+
+      * ensure that we have a working internal init
+      * and the returned value is valid
+
            MOVE FUNCTION RANDOM ( ) TO Y.
-           IF Y < 0
-              DISPLAY Y.
+           MOVE Y                   TO YD.
+           EVALUATE TRUE
+           WHEN  Y     < 0
+           WHEN YD NOT = ZERO
+              DISPLAY "BAD: " Y UPON SYSERR
+           END-EVALUATE.
+
+      * check two specific sequences via DISPLAY
+      * processor-dependent result (should be identical in all
+      * GnuCOBOL environments since GC3.1)
+
+           DISPLAY FUNCTION RANDOM (123).
+           DISPLAY FUNCTION RANDOM ().
+           DISPLAY FUNCTION RANDOM ().
+           DISPLAY FUNCTION RANDOM ().
+           DISPLAY FUNCTION RANDOM ().
+           DISPLAY FUNCTION RANDOM ().
+           DISPLAY FUNCTION RANDOM ().
+           
+           DISPLAY FUNCTION RANDOM (48948948).
+           DISPLAY FUNCTION RANDOM ().
+           DISPLAY FUNCTION RANDOM ().
+           DISPLAY FUNCTION RANDOM ().
+           DISPLAY FUNCTION RANDOM ().
+           DISPLAY FUNCTION RANDOM ().
+           DISPLAY FUNCTION RANDOM ().
+
            STOP RUN.
 ])
 
 AT_CHECK([$COMPILE prog.cob], [0], [], [])
-AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[0.2859041258959371
+0.1130367033245387
+0.5027052552265442
+0.1783600760450776
+0.9624163944485784
+0.9490690579570812
+0.5664675218620682
+0.3550324113158858
+0.2299114902363189
+0.436834212488447
+0.188613488032643
+0.3048724137914166
+0.02819802955389795
+0.6262171397168803
+], [])
 
 AT_CLEANUP
 
