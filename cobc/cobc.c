@@ -74,7 +74,7 @@ enum xref_type {
 #endif
 
 struct strcache {
-	struct strcache	*next;	
+	struct strcache	*next;
 	void		*val;
 	cob_u32_t	hash;
 };
@@ -1732,7 +1732,7 @@ cobc_check_valid_name (const char *name, const enum cobc_name_type prechk)
 	/* Check name doesn't contain path separator
 	   (or an end comment or an escape sequence when output to C string). */
 	for (p = name, len = 0; *p; p++, len++) {
-		switch (*p) {		
+		switch (*p) {
 		case '/':
 		case '\\':
 			cobc_error_name (name, prechk, CONTAINS_DIRECTORY_SEPARATOR);
@@ -3237,7 +3237,6 @@ process_command_line (const int argc, char **argv)
 		}
 	}
 #endif
-
 	/* First run of getopt: handle std/conf and all listing options, along
 	   with grouping options that should not override other entries (as --debug)
 	   We need to postpone single configuration flags as we need
@@ -3523,7 +3522,6 @@ process_command_line (const int argc, char **argv)
 			res = gentable (stdout, code_ebcdic, code_ascii, reversible);
 			cobc_early_exit (res ? EXIT_FAILURE : EXIT_SUCCESS);
 		}
-
 		default:
 			/* as we postpone most options simply skip everything other here */
 			break;
@@ -4633,7 +4631,7 @@ cobc_intern_filename (const char *name)
 		if (!strcmp (sn->name, name)) {
 			/* match in existing filenames found;
 			   move to front, so common names are early */
-			*pp = sn->next;			
+			*pp = sn->next;
 			sn->next = cobc_source_names;
 			cobc_source_names = sn;
 			return sn->name;
@@ -8287,7 +8285,7 @@ print_program_code (struct list_files *cfile, int in_copy)
 
 		if (cfile->err_head) {
 			for (err = cfile->err_head; err; err = err->next) {
-				snprintf (print_data, CB_PRINT_LEN, 
+				snprintf (print_data, CB_PRINT_LEN,
 					"%s%s", err->prefix, err->msg);
 				print_program_data (print_data);
 			}
@@ -9691,6 +9689,7 @@ main (int argc, char **argv)
 	cb_config_text_column = 72;
 
 	/* Process command line arguments */
+	cob_expandargv (&argc, &argv);
 	iargs = process_command_line (argc, argv);
 
 	if (fatal_startup_error) {
