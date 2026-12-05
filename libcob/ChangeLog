@@ -1,9 +1,12 @@
 
+2026-12-05  Denis Hugonnard-Roche <dhugonnard@users.sourceforge.net>
+
+	* intrinsic.c (cob_decimal_pow): Fix #1020 by using cob_decimal tmp var
+
 2026-11-29  Denis Hugonnard-Roche <dhugonnard@users.sourceforge.net>
 
 	* intrinsic.c (cob_decimal_pow): Fix #989 by adding negat_result flag to
 	properly handle sign when exponent is integer. 
-	Keep initial exponent sign (not related to #989)
 
 2026-11-25  Simon Sobisch <simonsobisch@gnu.org>
 

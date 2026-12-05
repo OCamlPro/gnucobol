@@ -12772,3 +12772,47 @@ AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [], [])
 
 AT_CLEANUP
 
+
+AT_SETUP([Power with constants])
+AT_KEYWORDS([POWER])
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 AAA PIC -9999.9999.
+       01 BBB PIC S9(04)V9(04) COMP-3.
+       PROCEDURE DIVISION.
+      *
+           COMPUTE AAA = 2 ** -3
+           IF AAA NOT = ' 0000.1250'
+           THEN
+                   DISPLAY '1: <' AAA '> != 0.125'
+           END-IF.
+      *
+           COMPUTE AAA =  -2 ** -3
+           IF AAA NOT = '-0000.1250'
+           THEN
+              DISPLAY '2: <' AAA '> != -0.125'
+           END-IF.
+      *
+           COMPUTE BBB = 2 ** -3
+           IF BBB NOT = 0.125
+           THEN
+                   DISPLAY '3: <' BBB '> != 0.125'
+           END-IF.
+      *
+           COMPUTE BBB =  -2 ** -3
+           IF BBB NOT = -0.125
+           THEN
+              DISPLAY '4: <' BBB '> != -0.125'
+           END-IF.
+      *
+       GOBACK .
+])
+
+AT_CHECK([$COMPILE -fno-constant-folding prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [], [])
+
+AT_CLEANUP
+
