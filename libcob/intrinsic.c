@@ -3281,6 +3281,7 @@ cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 {
 	cob_uli_t		n;
 	const int		sign = mpz_sgn (pd1->value);
+	int negat_result = 0;
 
 	if (unlikely (pd1->scale == COB_DECIMAL_NAN)) {
 		return;
@@ -3320,19 +3321,27 @@ cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 		if (mpz_sgn (pd2->value) == -1
 		 && mpz_fits_slong_p (pd2->value)) {
 			/* Negative power */
-			mpz_abs (pd2->value, pd2->value);
-			n = mpz_get_ui (pd2->value);
+			/* Fix #1020 use tmp var to not modify exponent */
+			cob_decimal tmp ;
+			mpz_init2 (tmp.value, COB_MPZ_DEF);
+			mpz_set (tmp.value, pd2->value);
+			tmp.scale = 0;
+
+			mpz_abs (tmp.value, pd2->value);
+			n = mpz_get_ui (tmp.value);
 			mpz_pow_ui (pd1->value, pd1->value, n);
 			if (pd1->scale) {
 				pd1->scale *= n;
 				cob_trim_decimal (pd1);
 			}
-			mpz_set (pd2->value, pd1->value);
-			pd2->scale = pd1->scale;
+			mpz_set (tmp.value, pd1->value);
+			tmp.scale = pd1->scale;
 			mpz_set_ui (pd1->value, 1UL),
 			pd1->scale = 0;
-			cob_decimal_div (pd1, pd2);
+			cob_decimal_div (pd1, &tmp);
 			cob_trim_decimal (pd1);
+
+			mpz_clear (tmp.value);
 			return;
 		}
 		if (mpz_fits_ulong_p (pd2->value)) {
@@ -3345,6 +3354,15 @@ cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 			}
 			return;
 		}
+
+		/*
+		 * fix #989 in case of fallthrough the result sign depends
+		 * on exponent parity when exponent is integer
+		 */
+		if (sign == -1 && mpz_odd_p (pd2->value)) {
+			negat_result = 1 ;
+		}
+
 	}
 
 	if (sign == -1) {
@@ -3361,9 +3379,10 @@ cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 		cob_mpf_exp (cob_mpft2, cob_mpft);
 	}
 	cob_decimal_set_mpf (pd1, cob_mpft2);
-	if (sign == -1) {
+	if (negat_result) {
 		mpz_neg (pd1->value, pd1->value);
 	}
+
 }
 
 /* Indirect field get/put functions */
