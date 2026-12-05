@@ -14294,7 +14294,7 @@ AT_CLEANUP
 AT_SETUP([FLOAT-SHORT / FLOAT-LONG w/o SIZE ERROR])
 AT_KEYWORDS([Numeric runmisc overflow
 COMP-1 COMP-2
-DISPLAY COMPUTE])
+DISPLAY COMPUTE MOVE])
 
 AT_DATA([prog.cob], [
        IDENTIFICATION DIVISION.
@@ -14306,8 +14306,29 @@ AT_DATA([prog.cob], [
        01  SV1                         COMP-1.
        01  CMP2                        COMP-2.
        01  SV2                         COMP-2.
-
+      *
+       01  RES1         PIC S9(05).
+       01  RES2         PIC  9(05)V9(03).
+       01  RES3         PIC      SV9(03).
+      *
+       01  DISP-VAL     USAGE BINARY-INT VALUE 0.
+           88 DO-DISP   VALUE 0.
+           88 NO-DISP   VALUE 1.
+       01  DISP-OLD     USAGE BINARY-INT.
+       REPLACE ==DISPLAY== BY ==IF DO-DISP  DISPLAY==.
+      *
        PROCEDURE DIVISION.
+       MAIN SECTION.
+      *    Test with DISPLAY on error
+           PERFORM DO-CHECK.
+       >> IF CHECK-PERF IS DEFINED
+           SET  NO-DISP    TO TRUE.
+      *    some performance checks on the way...
+           PERFORM DO-CHECK 50 TIMES.
+       >> END-IF
+           GOBACK.
+
+       DO-CHECK SECTION.
        CND-000.
 
            DISPLAY "--- COMP-1 ---"
@@ -14323,20 +14344,20 @@ AT_DATA([prog.cob], [
 
            DISPLAY "    ..."
            DISPLAY "--- COMP-2 ---"
-           COMPUTE CMP2 = (((1.0E7 / 2.1E0) / 3.1E0) - 5.0E-1) * 6.0E0
+           COMPUTE CMP2 = (((1.0E7 / 2.1E0) / 3.1E0) - 5.0E-1) * 6.0E0.
       *>   because of possible rounding of intermediates and different
       *>   precision depending on math library / version: plain DISPLAY
            IF CMP2 >= 9216586.86175114 AND <= 9216586.86175116
              DISPLAY "A ~ 9216586.86175115"
            ELSE
              DISPLAY "A: " CMP2
-           END-IF
-           COMPUTE CMP2 = (((1.0E7 / 2.9E0) / 3.9E0) - 5.0E-1) * 6.0E0
+           END-IF.
+           COMPUTE CMP2 = (((1.0E7 / 2.9E0) / 3.9E0) - 5.0E-1) * 6.0E0.
            IF CMP2 >= 5305036.7877983 AND <= 5305036.7877985
              DISPLAY "B ~ 5305036.787798408"
            ELSE
              DISPLAY "B: " CMP2
-           END-IF
+           END-IF.
            MOVE ZERO TO CMP2.
            COMPUTE CMP2 = 1.0E3 / 2.1E0
                    ON SIZE ERROR DISPLAY "Z: " CMP2 " SIZE ERROR"
@@ -14444,7 +14465,7 @@ AT_DATA([prog.cob], [
              END-IF
            END-PERFORM.
            DISPLAY "CMP2: " CMP2 " IS OK".
-           GO TO CND-600-XIT.
+           GO TO CND-700.
        CND-600-ERR.
            IF SV2 >= 9.8813129168249E-324 AND <= 9.881312916825E-324
              DISPLAY "CMP2: after ~ 9.881312916824931E-324 SIZE ERROR"
@@ -14452,10 +14473,53 @@ AT_DATA([prog.cob], [
              DISPLAY "CMP2: after " SV2 " SIZE ERROR"
            END-IF
            .
-       CND-600-XIT.
 
-       CND-999.
-           STOP RUN.
+       CND-700.
+           MOVE  1.0            TO CMP1.
+           MOVE -1.0            TO SV1.
+           MOVE 1231564894941.5 TO CMP2.
+           MOVE -94945612.4995  TO SV2.
+       >> IF CHECK-PERF IS DEFINED
+           MOVE DISP-VAL   TO DISP-OLD.
+           SET  NO-DISP    TO TRUE.
+      *    some performance checks on the way...
+           PERFORM CND-700-CHECK 10000 TIMES.
+           MOVE DISP-OLD   TO DISP-VAL.
+       >> END-IF
+
+       CND-700-CHECK.
+           MOVE CMP1  TO RES1, RES2, RES3
+           EVALUATE TRUE
+             WHEN RES1 NOT =  1
+             WHEN RES2 NOT =  1
+             WHEN RES3 NOT =  0
+               DISPLAY "BAD 1: " RES1 " " RES2 " " RES3
+           END-EVALUATE
+           MOVE SV1   TO RES1, RES2, RES3
+           EVALUATE TRUE
+             WHEN RES1 NOT = -1
+             WHEN RES2 NOT =  1
+             WHEN RES3 NOT =  0
+               DISPLAY "BAD -1: " RES1 " " RES2 " " RES3
+           END-EVALUATE
+
+           MOVE CMP2  TO RES1, RES2, RES3
+           EVALUATE TRUE
+             WHEN RES1 NOT =  94942
+             WHEN RES2 NOT =  94941.5
+             WHEN RES3 NOT =  0.5
+               DISPLAY "BAD 94941.5: " RES1 " " RES2 " " RES3
+           END-EVALUATE
+      *> note: MOVE flt TO num (at least per IBM) operates like
+      *>       COMPUTE ... ROUNDED NEAREST-AWAY-FROM-ZERO
+           MOVE SV2   TO RES1, RES2, RES3
+           EVALUATE TRUE
+             WHEN RES1 NOT = -45613
+             WHEN RES2 NOT =  45612.500
+             WHEN RES3 NOT = -.500
+               DISPLAY "BAD -45612.4995: " RES1 " " RES2 " " RES3
+           END-EVALUATE.
+
        END PROGRAM prog.
 ])
 
