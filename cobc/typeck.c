@@ -14218,7 +14218,16 @@ cb_emit_read (cb_tree ref, cb_tree next, cb_tree into,
 		}
 	}
 	if (into) {
-		current_statement->handler3 = cb_build_move (rec, into);
+		x = cb_build_move (rec, into);
+		if (x != cb_error_node
+		 && f->record_min != f->record_max) {
+			/* variable-length records: use "cob_move" to
+			   accomodate with the unknown size at compile-time,
+			   we kept `cb_build_move` before to display
+			   possible errors as before */
+			x = CB_BUILD_FUNCALL_2 ("cob_move", rec, into);
+		}
+		current_statement->handler3 = x;
 	}
 
 	/* Check for file debugging */

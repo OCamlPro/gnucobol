@@ -1,4 +1,11 @@
 
+2026-12-06  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
+
+	* typeck.c (cb_emit_read): for files with variable-length records,
+	  the implicit MOVE of READ INTO uses the record read with its actual
+	  length (runtime cob_move of the record field), not the whole record
+	  area, so the rest of the INTO item is filled per MOVE rules
+
 2026-11-12  David Declerck <david.declerck@ocamlpro.com>
 
 	* pplex.l (ppinput): fix buffer overflow on overlong XFD lines
