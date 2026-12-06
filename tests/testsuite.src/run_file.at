@@ -30132,3 +30132,102 @@ written
 ], [])
 
 AT_CLEANUP
+
+
+AT_SETUP([READ INTO of short variable-length records])
+AT_KEYWORDS([runfile READ INTO VARYING])
+
+# the implicit MOVE of READ INTO uses the record read, with its length,
+# not the whole record area (as IBM and Micro Focus do);
+# the rest of the INTO item is filled with spaces
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT F ASSIGN TO "var.dat"
+               ORGANIZATION IS SEQUENTIAL
+               FILE STATUS IS FS.
+           SELECT G ASSIGN TO "var2.dat"
+               ORGANIZATION IS SEQUENTIAL
+               FILE STATUS IS FS.
+           SELECT H ASSIGN TO "var3.dat"
+               ORGANIZATION IS INDEXED
+               ACCESS DYNAMIC
+               RECORD KEY HK
+               FILE STATUS IS FS.
+       DATA DIVISION.
+       FILE SECTION.
+       FD F
+           RECORD IS VARYING IN SIZE FROM 5 TO 20
+               DEPENDING ON WS-LEN.
+       01 R PIC X(20).
+       FD G.
+       01 G-LONG  PIC X(20).
+       01 G-SHORT PIC X(5).
+       FD H
+           RECORD IS VARYING IN SIZE FROM 5 TO 20
+               DEPENDING ON WS-LEN.
+       01 HR.
+          05 HK PIC X(3).
+          05 HD PIC X(17).
+       WORKING-STORAGE SECTION.
+       01 FS PIC XX.
+       01 WS-LEN PIC 99.
+       01 WS-INTO PIC X(20).
+       01 WS-GRP.
+          05 WS-G1 PIC X(3).
+          05 WS-G2 PIC X(17).
+       PROCEDURE DIVISION.
+           OPEN OUTPUT F
+           MOVE ALL "a" TO R MOVE 20 TO WS-LEN WRITE R
+           MOVE ALL "b" TO R MOVE 5 TO WS-LEN WRITE R
+           CLOSE F
+           OPEN INPUT F
+           READ F INTO WS-INTO
+           READ F INTO WS-INTO
+           DISPLAY "F  |" WS-INTO "| " WS-LEN
+           READ F INTO WS-INTO
+           DISPLAY "F  |" WS-INTO "| " FS
+           CLOSE F
+      *
+           OPEN OUTPUT G
+           MOVE ALL "c" TO G-LONG  WRITE G-LONG
+           MOVE ALL "d" TO G-SHORT WRITE G-SHORT
+           CLOSE G
+           OPEN INPUT G
+           READ G INTO WS-GRP
+           READ G INTO WS-GRP
+           DISPLAY "G  |" WS-GRP "|"
+           CLOSE G
+      *
+           OPEN OUTPUT H
+           MOVE ALL "e" TO HR MOVE "AAA" TO HK
+           MOVE 20 TO WS-LEN WRITE HR
+           MOVE ALL "f" TO HR MOVE "BBB" TO HK
+           MOVE 5 TO WS-LEN WRITE HR
+           CLOSE H
+           OPEN INPUT H
+           MOVE "AAA" TO HK READ H INTO WS-INTO
+           MOVE "BBB" TO HK READ H INTO WS-INTO
+           DISPLAY "H  |" WS-INTO "| " WS-LEN
+           MOVE "AAA" TO HK START H KEY = HK
+           READ H NEXT INTO WS-GRP
+           READ H NEXT INTO WS-GRP
+           DISPLAY "HN |" WS-GRP "|"
+           CLOSE H
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[F  |bbbbb               | 05
+F  |bbbbb               | 10
+G  |ddddd               |
+H  |BBBff               | 05
+HN |BBBff               |
+], [])
+
+AT_CLEANUP

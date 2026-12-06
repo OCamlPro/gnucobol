@@ -1,4 +1,8 @@
 
+2026-12-06  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
+
+	* run_file.at: new test "READ INTO of short variable-length records"
+
 2026-09-21  Simon Sobisch <simonsobisch@gnu.org>
 
 	* perf_stat.sh, perf_record.sh: new scripts based on functions previously
