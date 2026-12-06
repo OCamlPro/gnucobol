@@ -4777,7 +4777,7 @@ int main (int argc, char **argv) {
     return EXIT_SUCCESS;
 }
 ])
-AT_CHECK([$CMPILE -ldl -lpthread caller.c], [0], [], [], [
+AT_CHECK([$COMPILE -ldl -lpthread caller.c], [0], [], [], [
    echo "C compilation / linking failed, skipping rest of group"
    exit 77
 ])
