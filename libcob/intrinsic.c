@@ -3321,27 +3321,23 @@ cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 		if (mpz_sgn (pd2->value) == -1
 		 && mpz_fits_slong_p (pd2->value)) {
 			/* Negative power */
-			/* Fix #1020 use tmp var to not modify exponent */
-			cob_decimal tmp ;
-			mpz_init2 (tmp.value, COB_MPZ_DEF);
-			mpz_set (tmp.value, pd2->value);
-			tmp.scale = 0;
+			mpz_set (d5.value, pd2->value);
+			d5.scale = 0;
 
-			mpz_abs (tmp.value, pd2->value);
-			n = mpz_get_ui (tmp.value);
+			mpz_abs (d5.value, pd2->value);
+			n = mpz_get_ui (d5.value);
 			mpz_pow_ui (pd1->value, pd1->value, n);
 			if (pd1->scale) {
 				pd1->scale *= n;
 				cob_trim_decimal (pd1);
 			}
-			mpz_set (tmp.value, pd1->value);
-			tmp.scale = pd1->scale;
+			mpz_set (d5.value, pd1->value);
+			d5.scale = pd1->scale;
 			mpz_set_ui (pd1->value, 1UL),
 			pd1->scale = 0;
-			cob_decimal_div (pd1, &tmp);
+			cob_decimal_div (pd1, &d5);
 			cob_trim_decimal (pd1);
 
-			mpz_clear (tmp.value);
 			return;
 		}
 		if (mpz_fits_ulong_p (pd2->value)) {

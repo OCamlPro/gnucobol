@@ -1,7 +1,9 @@
 
 2026-12-05  Denis Hugonnard-Roche <dhugonnard@users.sourceforge.net>
 
-	* intrinsic.c (cob_decimal_pow): Fix #1020 by using cob_decimal tmp var
+	* intrinsic.c (cob_decimal_pow): Fix #1020 : avoid modify input
+	When an exponent was a negative literal integer, the value was overwritten, 
+	which led to incorrect results if the constant was reused elsewhere in the COBOL program.
 
 2026-11-29  Denis Hugonnard-Roche <dhugonnard@users.sourceforge.net>
 
