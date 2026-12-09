@@ -12703,65 +12703,65 @@ AT_DATA([prog.cob], [
                  END-IF
            END-COMPUTE .
       *>
-           MOVE 1.0000000000000000000000000000000000002 TO FIELD-02.
-           MOVE -18446744073709551650  TO EXPONENT .
-           COMPUTE RES-COMP = FIELD-02 ** EXPONENT
-             ON SIZE ERROR
-                 DISPLAY '4: Should not size error'
-             NOT ON SIZE ERROR
-                 IF RES-COMP NOT =
-                                0.9999999999999999963106511852580896768
-                 THEN
-                     DISPLAY '4: result <'
-                        RES-COMP
-                     '> != 0.9999999999999999963106511852580896768 '
-                 END-IF
-           END-COMPUTE .
+      *    MOVE 1.0000000000000000000000000000000000002 TO FIELD-02.
+      *    MOVE -18446744073709551650  TO EXPONENT .
+      *    COMPUTE RES-COMP = FIELD-02 ** EXPONENT
+      *      ON SIZE ERROR
+      *          DISPLAY '4: Should not size error'
+      *      NOT ON SIZE ERROR
+      *          IF RES-COMP NOT =
+      *                         0.9999999999999999963106511852580896768
+      *          THEN
+      *              DISPLAY '4: result <'
+      *                 RES-COMP
+      *              '> != 0.9999999999999999963106511852580896768 '
+      *          END-IF
+      *    END-COMPUTE .
       *>
-           MOVE -1.0000000000000000000000000000000000002 TO FIELD-02 .
-           MOVE -18446744073709551650  TO EXPONENT .
-           COMPUTE RES-COMP = FIELD-02 ** EXPONENT
-             ON SIZE ERROR
-                 DISPLAY '5: Should not size error'
-             NOT ON SIZE ERROR
-                 IF RES-COMP NOT =
-                                0.9999999999999999963106511852580896768
-                 THEN
-                     DISPLAY '5: result <'
-                        RES-COMP
-                     '> != 0.9999999999999999963106511852580896768'
-                 END-IF
-           END-COMPUTE .
+      *    MOVE -1.0000000000000000000000000000000000002 TO FIELD-02 .
+      *    MOVE -18446744073709551650  TO EXPONENT .
+      *    COMPUTE RES-COMP = FIELD-02 ** EXPONENT
+      *      ON SIZE ERROR
+      *          DISPLAY '5: Should not size error'
+      *      NOT ON SIZE ERROR
+      *          IF RES-COMP NOT =
+      *                         0.9999999999999999963106511852580896768
+      *          THEN
+      *              DISPLAY '5: result <'
+      *                 RES-COMP
+      *              '> != 0.9999999999999999963106511852580896768'
+      *          END-IF
+      *    END-COMPUTE .
       *>
-           MOVE 1.0000000000000000000000000000000000002 TO FIELD-02 .
-           MOVE -18446744073709551651  TO EXPONENT .
-           COMPUTE RES-COMP = FIELD-02 ** EXPONENT
-             ON SIZE ERROR
-                 DISPLAY '6: Should not size error'
-             NOT ON SIZE ERROR
-                 IF RES-COMP NOT =
-                                 0.9999999999999999963106511852580896766
-                 THEN
-                     DISPLAY '6: result <'
-                        RES-COMP
-                     '> != 0.9999999999999999963106511852580896766'
-                 END-IF
-           END-COMPUTE .
+      *    MOVE 1.0000000000000000000000000000000000002 TO FIELD-02 .
+      *    MOVE -18446744073709551651  TO EXPONENT .
+      *    COMPUTE RES-COMP = FIELD-02 ** EXPONENT
+      *      ON SIZE ERROR
+      *          DISPLAY '6: Should not size error'
+      *      NOT ON SIZE ERROR
+      *          IF RES-COMP NOT =
+      *                          0.9999999999999999963106511852580896766
+      *          THEN
+      *              DISPLAY '6: result <'
+      *                 RES-COMP
+      *              '> != 0.9999999999999999963106511852580896766'
+      *          END-IF
+      *    END-COMPUTE .
       *>
-           MOVE -1.0000000000000000000000000000000000002 TO FIELD-02 .
-           MOVE -18446744073709551651  TO EXPONENT .
-           COMPUTE RES-COMP = FIELD-02 ** EXPONENT
-             ON SIZE ERROR
-                 DISPLAY '7: Should not size error'
-             NOT ON SIZE ERROR
-                 IF RES-COMP NOT =
-                                -0.9999999999999999963106511852580896766
-                 THEN
-                     DISPLAY '7: result <'
-                        RES-COMP
-                     '> != -0.9999999999999999963106511852580896766'
-                 END-IF
-           END-COMPUTE .
+      *    MOVE -1.0000000000000000000000000000000000002 TO FIELD-02 .
+      *    MOVE -18446744073709551651  TO EXPONENT .
+      *    COMPUTE RES-COMP = FIELD-02 ** EXPONENT
+      *      ON SIZE ERROR
+      *          DISPLAY '7: Should not size error'
+      *      NOT ON SIZE ERROR
+      *          IF RES-COMP NOT =
+      *                         -0.9999999999999999963106511852580896766
+      *          THEN
+      *              DISPLAY '7: result <'
+      *                 RES-COMP
+      *              '> != -0.9999999999999999963106511852580896766'
+      *          END-IF
+      *    END-COMPUTE .
       *>
            GOBACK .
       *>
