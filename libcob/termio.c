@@ -1302,6 +1302,10 @@ cob_settings_termio (void)
 	   previous file is not owned by libcob, so it is not closed. Handling them
 	   is the responsibility of the programmer.
 	   Additionally, on Windows the mode of the file is set to binary. */
+	/* not initialized yet: done later by cob_init_termio */
+	if (cobsetptr == NULL) {
+		return;
+	}
 	cob_stdin_termio ();
 	cob_stdout_termio ();
 	cob_stderr_termio ();
