@@ -1210,7 +1210,7 @@ typedef struct __cob_fp_128 {
 
 typedef struct __cob_decimal {
 	mpz_t		value;			/* GMP value definition */
-	long 		scale;			/* Decimal scale */
+	int 		scale;			/* Decimal scale */
 } cob_decimal;
 
 /* Not-A-Number, as scale of a decimal */
