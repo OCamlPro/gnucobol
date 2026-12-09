@@ -1,11 +1,156 @@
 
+2026-12-08  David Declerck <david.declerck@ocamlpro.com>
+
+	* fileio.c (update_fcd_to_file): set cob_error_file, fixing a crash
+	  on an error status from a -fcallfh handler
+	* fileio.c (update_fcd_to_file): clear the exception on success, fixing
+	  error declaratives run again after a successful -fcallfh operation
+
+2026-12-03  Simon Sobisch <simonsobisch@gnu.org>
+
+	* move.c (cob_move): if source is floating-point and target is
+	  non-floating numeric, internally apply ROUNDED AWAY-FROM-ZERO,
+	  following IBM
+
+2026-12-02  Simon Sobisch <simonsobisch@gnu.org>
+
+	* numeric.c (cob_decimal_set_mpf_core): let mpz_set_str handle
+	  leading minus as negative
+	* numeric.c (cob_decimal_set_field, cob_decimal_set_double):
+	  integer shortcut for simple values
+	* numeric.c (cob_decimal_set_mpf_core_digits): renamed from
+	  cob_decimal_set_mpf_core and added digits parameter
+	* numeric.c (cob_decimal_set_double): integer shortcut for simple values
+	* numeric.c (cob_pow5, cob_pow5_init): added for use in 
+	  cob_decimal_set_double_exact
+
+	assisted by Claude Sonnet 5.5 High
+	* numeric.c (cob_decimal_set_double_exact): new function for non-string
+	  exact conversion to decimal
+
+2026-11-25  Simon Sobisch <simonsobisch@gnu.org>
+
+	* fileio.c (unique_copy): replaced by plain memcpy
+	* fileio.c (sort_cmps): replaced manual loop for non-collation with memcmp
+	* fileio.c (sort_cmp_col): renamed from sort_cmps, caller adjusted to
+	  only use this if collation is active
+	* fileio.c (cob_file_sort_compare, cob_read_item, cob_free_list):
+	  refactored for easier debugging / slightly better performance
+	* fileio.c (indexed_open) [WITH_ANY_ISAM]: only do optional file handling 
+	  if the ISAM file is reported as not existing
+
+2026-11-24  Simon Sobisch <simonsobisch@gnu.org>
+
+	* intrinsic.c (setup_cob_pi, cob_exit_intrinsic, cob_normalize_angle):
+	  new constant cob_two_over_pi
+	* intrinsic.c (cob_mpf_cos): slight loop and reorder optimization
+	* intrinsic.c (cob_mpf_atan): reduce scope of one mpf var, removing
+	  unnecessary init/clear
+
+	assisted by Devin.AI via DeepWiki
+	* intrinsic.c (cob_normalize_angle): drop temp vars, calculate quadrant
+	  via mpf
+	* intrinsic.c (cob_mpf_exp, cob_mpf_cos, cob_mpf_atan): drop temp var for
+	  checking end of series with mp_eq - instead compare the usable bits
+	  for that directly
+	* intrinsic.c (cob_mpf_atan): decrease precision in series calculation,
+	  similar to what is used in cob_mpf_cos
+
+2026-11-23  Simon Sobisch <simonsobisch@gnu.org>
+
+	* intrinsic.c (cob_mpf_log): drop unneeded temporary field,
+	  simplified tiny case
+
+	assisted by Devin.AI via DeepWiki
+	* intrinsic.c (cob_agm_log): pre-compute iterations instead of
+	  running mpf equality checks
+
+2026-11-21  Simon Sobisch <simonsobisch@gnu.org>
+
+	* call.c (cob_call_field): fix leak of directory-path on re-execution
+	  bug #1304
+
+2026-11-17  Simon Sobisch <simonsobisch@gnu.org>
+
+	speedup environment handling
+	* common.c (cob_display_env_value): only force rescan of env values
+	  if variable set starts with "COB" prefix
+	* common.c (cob_expand_env_string): shortcut if no contained $
+
+	allow faster file output configuration
+	* common.c (cob_open_logfile): skip leading '!' marking "unsafe" file
+	  handling (skipping close/reopen and/or flush)
+	* common.c, coblocal.h (cob_flush_if_not_disabled): helper function to
+	  ease flush of files opened with (cob_open_logfile)
+	* common.c: allow to skip flushing for common tracing (COB_TRACE_FILE)
+	* termio.c (cob_display): allow to skip flushing for stdout/stderr/syspunch
+	  and to skip close/re-opening for printer
+
+2026-11-20  David Declerck <david.declerck@ocamlpro.com>
+
+	* fileio.c (indexed_read_next): after START, no walk over equal keys if no
+	  duplicates (wrong libcob assumption: a failed read moves the position)
+	* fileio.c (indexed_read_next): after START <=, fix READ PREVIOUS if the
+	  walk reaches the end (wrong libcob assumption: a failed ISNEXT moves
+	  the position)
+	* fileio.c (indexed_read_next): after START <=, fix READ NEXT and READ
+	  PREVIOUS if the walk ends on the last record (workaround for V(B)ISAM bug)
+	* fileio.c (indexed_read_next): fix READ PREVIOUS after a READ NEXT that
+	  reached the last record (workaround for V(B)ISAM bug)
+	* fileio.c (indexed_read_next): after START >=, fix READ NEXT if the start
+	  record is the last one (workaround for V(B)ISAM bug)
+	* fileio.c (indexed_start): fix START = on an empty file (workaround for
+	  V(B)ISAM bug: ISEQUAL gives EBADFILE instead of ENOREC)
+	* fileio.c (indexed_start): START <= and START < return status 23 if no
+	  record is before the key (logic bug: missing check)
+	* fileio.c (indexed_read_next): after START <=, READ NEXT goes back if the
+	  record found is after the key (logic bug: missing check)
+
+2026-11-09  David Declerck <david.declerck@ocamlpro.com>
+
+	* common.c (win32_exn_handler, win32_exn_to_signal) [_WIN32]: new,
+	  vectored exception handler mapping hard errors to signals
+	* common.c (cob_dump_protected): new, runs a function with a recovery
+	  point, used to skip a field whose dump faults
+	* common.c (cob_set_signal): clear for_set for the signals not taken over
+	  according to COB_SIGNAL_REGIME; [_WIN32]: register the handler
+	* termio.c (dump_field_protected, cob_dump_field, cob_dump_field_ext):
+	  new, skip the rest of the record if the dump of a field faults
+	* coblocal.h: added cob_dump_protected
+
+2026-11-06  David Declerck <david.declerck@ocamlpro.com>
+
+	* common.c, coblocal.h (cob_param_low_byte): new, low byte of a
+	  native binary argument (big-endian)
+	* common.c (cob_sys_exit_proc, cob_sys_error_proc, cob_sys_x91,
+	  cob_sys_xf5): use it for numeric literal arguments
+	* fileio.c (cob_sys_open_file, cob_sys_create_file,
+	  cob_sys_read_file): likewise, replacing the previous big-endian hack
+	* screenio.c (cob_sys_set_scr_size): likewise
+
+2026-11-06  Oğuzcan Kırmemiş <oguzcan.kirmemis@gmail.com>
+
+	* call.c (pre_load_once): promote cob_load_global to COB_LOAD_GLOBAL for
+	  pre-loaded modules only when COB_LOAD_LOCAL_ONLY is not explicitly set
+	* common.c, common.h, coblocal.h, call.c: rename COB_LOAD_GLOBAL to
+	  COB_LOAD_VISIBILITY and update related configuration and enum names
+
+2026-11-01  Denis Hugonnard-Roche <dhugonnard@users.sourceforge.net>
+
+	* intrinsic.c (cob_mpf_cos): correct error that prevent optimization
+	  change COB_COS_DIVIDE value
+
+2026-10-31  Denis Hugonnard-Roche <dhugonnard@users.sourceforge.net>
+
+	* intrinsic.c (cob_mpf_log): simplify for tiny number
+
 2026-10-31  Simon Sobisch <simonsobisch@gnu.org>
 
 	* strings.c (cob_unstring_into_intern): fix overflow for multiple UNSTRING
 	  delimters when they are longer than the source
 	* intrinsic.c (numval): better handling of too huge input data, raising
 	  EC-ARGUMENT-EXCEPTION and instead of overflow pass the maximum digits,
-      justified right
+	  justified right
 	* common.c (cob_expand_env_string): prevent overflow in case of unexpected
 	  long environment variable names
 	* common.c (cb_config_entry): prevent overflow in case of not existing
@@ -41,6 +186,12 @@
 	* intrinsic.c: all formatted date/time functions correctly verify their
 	  given format now, instead of ignoring invalid data after a valid format
 	  specifier
+
+2026-10-25  Denis Hugonnard-Roche <dhugonnard@users.sourceforge.net>
+
+	* intrinsic.c (cob_mpf_log): implement a faster new algorithm
+	* intrinsic.c (cob_agm_log): new function needed for cob_mpf_log, along
+	  with its new macro COB_LN_PREC for ln precision threshold
 
 2026-10-16  David Declerck <david.declerck@ocamlpro.com>
 
@@ -223,6 +374,19 @@
 
 	* common.h (cob_module_type): add COB_MODULE_TYPE_CLASS,
 	  COB_MODULE_TYPE_INTERFACE, COB_MODULE_TYPE_METHOD
+
+2026-04-10  Denis Hugonnard-Roche <dhugonnard@users.sourceforge.net>
+
+	* intrinsic.c (setup_cob_pi, cob_exit_intrinsic, cob_mpf_log):
+	  add cob_half_pi constant
+	* intrinsic.c (cob_normalize_angle, cob_mpf_sin, cob_mpf_cos, cob_mpf_acos,
+	  cob_mpf_asin, cob_mpf_atan): simplify & optimize, use cob_half_pi
+
+2026-04-04  Denis Hugonnard-Roche <dhugonnard@users.sourceforge.net>
+
+	* intrinsic.c (cob_normalize_angle): new_function
+	* intrinsic.c (cob_mpf_cos, cob_mpf_sin): better performance with use of
+	  cob_normalize_angle
 
 2026-03-02  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
 

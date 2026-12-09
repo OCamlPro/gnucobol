@@ -240,6 +240,13 @@ enum cb_binary_byteorder_options {
 	CB_BYTEORDER_NATIVE
 };
 
+/* Byte size of numeric literals passed in CALL */
+enum cb_literal_size_options {
+	CB_LITERAL_SIZE_DYNAMIC = 0,	/* 4 bytes, or 8 if larger */
+	CB_LITERAL_SIZE_32,		/* 4 bytes, truncated */
+	CB_LITERAL_SIZE_64		/* 8 bytes */
+};
+
 /* Type of device specified in ASSIGN clause */
 enum cb_assign_device {
 	CB_ASSIGN_NO_DEVICE,
@@ -363,6 +370,8 @@ extern const size_t		cb_exception_table_len;
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
+#undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 
 #undef	CB_OPTIM_DEF
 
@@ -397,6 +406,7 @@ extern int cb_old_trace;
 #define	CB_ONWARNDEF(opt,name,doc)	opt,
 #define	CB_NOWARNDEF(opt,name,doc)	opt,
 #define	CB_ERRWARNDEF(opt,name,doc)	opt,
+#define	CB_EXPLWARNDEF(opt,name,doc)	opt,
 enum cb_warn_opt
 {
 	COB_WARNOPT_NONE = 0,
@@ -407,6 +417,7 @@ enum cb_warn_opt
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 
 #define COBC_WARN_FILLER  cb_warn_filler
 

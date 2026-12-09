@@ -746,11 +746,15 @@ static const struct option long_options[] = {
 #define	CB_ERRWARNDEF(opt,name,doc)			\
 	{"W" name,		CB_NO_ARG, &warn_opt_val[opt], COBC_WARN_ENABLED_EXPL},	\
 	{"Wno-" name,		CB_NO_ARG, &warn_opt_val[opt], COBC_WARN_DISABLED_EXPL},
+#define	CB_EXPLWARNDEF(opt,name,doc)			\
+	{"W" name,		CB_NO_ARG, &warn_opt_val[opt], COBC_WARN_ENABLED_EXPL},	\
+	{"Wno-" name,		CB_NO_ARG, &warn_opt_val[opt], COBC_WARN_DISABLED_EXPL},
 #include "warning.def"
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 	{"Wfatal-errors",	CB_NO_ARG, &fatal_errors_flag, 1},
 	{"Wno-fatal-errors",	CB_NO_ARG, &fatal_errors_flag, 0},
 
@@ -3120,9 +3124,14 @@ set_compile_level_from_file_extension (const char *filename)
 static void
 remove_trailing_slash (char *data)
 {
-	char *path_end = data + strlen (data) - 1;
-	if (*path_end == '/' || *path_end == '\\') {
-		*path_end = 0;
+	size_t len = strlen (data);
+	/* strip all trailing separators, but keep a root ("/" or "X:\") */
+	while (len > 1 && (data[len - 1] == '/' || data[len - 1] == '\\')
+#if defined (_WIN32) || defined (__DJGPP__)
+	    && !(len == 3 && data[1] == ':')
+#endif
+	) {
+		data[--len] = 0;
 	}
 }
 
@@ -3914,7 +3923,11 @@ process_command_line (const int argc, char **argv)
 				}
 			}
 #ifdef	_MSC_VER
-			COBC_ADD_STR (cobc_include, " /I \"", cob_optarg, "\"");
+			/* only a drive root "X:\" can still end with \: double it,
+			   else it escapes the closing quote */
+			COBC_ADD_STR (cobc_include, " /I \"", cob_optarg,
+				(*cob_optarg && cob_optarg[strlen (cob_optarg) - 1] == '\\')
+				? "\\\"" : "\"");
 #elif	defined (__WATCOMC__)
 			COBC_ADD_STR (cobc_include, " -i\"", cob_optarg, "\"");
 #else
@@ -3954,7 +3967,10 @@ process_command_line (const int argc, char **argv)
 				}
 			}
 #ifdef	_MSC_VER
-			COBC_ADD_STR (cobc_lib_paths, " /LIBPATH:\"", cob_optarg, "\"");
+			/* as for -I: double a final \ (drive root) */
+			COBC_ADD_STR (cobc_lib_paths, " /LIBPATH:\"", cob_optarg,
+				(*cob_optarg && cob_optarg[strlen (cob_optarg) - 1] == '\\')
+				? "\\\"" : "\"");
 #else
 			COBC_ADD_STR (cobc_lib_paths, " -L\"", cob_optarg, "\"");
 #endif
@@ -4179,11 +4195,13 @@ process_command_line (const int argc, char **argv)
 #define	CB_ONWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_DISABLED);
 #define	CB_NOWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_DISABLED);
 #define	CB_ERRWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_DISABLED);
+#define	CB_EXPLWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_DISABLED);
 #include "warning.def"
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 			break;
 
 		case 'W':
@@ -4192,11 +4210,13 @@ process_command_line (const int argc, char **argv)
 #define	CB_ONWARNDEF(opt,name,doc)
 #define	CB_NOWARNDEF(opt,name,doc)
 #define	CB_ERRWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_AS_ERROR);
+#define	CB_EXPLWARNDEF(opt,name,doc)
 #include "warning.def"
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 			break;
 
 		case 'Y':
@@ -4205,11 +4225,13 @@ process_command_line (const int argc, char **argv)
 #define	CB_ONWARNDEF(opt,name,doc)
 #define	CB_NOWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_ENABLED);
 #define	CB_ERRWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_AS_ERROR);
+#define	CB_EXPLWARNDEF(opt,name,doc)
 #include "warning.def"
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 			break;
 
 #if 0 /* TODO */
@@ -4234,12 +4256,14 @@ process_command_line (const int argc, char **argv)
 #define	CB_ONWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt, name)
 #define	CB_NOWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt, name)
 #define	CB_ERRWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt, name)
+#define	CB_EXPLWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt, name)
 #include "warning.def"
 #undef	CB_CHECK_WARNING
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 				/* note: ends block from last CB_CHECK_WARNING */
 				/* else */ if (verbose_output) {
 					cobc_err_msg (_("unknown warning option '%s'"),
@@ -4264,12 +4288,14 @@ process_command_line (const int argc, char **argv)
 #define	CB_ONWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt, name)
 #define	CB_NOWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt, name)
 #define	CB_ERRWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt, name)
+#define	CB_EXPLWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt, name)
 #include "warning.def"
 #undef	CB_CHECK_WARNING
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 				/* note: ends block from last CB_CHECK_WARNING */
 				/* else */ if (verbose_output) {
 					cobc_err_msg (_("unknown warning option '%s'"),
@@ -4474,12 +4500,14 @@ process_command_line (const int argc, char **argv)
 #define	CB_ONWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt)
 #define	CB_NOWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt)
 #define	CB_ERRWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt)
+#define	CB_EXPLWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt)
 #include "warning.def"
 #undef	CB_CHECK_WARNING
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 	}
 	/* Set active warnings to errors, if requested */
 	if (error_all_warnings) {
@@ -4492,12 +4520,14 @@ process_command_line (const int argc, char **argv)
 #define	CB_ONWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt)
 #define	CB_NOWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt)
 #define	CB_ERRWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt)
+#define	CB_EXPLWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt)
 #include "warning.def"
 #undef	CB_CHECK_WARNING
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 	}
 
 	if (fatal_errors_flag) {
@@ -9416,11 +9446,13 @@ begin_setup_internal_and_compiler_env (void)
 #define	CB_ONWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_ENABLED);
 #define	CB_NOWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_DISABLED);
 #define	CB_ERRWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_AS_ERROR);
+#define	CB_EXPLWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_DISABLED);
 #include "warning.def"
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 
 	/* minimal initialization of the environment like binding textdomain,
 	   allowing test to be run under WIN32 (implied in cob_init(),

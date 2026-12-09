@@ -178,7 +178,7 @@ static	vb_rtd_t *vbisam_rtd = NULL;
    the segment data is located after the header, is addressed via a void pointer */
 
    #define EYE_BALL_SIZE					8
-   
+
    typedef struct _SEG_HDR
    {
 	   #ifdef _DEBUG
@@ -190,7 +190,7 @@ static	vb_rtd_t *vbisam_rtd = NULL;
 		cob_u64_t			seg_data_rel_start;
 		cob_u64_t			seg_data_rel_end;
 	}SEG_HDR,		*PSEG_HDR;
-	
+
 	typedef struct _HEAP_ENTRY
 	{
 		#ifdef _DEBUG
@@ -204,7 +204,7 @@ static	vb_rtd_t *vbisam_rtd = NULL;
 		cob_u64_t		total_alloc;
 		cob_u64_t		total_data_alloc;
 	}HEAP_ENTRY,	*PHEAP_ENTRY;
-	
+
 	/* TODO: make heap_array dynamic */
 	#define MAX_HEAP		512
 	/* list of available heaps for VFILE routines,
@@ -213,9 +213,9 @@ static	vb_rtd_t *vbisam_rtd = NULL;
 	static HEAP_ENTRY		heap_array[MAX_HEAP] = {{ 0 }};
 
 	#ifdef	WITH_ANY_ISAM
-	
+
 	/* Isam File handler packet */
-	
+
 	struct indexfile {
 		char		*filename;	/* ISAM data file name */
 		char		*savekey;	/* Area to save last primary key read */
@@ -485,6 +485,9 @@ struct cobitem {
 	unsigned char		unique[sizeof (size_t)];
 	unsigned char		item[1];
 };
+/* note: "unique" is actually a size_t, but we fread
+   this together with the item data, so we memcpy
+   this unaligned data where we need it */
 
 /* Sort memory chunk */
 struct sort_mem_struct {
@@ -4520,7 +4523,8 @@ dobuild:
 				freefh (fh);
 				return COB_STATUS_61_FILE_SHARING;
 			}
-			if (f->flag_optional) {
+			if (f->flag_optional
+			 && ISERRNO == ENOENT) {
 				if (mode == COB_OPEN_EXTEND
 				 || mode == COB_OPEN_I_O) {
 					dobld = 1;
@@ -4701,8 +4705,8 @@ dobuild:
 #if	0	/* RXWRXW - Access check BDB Human */
 		ret = access (runtime_buffer, checkvalue);
 		if (ret != 0) {
-			if (errno == ENOENT &&
-			    (mode == COB_OPEN_OUTPUT || f->flag_optional == 1)) {
+			if (errno == ENOENT
+			 && (mode == COB_OPEN_OUTPUT || f->flag_optional == 1)) {
 				ret = 0;
 				/* Check here if the directory exists ? */
 #if	0	/* RXWRXW - Check dir */
@@ -5080,12 +5084,37 @@ indexed_start (cob_file *f, const int cond, cob_field *key)
 				savecond = COB_LA;
 			}
 		} else {
+			/* workaround for V(B)ISAM bug: ISEQUAL on an empty file
+			   gives EBADFILE instead of ENOREC */
+			if (cond == COB_EQ && ISERRNO == EBADFILE) {
+				ISERRNO = ENOREC;
+			}
 			f->curkey = -1;
 			f->mapkey = -1;
 			fh->startcond = -1;
 			fh->readdir = -1;
 			fh->startiscur = 0;
 			return fisretsts (COB_STATUS_23_KEY_NOT_EXISTS);
+		}
+	}
+	if ((cond == COB_LE || cond == COB_LT)
+	 && savecond != COB_LA) {
+		/* logic bug fix: for <= and <, check that a record is
+		   before the first one >= key */
+		indexed_savekey (fh, f->record->data, k);
+		if (isread (fh->isfd, fh->recwrk, ISCURR) == 0
+		 && (cond == COB_LT
+		  || indexed_cmpkey (fh, fh->recwrk, k, fh->partial_key_length) != 0)) {
+			if (isread (fh->isfd, fh->recwrk, ISPREV) != 0) {
+				f->curkey = -1;
+				f->mapkey = -1;
+				fh->startcond = -1;
+				fh->readdir = -1;
+				fh->startiscur = 0;
+				return fisretsts (COB_STATUS_23_KEY_NOT_EXISTS);
+			}
+			/* back to the record found */
+			isstart (fh->isfd, keyd, klen, (void *)f->record->data, ISGTEQ);
 		}
 	}
 	fh->startcond = savecond;
@@ -5313,7 +5342,10 @@ indexed_read_next (cob_file *f, const int read_opts)
 				switch (fh->startcond) {
 				case COB_GE:
 					domoveback = 0;
+					/* wrong libcob assumption: a failed ISNEXT or ISPREV does not
+					   move the position, so no walk if no duplicates */
 					while (ISERRNO == 0
+					 && (fh->key[f->curkey].k_flags & ISDUPS)
 					 && indexed_cmpkey(fh, f->record->data, f->curkey, fh->partial_key_length) == 0) {
 						isread (fh->isfd, (void *)f->record->data, ISPREV);
 						domoveback = 1;
@@ -5323,14 +5355,22 @@ indexed_read_next (cob_file *f, const int read_opts)
 					}
 					break;
 				case COB_LE:
-					domoveback = 0;
+					/* logic bug fix: go back if the record found is after the key */
+					domoveback = indexed_cmpkey(fh, f->record->data, f->curkey, fh->partial_key_length) > 0;
 					while (ISERRNO == 0
+					 && (fh->key[f->curkey].k_flags & ISDUPS)
 					 && indexed_cmpkey(fh, f->record->data, f->curkey, fh->partial_key_length) == 0) {
 						isread (fh->isfd, (void *)f->record->data, ISNEXT);
 						domoveback = 1;
 					}
 					if (domoveback) {
 						isread (fh->isfd, (void *)f->record->data, ISERRNO == 0 ? ISPREV : ISLAST);
+						if (ISERRNO == ENOCURR) {
+							/* workaround for V(B)ISAM bug: ISPREV fails (ENOCURR)
+							   after ISNEXT reached the last record */
+							isread (fh->isfd, (void *)f->record->data, ISLAST);
+							isread (fh->isfd, (void *)f->record->data, ISPREV);
+						}
 					}
 					break;
 				case COB_LT:
@@ -5349,7 +5389,11 @@ indexed_read_next (cob_file *f, const int read_opts)
 					}
 					break;
 				}
-				if (isread (fh->isfd, (void *)f->record->data, ISCURR | lmode)) {
+				/* workaround for V(B)ISAM bug: ISCURR fails (ENOCURR)
+				   after ISNEXT reached the last record */
+				if (isread (fh->isfd, (void *)f->record->data, ISCURR | lmode)
+				 && (ISERRNO != ENOCURR
+				  || isread (fh->isfd, (void *)f->record->data, ISLAST | lmode))) {
 					ret = fisretsts (COB_STATUS_10_END_OF_FILE);
 				}
 			}
@@ -5399,12 +5443,21 @@ indexed_read_next (cob_file *f, const int read_opts)
 					else
 						domoveback = 0;
 					while (ISERRNO == 0
+					 && (fh->key[f->curkey].k_flags & ISDUPS)
 					 && indexed_cmpkey(fh, f->record->data, f->curkey, fh->partial_key_length) == 0) {
 						isread (fh->isfd, (void *)f->record->data, ISNEXT);
 						domoveback = 1;
 					}
 					if (domoveback) {
-						isread (fh->isfd, (void *)f->record->data, ISPREV);
+						/* wrong libcob assumption: a failed ISNEXT does not move
+						   the position, stay on the last record */
+						isread (fh->isfd, (void *)f->record->data, ISERRNO == 0 ? ISPREV : ISLAST);
+						if (ISERRNO == ENOCURR) {
+							/* workaround for V(B)ISAM bug: ISPREV fails (ENOCURR)
+							   after ISNEXT reached the last record */
+							isread (fh->isfd, (void *)f->record->data, ISLAST);
+							isread (fh->isfd, (void *)f->record->data, ISPREV);
+						}
 					}
 					break;
 				case COB_LT:
@@ -5447,7 +5500,16 @@ indexed_read_next (cob_file *f, const int read_opts)
 				fh->wrkhasrec = 0;
 			}
 			if (isread (fh->isfd, (void *)f->record->data, ISPREV | lmode)) {
+				const int	lost = (ISERRNO == ENOCURR);
 				ret = fisretsts (COB_STATUS_10_END_OF_FILE);
+				/* workaround for V(B)ISAM bug: ISPREV fails (ENOCURR)
+				   after ISNEXT reached the last record */
+				if (lost
+				 && !isread (fh->isfd, (void *)f->record->data, ISLAST)
+				 && ISRECNUM == fh->recnum
+				 && !isread (fh->isfd, (void *)f->record->data, ISPREV | lmode)) {
+					ret = COB_STATUS_00_SUCCESS;
+				}
 			}
 		}
 		break;
@@ -7296,20 +7358,10 @@ cob_sys_open_file (unsigned char *file_name, unsigned char *file_access,
 
 	COB_CHK_PARMS (CBL_OPEN_FILE, 5);
 
-#ifdef	WORDS_BIGENDIAN
-	/* if value is passed as numeric literal, it becomes an 'int' so value is in 4th byte */
-	if (file_access[0] == 0
-	 && file_access[1] == 0
-	 && file_access[2] == 0)
-		file_access += 3;
-	if (file_lock[0] == 0
-	 && file_lock[1] == 0
-	 && file_lock[2] == 0)
-		file_lock += 3;
-	if (file_dev[0] == 0
-	 && file_dev[1] == 0
-	 && file_dev[2] == 0)
-		file_dev += 3;
+	file_access = cob_param_low_byte (1, file_access);
+#if 0	/* UNUSED */
+	file_lock = cob_param_low_byte (2, file_lock);
+	file_dev = cob_param_low_byte (3, file_dev);
 #endif
 
 	return open_cbl_file (file_name, file_access, file_handle, 0);
@@ -7329,21 +7381,9 @@ cob_sys_create_file (unsigned char *file_name, unsigned char *file_access,
 
 	COB_CHK_PARMS (CBL_CREATE_FILE, 5);
 
-#ifdef	WORDS_BIGENDIAN
-	/* if value is passed as numeric literal, it becomes an 'int' so value is in 4th byte */
-	if (file_access[0] == 0
-	 && file_access[1] == 0
-	 && file_access[2] == 0)
-		file_access += 3;
-	if (file_lock[0] == 0
-	 && file_lock[1] == 0
-	 && file_lock[2] == 0)
-		file_lock += 3;
-	if (file_dev[0] == 0
-	 && file_dev[1] == 0
-	 && file_dev[2] == 0)
-		file_dev += 3;
-#endif
+	file_access = cob_param_low_byte (1, file_access);
+	file_lock = cob_param_low_byte (2, file_lock);
+	file_dev = cob_param_low_byte (3, file_dev);
 
 	if (*file_lock != 0) {
 		cob_runtime_warning (_("call to CBL_CREATE_FILE with wrong file_lock: %d"), *file_lock);
@@ -7368,6 +7408,7 @@ cob_sys_read_file (unsigned char *file_handle, unsigned char *file_offset,
 	COB_CHK_PARMS (CBL_READ_FILE, 5);
 
 	memcpy (&fd, file_handle, 4);
+	flags = cob_param_low_byte (3, flags);
 	if ((*flags & 0x80) != 0) {
 		struct stat	st;
 		if (fstat (fd, &st) < 0) {
@@ -7895,79 +7936,69 @@ cob_sys_file_delete (unsigned char *file_name, unsigned char *file_type)
 /* SORT */
 
 static int
-sort_cmps (const unsigned char *s1, const unsigned char *s2, const size_t size,
+sort_cmp_col (const unsigned char *s1, const unsigned char *s2, const size_t size,
 	   const unsigned char *col)
 {
 	size_t		i;
-	int 		ret;
-
-	if (unlikely (col)) {
-		for (i = 0; i < size; ++i) {
-			if ((ret = col[s1[i]] - col[s2[i]]) != 0) {
-				return ret;
-			}
-		}
-	} else {
-		for (i = 0; i < size; ++i) {
-			if ((ret = s1[i] - s2[i]) != 0) {
-				return ret;
-			}
+	for (i = 0; i < size; ++i) {
+		const int 	ret = col[s1[i]] - col[s2[i]];
+		if (ret) {
+			return ret;
 		}
 	}
 	return 0;
-}
-
-static COB_INLINE void
-unique_copy (unsigned char *s1, const unsigned char *s2)
-{
-	size_t	size = sizeof (size_t);
-	do {
-		*s1++ = *s2++;
-	} while (--size);
 }
 
 static int
 cob_file_sort_compare (struct cobitem *k1, struct cobitem *k2, void *pointer)
 {
 	cob_file	*f = pointer;
+	unsigned char *k1_rec = k1->item;
+	unsigned char *k2_rec = k2->item;
 	size_t		i;
-	size_t		u1;
-	size_t		u2;
 
+	/* TODO: at the start of the SORT we should "combine" consecutive
+	   key fields that can be memcmp'd directly (all of alphanumeric + national
+	   as well as unsigned big-endian binary and unsigned numeric-display),
+	   mind the colation - if given only same data-type can be "combined */
 	for (i = 0; i < f->nkeys; ++i) {
+		cob_file_key *key = &f->keys[i];
+		cob_field	f1, f2;
 		int		cmp;
-		cob_field	f1;
-		cob_field	f2;
-		f1 = f2 = *(f->keys[i].field);
-		f1.data = k1->item + f->keys[i].offset;
-		f2.data = k2->item + f->keys[i].offset;
+		f1 = f2 = *(key->field);
+		f1.data = k1_rec + key->offset;
+		f2.data = k2_rec + key->offset;
 		if (unlikely (COB_FIELD_IS_NUMERIC (&f1))) {
 			cmp = cob_numeric_cmp (&f1, &f2);
-		} else {
-			cmp = sort_cmps (f1.data, f2.data, f1.size,
+		} else
+		if (unlikely (f->sort_collating)) {
+			cmp = sort_cmp_col (f1.data, f2.data, f1.size,
 					 f->sort_collating);
+		} else {
+			cmp = memcmp (f1.data, f2.data, f1.size);
 		}
 		if (cmp != 0) {
-			return (f->keys[i].flag == COB_ASCENDING) ? cmp : -cmp;
+			return (key->flag == COB_ASCENDING) ? cmp : -cmp;
 		}
 	}
-	unique_copy ((unsigned char *)&u1, k1->unique);
-	unique_copy ((unsigned char *)&u2, k2->unique);
-	if (u1 < u2) {
-		return -1;
+
+	/* same key, so first element wins */
+	{
+		size_t	u1, u2;
+
+		memcpy (&u1, k1->unique, sizeof (size_t));
+		memcpy (&u2, k2->unique, sizeof (size_t));
+
+		return (u1 < u2) ? -1 : 1;
 	}
-	return 1;
 }
 
 static void
 cob_free_list (struct cobsort *hp)
 {
-	struct sort_mem_struct	*s1;
-	struct sort_mem_struct	*s2;
-
-	s1 = hp->mem_base;
-	for (; s1;) {
-		s2 = s1;
+	struct sort_mem_struct	*s1 = hp->mem_base;
+	while (s1) {
+		struct sort_mem_struct	*s2 = s1;
 		s1 = s1->next;
 		cob_free (s2->mem_ptr);
 		cob_free (s2);
@@ -8122,13 +8153,14 @@ static int
 cob_read_item (struct cobsort *hp, const int n)
 {
 	FILE	*fp = hp->file[n].fp;
+	struct queue_struct	queue = hp->queue[n];
 
 	if (getc (fp) != 0) {
-		hp->queue[n].first->end_of_block = 1;
+		queue.first->end_of_block = 1;
 	} else {
-		hp->queue[n].first->end_of_block = 0;
+		queue.first->end_of_block = 0;
 		/* LCOV_EXCL_START */
-		if (unlikely (fread (hp->queue[n].first->unique,
+		if (unlikely (fread (queue.first->unique,
 				hp->r_size, (size_t)1, fp) != 1)) {
 			return 1;
 		}
@@ -8345,7 +8377,7 @@ cob_file_sort_submit (struct cobsort *hp, const unsigned char *p)
 	}
 	q = cob_new_item (hp, sizeof (struct cobitem) + hp->size);
 	q->end_of_block = 1;
-	unique_copy (q->unique, (const unsigned char *)&(hp->unique));
+	memcpy (q->unique, &(hp->unique), sizeof (size_t));
 	hp->unique++;
 	memcpy (q->item, p, hp->size);
 	if (hp->queue[0].count <= hp->queue[1].count) {
@@ -9028,7 +9060,7 @@ cob_init_fileio (cob_global *lptr, cob_settings *sptr)
 }
 
 void
-cob_settings_fileio (void) 
+cob_settings_fileio (void)
 {
 #ifdef WITH_DB
 	if (bdb_env) {
@@ -9311,6 +9343,7 @@ update_fcd_to_file (FCD3* fcd, cob_file *f, cob_field *fnstatus, int wasOpen)
 	if (wasOpen >= 0) {
 		const int status_code_1 = isdigit(fcd->fileStatus[0])
 			? COB_D2I (fcd->fileStatus[0]) : 9;
+		cobglobptr->cob_error_file = f;
 		if (status_code_1 != 0
 		 || cob_last_exception_is (COB_EC_I_O_EOP)) {
 			/* EOP is non-fatal therefore 00 status but needs exception;
@@ -9318,6 +9351,8 @@ update_fcd_to_file (FCD3* fcd, cob_file *f, cob_field *fnstatus, int wasOpen)
 			   as EXTFH, in every other case we currently can't set EOP;
 			   also note that fcd->lineCount is never read/set */
 			cob_set_exception (status_exception[status_code_1]);
+		} else {
+			cobglobptr->cob_exception_code = 0;
 		}
 		if (f->file_status) {
 			memcpy (f->file_status, fcd->fileStatus, 2);
