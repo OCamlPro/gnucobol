@@ -3279,7 +3279,7 @@ pow_rules_violated (cob_decimal *pd1, cob_decimal *pd2)
 void
 cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 {
-	cob_uli_t		n;
+	unsigned long		n;
 	const int		sign = mpz_sgn (pd1->value);
 	int negat_result = 0;
 
@@ -3325,7 +3325,7 @@ cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 			d5.scale = 0;
 
 			mpz_abs (d5.value, pd2->value);
-			n = (unsigned long)mpz_get_ui (d5.value);
+			n = mpz_get_ui (d5.value);
 			mpz_pow_ui (pd1->value, pd1->value, n);
 			if (pd1->scale) {
 				pd1->scale *= (int)n;
@@ -3342,7 +3342,7 @@ cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 		}
 		if (mpz_fits_ulong_p (pd2->value)) {
 			/* Positive power */
-			n = (unsigned long)mpz_get_ui (pd2->value);
+			n = mpz_get_ui (pd2->value);
 			mpz_pow_ui (pd1->value, pd1->value, n);
 			if (pd1->scale) {
 				pd1->scale *= (int)n;
