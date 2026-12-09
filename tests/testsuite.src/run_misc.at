@@ -17044,3 +17044,33 @@ AT_CHECK([./caller], [0], [], [])
 
 AT_CLEANUP
 
+
+AT_SETUP([stdin/stdout/stderr redirection at startup])
+AT_KEYWORDS([runmisc COB_STDIN_FILE COB_STDOUT_FILE COB_STDERR_FILE])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+          01 INPUT-VAR PIC X(6).
+       PROCEDURE DIVISION.
+          ACCEPT INPUT-VAR.
+          DISPLAY INPUT-VAR.
+          DISPLAY "STDERR" UPON SYSERR.
+          STOP RUN.
+])
+
+AT_DATA([prog_stdin], [STDOUT
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([COB_STDIN_FILE=prog_stdin COB_STDOUT_FILE=prog_stdout \
+COB_STDERR_FILE=prog_stderr $COBCRUN_DIRECT ./prog], [0], [], [])
+AT_CHECK([cat prog_stdout], [0], [STDOUT
+], [])
+AT_CHECK([cat prog_stderr], [0], [STDERR
+], [])
+
+AT_CLEANUP
+

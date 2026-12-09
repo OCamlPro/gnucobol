@@ -1,4 +1,9 @@
 
+2026-12-09  David Declerck <david.declerck@ocamlpro.com>
+
+	* termio.c (cob_settings_termio): do nothing before cob_init_termio,
+	  fixing a crash at startup with COB_STD{IN,OUT,ERR}_FILE
+
 2026-12-08  David Declerck <david.declerck@ocamlpro.com>
 
 	* fileio.c (update_fcd_to_file): set cob_error_file, fixing a crash
