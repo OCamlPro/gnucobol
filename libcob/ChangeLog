@@ -143,8 +143,13 @@
 	  (follow-up to 2026-08-13)
 
 2026-09-04  Ramy George <ramygeorge19@gmail.com>
-	* cobargv.c: extracted the argv.c file from GCC, adjusted for recursive
-    response file detection
+
+	* cobargv.c: extracted the argv.c file from GCC, writeargv, freeargv
+	  and countargv were not taken over
+	* cobargv.c: (cob_expandargv) adjusted the expandargv to handle
+	  recursive response file detection
+	* cobargv.c: (atfile_error_handler) function pointer for error handling
+	to be modified by the caller.  
 	* cobgetopt.h (cob_expandargv): added the expandargv function in header
 	* Makefile.am: added the cobargv.c file libcob sources
 

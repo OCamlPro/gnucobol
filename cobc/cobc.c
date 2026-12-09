@@ -903,6 +903,14 @@ free_list_file (struct list_files *list_files_struct)
 	} while (list_files_struct);
 }
 
+static void
+cobc_atfile_error (const char *err, const char *filename)
+{
+    cb_source_file = filename;
+    cb_error ("%s", err);
+    cobc_early_exit (EXIT_FAILURE);
+}
+
 /* Global functions */
 
 /* Output a formatted message to stderr */
@@ -9677,7 +9685,7 @@ main (int argc, char **argv)
 	cb_config_text_column = 72;
 
 	/* Process command line arguments */
-	cob_expandargv (&argc, &argv);
+	cob_expandargv (&argc, &argv,cobc_atfile_error);
 	iargs = process_command_line (argc, argv);
 
 	if (fatal_startup_error) {

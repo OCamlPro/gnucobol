@@ -2,7 +2,7 @@
    Copyright (C) 1992-2026 Free Software Foundation, Inc.
    Written by Fred Fish @ Cygnus Support
 
-   Modified for use in GnuCOBOL
+   Modified for use in GnuCOBOL by Ramy George
 
 
 This file is part of the libiberty library.
@@ -16,11 +16,9 @@ but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 Library General Public License for more details.
 
-You should have received a copy of the GNU Library General Public
-License along with libiberty; see the file COPYING.LIB.  If
-not, write to the Free Software Foundation, Inc., 51 Franklin Street - Fifth Floor,
-Boston, MA 02110-1301, USA.  */
-
+You should have received a copy of the GNU Lesser General Public
+   License along with the GNU C Library; if not, see
+   <https://www.gnu.org/licenses/>.  */
 
 
 /*  Create and destroy argument vectors.  An argument vector is simply an
@@ -28,16 +26,18 @@ Boston, MA 02110-1301, USA.  */
 
 #include "config.h"
 
+   /* Force symbol exports */
+#define	COB_LIB_EXPIMP
 
-
-
+#include "coblocal.h"
+#include "cobgetopt.h"
+#include <errno.h>
 
 /*  Routines imported from standard C runtime libraries. */
 
-#include <stddef.h>
+#include <ctype.h>
 #include <string.h>
 #include <stdlib.h>
-#include <stdio.h>
 #include <sys/types.h>
 #ifdef HAVE_UNISTD_H
 #include <unistd.h>
@@ -57,12 +57,9 @@ Boston, MA 02110-1301, USA.  */
 
 #define INITIAL_MAXARGC 8	/* Number of args + NULL in initial argv */
 
-   /* Force symbol exports */
-#define	COB_LIB_EXPIMP
 
-#include "coblocal.h"
-#include "cobgetopt.h"
-#include <ctype.h>
+
+typedef void (*atfile_error_handler)(const char * error, const char * filename);
 /*
 
 
@@ -96,33 +93,6 @@ dupargv (char * const *argv)
     copy[argc] = cob_strdup (argv[argc]);
   copy[argc] = NULL;
   return copy;
-}
-
-/*
-
-@deftypefn Extension void freeargv (char **@var{vector})
-
-Free an argument vector that was built using @code{buildargv}.  Simply
-scans through @var{vector}, freeing the memory for each argument until
-the terminating @code{NULL} is found, and then frees @var{vector}
-itself.
-
-@end deftypefn
-
-*/
-
-static void freeargv (char **vector)
-{
-  register char **scan;
-
-  if (vector != NULL)
-    {
-      for (scan = vector; *scan != NULL; scan++)
-	{
-	  free (*scan);
-	}
-      free (vector);
-    }
 }
 
 static void
@@ -294,56 +264,6 @@ static char **buildargv (const char *input)
 
 /*
 
-@deftypefn Extension int writeargv (char * const *@var{argv}, FILE *@var{file})
-
-Write each member of ARGV, handling all necessary quoting, to the file
-associated with FILE, separated by whitespace.  Return 0 on success,
-non-zero if an error occurred while writing to FILE.
-
-@end deftypefn
-
-*/
-
-static int
-writeargv (char * const *argv, FILE *f)
-{
-  if (f == NULL)
-    return 1;
-
-  while (*argv != NULL)
-    {
-      const char *arg = *argv;
-
-      while (*arg != EOS)
-        {
-          char c = *arg;
-
-          if (isspace(c) || c == '\\' || c == '\'' || c == '"')
-            if (EOF == fputc ('\\', f))
-              return 1;
-
-          if (EOF == fputc (c, f))
-            return 1;
-
-          arg++;
-        }
-
-      /* Write out a pair of quotes for an empty argument.  */
-      if (arg == *argv)
-        if (EOF == fputs ("\"\"", f))
-          return 1;
-
-      if (EOF == fputc ('\n', f))
-        return 1;
-
-      argv++;
-    }
-
-  return 0;
-}
-
-/*
-
 @deftypefn Extension void expandargv (int *@var{argcp}, char ***@var{argvp})
 
 The @var{argcp} and @code{argvp} arguments are pointers to the usual
@@ -352,8 +272,10 @@ looks for arguments that begin with the character @samp{@@}.  Any such
 arguments are interpreted as ``response files''.  The contents of the
 response file are interpreted as additional command line options.  In
 particular, the file is separated into whitespace-separated strings;
-each such string is taken as a command-line option.  The new options
-are inserted in place of the option naming the response file, and
+each such string is taken as a command-line option. If the contents
+of a response file include a previously encountered response file,
+a check detects it and reports to caller's given error handler.The new 
+options are inserted in place of the option naming the response file, and
 @code{*argcp} and @code{*argvp} will be updated.  If the value of
 @code{*argvp} is modified by this function, then the new value has
 been dynamically allocated and can be deallocated by the caller with
@@ -365,8 +287,8 @@ operating system to free the memory when the program exits.
 
 */
 
-void
-cob_expandargv (int *argcp, char ***argvp)
+int
+cob_expandargv (int *argcp, char ***argvp, atfile_error_handler recursion_handler)
 {
   int encountered_cnt = 0;
   int j;
@@ -407,14 +329,17 @@ cob_expandargv (int *argcp, char ***argvp)
       filename = (*argvp)[i];
       if (filename[0] != '@')
 	continue;
-      /* Iterate over all encountered files to check for recursive response files*/
+      /* Iterate over all encountered files to check for recursive response files */
       for (j = 0; j < encountered_cnt; ++j)
         {
           if (encountered_files[j] && strcmp (encountered_files[j], filename) == 0)
             {
-              fprintf (stderr, "error: recursive @-file: %s\n", filename);
               for (j = 0; j < encountered_cnt; ++j) free (encountered_files[j]);
-              exit (1);
+
+              if (recursion_handler) {
+                recursion_handler ("recursive @-file",filename);
+              }
+              return ELOOP;
             }
         }
 
@@ -424,21 +349,25 @@ cob_expandargv (int *argcp, char ***argvp)
         }
       /* If we have iterated too many times then stop.  */
       if (-- iteration_limit == 0)
-	{
-	  fprintf (stderr, "%s: error: too many @-files encountered\n", (*argvp)[0]);
-	  exit (1);
-	}
+      {
+        if (recursion_handler)
+            recursion_handler ("too many @-files encountered", filename);
+
+        return ELOOP;
+      }
 #ifdef S_ISDIR
       if (stat (filename+1, &sb) < 0)
 	continue;
       if (S_ISDIR(sb.st_mode))
 	{
-	  fprintf (stderr, "%s: error: @-file refers to a directory\n", (*argvp)[0]);
     for (j = 0; j < encountered_cnt; ++j)
       {
         free (encountered_files[j]);
       }
-	  exit (1);
+	  if (recursion_handler)
+    recursion_handler ("@-file refers to a directory", filename);
+
+return EISDIR;
 	}
 #endif
       /* Read the contents of the file.  */
@@ -504,153 +433,5 @@ cob_expandargv (int *argcp, char ***argvp)
       free (encountered_files[j]);
     }
 
-}
-
-/*
-
-@deftypefn Extension int countargv (char * const *@var{argv})
-
-Return the number of elements in @var{argv}.
-Returns zero if @var{argv} is NULL.
-
-@end deftypefn
-
-*/
-
-static int
-countargv (char * const *argv)
-{
-  int argc;
-
-  if (argv == NULL)
-    return 0;
-  for (argc = 0; argv[argc] != NULL; argc++)
-    continue;
-  return argc;
-}
-
-/*
-
-@deftypefn Extension {char *} expandargstr @
-  (const char *@var{progname}, const char *@var{val})
-
-Expand @var{val} as a response file via @code{expandargv} if it begins
-with @samp{@@}, using @var{progname} as @code{argv[0]}, and return the
-expanded option list as a shell-quoted string.  Returns a newly
-allocated string.
-
-@end deftypefn
-
-*/
-
-static char *
-expandargstr (const char *progname, const char *val)
-{
-  int argc = 2;
-  char **argv;
-  char **orig;
-  size_t len;
-  char *buf;
-  char *p;
-  int i;
-
-  if (val[0] != '@')
-    return cob_strdup (val);
-
-  argv = (char **) calloc (3, sizeof (char *));
-  orig = argv;
-  argv[0] = cob_strdup (progname);
-  argv[1] = cob_strdup (val);
-  argv[2] = NULL;
-  cob_expandargv (&argc, &argv);
-  if (argv != orig)
-    freeargv (orig);
-
-  len = 1;
-  for (i = 1; argv[i] != NULL; i++)
-    {
-      const char *q;
-      if (i > 1)
-	len++;
-      len += 2;
-      for (q = argv[i]; *q; q++)
-	len += (*q == '\'') ? 4 : 1;
-    }
-
-  buf = (char *) cob_malloc (len);
-  p = buf;
-  for (i = 1; argv[i] != NULL; i++)
-    {
-      const char *q;
-      if (i > 1)
-	*p++ = ' ';
-      *p++ = '\'';
-      for (q = argv[i]; *q; q++)
-	{
-	  if (*q == '\'')
-	    {
-	      *p++ = '\'';
-	      *p++ = '\\';
-	      *p++ = '\'';
-	      *p++ = '\'';
-	    }
-	  else
-	    *p++ = *q;
-	}
-      *p++ = '\'';
-    }
-  *p = '\0';
-  freeargv (argv);
-  return buf;
-}
-
-#ifdef MAIN
-
-/* Simple little test driver. */
-
-static const char *const tests[] =
-{
-  "a simple command line",
-  "arg 'foo' is single quoted",
-  "arg \"bar\" is double quoted",
-  "arg \"foo bar\" has embedded whitespace",
-  "arg 'Jack said \\'hi\\'' has single quotes",
-  "arg 'Jack said \\\"hi\\\"' has double quotes",
-  "a b c d e f g h i j k l m n o p q r s t u v w x y z 1 2 3 4 5 6 7 8 9",
-
-  /* This should be expanded into only one argument.  */
-  "trailing-whitespace ",
-
-  "",
-  NULL
-};
-
-int
-main (void)
-{
-  char **argv;
-  const char *const *test;
-  char **targs;
-
-  for (test = tests; *test != NULL; test++)
-    {
-      printf ("buildargv(\"%s\")\n", *test);
-      if ((argv = buildargv (*test)) == NULL)
-	{
-	  printf ("failed!\n\n");
-	}
-      else
-	{
-	  for (targs = argv; *targs != NULL; targs++)
-	    {
-	      printf ("\t\"%s\"\n", *targs);
-	    }
-	  printf ("\n");
-	}
-      freeargv (argv);
-    }
-
   return 0;
 }
-
-#endif	/* MAIN */

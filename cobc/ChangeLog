@@ -1,4 +1,9 @@
 
+2026-10-31  Ramy George <ramygeorge19@gmail.com>
+
+	* cobc.c (cobc_atfile_error): function pointer for error handling
+	  recursive response files in cob_expandargv call.
+
 2026-10-31  Simon Sobisch <simonsobisch@gnu.org>
 
 	* cobc.c (cobc_error_name): do not change caller's buffer
