@@ -3337,7 +3337,6 @@ cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 			pd1->scale = 0;
 			cob_decimal_div (pd1, &d5);
 			cob_trim_decimal (pd1);
-			printf(" path 1-1 \n");
 
 			return;
 		}
@@ -3349,7 +3348,6 @@ cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 				pd1->scale *= (int)n;
 				cob_trim_decimal (pd1);
 			}
-			printf(" path 1-2 \n");
 			return;
 		}
 
