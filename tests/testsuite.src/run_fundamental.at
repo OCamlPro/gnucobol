@@ -12784,25 +12784,25 @@ AT_DATA([prog.cob], [
        01 BBB PIC S9(04)V9(04) COMP-3.
        PROCEDURE DIVISION.
       *
-           COMPUTE AAA = 2 ** -3
+           COMPUTE AAA ROUNDED MODE IS NEAREST-EVEN = 2 ** -3
            IF AAA NOT = ' 0000.1250'
            THEN
                    DISPLAY '1: <' AAA '> != 0.125'
            END-IF.
       *
-           COMPUTE AAA =  -2 ** -3
+           COMPUTE AAA ROUNDED MODE IS NEAREST-EVEN =  -2 ** -3
            IF AAA NOT = '-0000.1250'
            THEN
               DISPLAY '2: <' AAA '> != -0.125'
            END-IF.
       *
-           COMPUTE BBB = 2 ** -3
+           COMPUTE BBB ROUNDED MODE IS NEAREST-EVEN = 2 ** -3
            IF BBB NOT = 0.125
            THEN
                    DISPLAY '3: <' BBB '> != 0.125'
            END-IF.
       *
-           COMPUTE BBB =  -2 ** -3
+           COMPUTE BBB ROUNDED MODE IS NEAREST-EVEN =  -2 ** -3
            IF BBB NOT = -0.125
            THEN
               DISPLAY '4: <' BBB '> != -0.125'

@@ -3311,7 +3311,7 @@ cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 
 	cob_trim_decimal (pd2);
 	cob_trim_decimal (pd1);
-
+#if 0
 	if (!pd2->scale) {
 		/* Integer power */
 		if (!mpz_cmp_ui (pd2->value, 1UL)) {
@@ -3360,6 +3360,10 @@ cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 		}
 
 	}
+#endif
+		if (sign == -1 && mpz_odd_p (pd2->value)) {
+			negat_result = 1 ;
+		}
 
 	if (sign == -1) {
 		mpz_abs (pd1->value, pd1->value);
