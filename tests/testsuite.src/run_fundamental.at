@@ -12689,19 +12689,19 @@ AT_DATA([prog.cob], [
       *          END-IF
       *    END-COMPUTE .
       *>
-      *    MOVE -1.000000000000000001 TO FIELD-01 .
-      *    MOVE 19000000000000000002  TO EXPONENT .
-      *    COMPUTE RESULT = FIELD-01 ** EXPONENT
-      *      ON SIZE ERROR
-      *          DISPLAY '3: Should not size error'
-      *      NOT ON SIZE ERROR
-      *          IF RESULT NOT = 178482300.9631872595062927765648182
-      *          THEN
-      *              DISPLAY '3: result <'
-      *                 RESULT
-      *              '> != 178482300.9631872595062927765648182'
-      *          END-IF
-      *    END-COMPUTE .
+           MOVE -1.000000000000000001 TO FIELD-01 .
+           MOVE 19000000000000000002  TO EXPONENT .
+           COMPUTE RESULT = FIELD-01 ** EXPONENT
+             ON SIZE ERROR
+                 DISPLAY '3: Should not size error'
+             NOT ON SIZE ERROR
+                 IF RESULT NOT = 178482300.9631872595062927765648182
+                 THEN
+                     DISPLAY '3: result <'
+                        RESULT
+                     '> != 178482300.9631872595062927765648182'
+                 END-IF
+           END-COMPUTE .
       *>
            MOVE 1.0000000000000000000000000000000000002 TO FIELD-02.
            MOVE -18446744073709551650  TO EXPONENT .
