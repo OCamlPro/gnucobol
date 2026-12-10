@@ -3355,7 +3355,6 @@ cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 		 * fix #989 in case of fallthrough the result sign depends
 		 * on exponent parity when exponent is integer
 		 */
-		printf(" path 2 \n");
 		if (sign == -1 && mpz_odd_p (pd2->value)) {
 			negat_result = 1 ;
 		}
