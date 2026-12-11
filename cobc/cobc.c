@@ -910,6 +910,7 @@ free_list_file (struct list_files *list_files_struct)
 static void
 cobc_atfile_error (const char *err, const char *filename)
 {
+	cb_source_line = 0;
     cb_source_file = filename;
     cb_error ("%s", err);
     cobc_early_exit (EXIT_FAILURE);

@@ -56,6 +56,7 @@ You should have received a copy of the GNU Lesser General Public
 
 
 #define INITIAL_MAXARGC 8	/* Number of args + NULL in initial argv */
+#define RESPONSEFILE_MAXC 32
 
 
 
@@ -288,7 +289,7 @@ operating system to free the memory when the program exits.
 */
 
 int
-cob_expandargv (int *argcp, char ***argvp, atfile_error_handler recursion_handler)
+cob_expandargv (int *argcp, char ***argvp, atfile_error_handler error_handler)
 {
   int encountered_cnt = 0;
   int j;
@@ -301,7 +302,7 @@ cob_expandargv (int *argcp, char ***argvp, atfile_error_handler recursion_handle
   unsigned int iteration_limit = 2000;
   /* Loop over the arguments, handling response files.  We always skip
      ARGVP[0], as that is the name of the program being run.  */
-  char * encountered_files[8] = { NULL };
+  char * encountered_files[RESPONSEFILE_MAXC] = { NULL };
   while (++i < *argcp)
     {
       /* The name of the response file.  */
@@ -336,22 +337,22 @@ cob_expandargv (int *argcp, char ***argvp, atfile_error_handler recursion_handle
             {
               for (j = 0; j < encountered_cnt; ++j) free (encountered_files[j]);
 
-              if (recursion_handler) {
-                recursion_handler ("recursive @-file",filename);
+              if (error_handler) {
+                error_handler ("recursive @-file",filename);
               }
               return ELOOP;
             }
         }
 
-      if (encountered_cnt < 8)
+      if (encountered_cnt < RESPONSEFILE_MAXC)
         {
           encountered_files[encountered_cnt++] = cob_strdup (filename);
         }
       /* If we have iterated too many times then stop.  */
       if (-- iteration_limit == 0)
       {
-        if (recursion_handler)
-            recursion_handler ("too many @-files encountered", filename);
+        if (error_handler)
+            error_handler ("too many @-files encountered", filename);
 
         return ELOOP;
       }
@@ -364,8 +365,8 @@ cob_expandargv (int *argcp, char ***argvp, atfile_error_handler recursion_handle
       {
         free (encountered_files[j]);
       }
-	  if (recursion_handler)
-    recursion_handler ("@-file refers to a directory", filename);
+	  if (error_handler)
+    error_handler ("@-file refers to a directory", filename);
 
 return EISDIR;
 	}

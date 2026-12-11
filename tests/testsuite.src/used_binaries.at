@@ -1832,3 +1832,23 @@ AT_CHECK([$COMPILE_MODULE @tempfile.txt @otherfile.txt prog.cob], [1], [],
 
 AT_CLEANUP()
 
+
+AT_SETUP([@file argument parsing])
+AT_KEYWORDS([cobc getopt])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       PROCEDURE DIVISION.
+           STOP RUN.
+])
+
+AT_DATA([command-file], [
+-o "prog" 'prog.cob' 
+-fname "some name" -falter-statement=obsolete
+-fname 'some "cool" name' -falter-statement=obsolete
+])
+
+AT_CHECK([$COMPILE_MODULE @command-file], [0], [], [])
+AT_CLEANUP()
+
