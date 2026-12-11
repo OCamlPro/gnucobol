@@ -1,4 +1,9 @@
 
+2026-12-09  Ramy George <ramygeorge19@gmail.com>
+
+	* cobc.c (cobc_atfile_error): function pointer for error handling
+	  recursive response files in cob_expandargv call.
+    
 2026-11-20  David Declerck <david.declerck@ocamlpro.com>
 	    Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
 
