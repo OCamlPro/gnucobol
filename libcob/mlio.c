@@ -41,7 +41,7 @@
 #include <libxml/tree.h>
 #include <libxml/SAX2.h>
 
-#if LIBXML_VERSION >= 21300
+#if LIBXML_VERSION >= 21200		/* checked four times...*/
 #define LIBXML_CONST_ERROR_PTR					const xmlError *
 #else /* use old ABI */
 #define LIBXML_CONST_ERROR_PTR					xmlErrorPtr
