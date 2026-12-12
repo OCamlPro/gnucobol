@@ -1,4 +1,9 @@
 
+2026-12-12  David Declerck <david.declerck@ocamlpro.com>
+
+	* cobc.c (cobc_xref_set_receiving): skip targets not
+	  resolving to a field
+
 2026-11-20  David Declerck <david.declerck@ocamlpro.com>
 	    Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
 

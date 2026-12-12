@@ -6275,7 +6275,13 @@ cobc_xref_set_receiving (const cb_tree target_ext)
 	if (!CB_REF_OR_FIELD_P (target)) {
 		return;
 	}
-	target_fld = CB_FIELD_PTR (target);
+	{
+		const cb_tree	x = CB_REFERENCE_P (target) ? cb_ref (target) : target;
+		if (!CB_FIELD_P (x)) {
+			return;		/* invalid target, error already raised */
+		}
+		target_fld = CB_FIELD (x);
+	}
 	target_fld->count++;
 #ifdef COB_INTERNAL_XREF
 	if (CB_REFERENCE_P (target)) {

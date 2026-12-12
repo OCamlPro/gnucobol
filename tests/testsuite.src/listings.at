@@ -5888,6 +5888,51 @@ EDITOR.cob:254: warning: ALTER is obsolete in GnuCOBOL
 AT_CLEANUP
 
 
+AT_SETUP([Cross reference with invalid target])
+AT_KEYWORDS([listing xref])
+
+# see bug #1219
+AT_DATA([prog.cob], [
+       IDENTIFICATION   DIVISION.
+       PROGRAM-ID.      prog.
+       PROCEDURE        DIVISION.
+           MOVE 0 TO NOTDEFINED.
+])
+
+AT_CHECK([$COMPILE_LISTING0 -Xref -t- prog.cob], [1],
+[GnuCOBOL V.R.P               prog.cob
+
+LINE    PG/LN  A...B............................................................
+
+000001
+000002         IDENTIFICATION   DIVISION.
+000003         PROGRAM-ID.      prog.
+000004         PROCEDURE        DIVISION.
+000005             MOVE 0 TO NOTDEFINED.
+error: 'NOTDEFINED' is not defined
+
+NAME                           DEFINED                REFERENCES
+
+      No fields defined.
+
+
+LABEL                          DEFINED                REFERENCES
+
+E prog                         5
+
+
+Error/Warning summary:
+
+prog.cob:5: error: 'NOTDEFINED' is not defined
+
+0 warnings in compilation group
+1 error in compilation group
+], [prog.cob:5: error: 'NOTDEFINED' is not defined
+])
+
+AT_CLEANUP
+
+
 AT_SETUP([Report Writer])
 AT_KEYWORDS([listing])
 
