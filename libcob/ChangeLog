@@ -1,4 +1,19 @@
 
+2026-12-12  David Declerck <david.declerck@ocamlpro.com>
+
+	* fileio.c (sequential_read): return status 04 again for an incomplete
+	  record and 30 (not 39) for a bad record length
+	* fileio.c (sequential_read, sequential_rewrite): REWRITE from the
+	  record start, status 44 after an incomplete READ
+	* fileio.c (cob_fd_file_open): close the file and keep the record size
+	  on the first record length check
+	* fileio.c (unquote_filename): new, drop surrounding quotes of filenames
+	* fileio.c (cob_chk_file_env): no change to the environment
+	* fileio.c (cob_chk_file_mapping): drop both quotes of filenames
+	* fileio.c (do_acu_hyphen_translation): fix crash on a single quote and
+	  stale characters after the filename
+	* fileio.c (lineseq_rewrite): fix data written with COB_LS_NULLS
+
 2026-12-09  David Declerck <david.declerck@ocamlpro.com>
 
 	* termio.c (cob_settings_termio): do nothing before cob_init_termio,

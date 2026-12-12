@@ -551,6 +551,7 @@ static struct file_list	*file_cache = NULL;
 static char		*file_open_env = NULL;
 static char		*file_open_name = NULL;
 static char		*file_open_buff = NULL;
+static char		file_open_env_value[COB_FILE_MAX + 1];
 
 static char		*runtime_buffer = NULL;
 
@@ -1050,6 +1051,21 @@ dummy_start (cob_file *f, const int cond, cob_field *key)
 	return COB_STATUS_91_NOT_AVAILABLE;
 }
 
+/* Drop surrounding quotes of a filename (in place); some implementations
+   need those to support filenames with embedded spaces (like MF),
+   while others (like GC before 3.2) don't like them */
+static void
+unquote_filename (char *src)
+{
+	const size_t len = strlen (src);
+	if (len >= 2
+	 && (src[0] == '"' || src[0] == '\'')
+	 && src[len - 1] == src[0]) {
+		memmove (src, src + 1, len - 2);
+		src[len - 2] = 0;
+	}
+}
+
 /* Check for DD_xx, dd_xx, xx environment variables for a filename
    or a part specified with 'src';
    returns either the value or NULL if not found in the environment
@@ -1110,18 +1126,11 @@ cob_chk_file_env (const char *src)
 		file_open_env[COB_FILE_MAX] = 0;
 		p = getenv (file_open_env);
 		if (p && *p) {
-			/* Drop surrounding quotes, some implementations need those to
-			   support filename with embedded spaces (like MF),
-			   while others (like GC before 3.2) don't like them */
-			if (p[0] == '"'
-			 || p[0] == '\'') {
-				const size_t len = strlen (p) - 1;
-				if (len
-				 && p[len] == p[0]) {
-					p[len] = 0;
-					p++;
-				}
-			}
+			/* work on a copy, the environment must stay unchanged */
+			strncpy (file_open_env_value, p, (size_t)COB_FILE_MAX);
+			file_open_env_value[COB_FILE_MAX] = 0;
+			unquote_filename (file_open_env_value);
+			p = file_open_env_value;
 			break;
 		}
 		p = NULL;
@@ -1192,17 +1201,9 @@ do_acu_hyphen_translation (char *src)
 	if (len >= COB_FILE_MAX) {
 		len = COB_FILE_MAX;
 	}
-
-	/* Drop surrounding quotes, some implementations need those to
-	   support filename with embedded spaces (like MF),
-	   while others (like GC before 3.2) don't like them */
-	if ((src[0] == '"' || src[0] == '\'')
-	 && (src[0] == src[len - 1])) {
-		src++;
-		len -= 2;
-	}
 	memcpy (file_open_buff, src, len);
-	file_open_buff[len + 1] = 0;
+	file_open_buff[len] = 0;
+	unquote_filename (file_open_buff);
 
 	strncpy (file_open_name, file_open_buff, (size_t)COB_FILE_MAX);
 }
@@ -1236,17 +1237,7 @@ cob_chk_file_mapping (void)
 	if (!looks_absolute (src)
 	 && !has_directory_separator (src)) {
 
-		/* Drop surrounding quotes, some implementations need those to
-		   support filename with embedded spaces (like MF),
-		   while others (like GC before 3.2) don't like them */
-		if (src[0] == '"'
-		 || src[0] == '\'') {
-			const size_t len = strlen (src) - 1;
-			if (src[len] == src[0]) {
-				src[len] = 0;
-				src++;
-			}
-		}
+		unquote_filename (src);
 
 		/* Ignore leading dollar */
 		if (src[0] == '$') {
@@ -1298,17 +1289,7 @@ cob_chk_file_mapping (void)
 	dst = file_open_buff;
 	*dst = 0;
 
-	/* Drop surrounding quotes, some implementations need those to
-	   support filename with embedded spaces (like MF),
-	   while others (like GC before 3.2) don't like them */
-	if (src[0] == '"'
-	 || src[0] == '\'') {
-		const size_t len = strlen (src) - 1;
-		if (src[len] == src[0]) {
-			src[len] = 0;
-			src++;
-		}
-	}
+	unquote_filename (src);
 
 	if (src[0] != '$') {
 		dollar = 0;
@@ -1807,30 +1788,32 @@ cob_fd_file_open (cob_file *f, char *filename,
 		 && nonexistent != 1
 		 && f->organization == COB_ORG_SEQUENTIAL
 		 && f->record_min != f->record_max) {
+			const size_t	saved_size = f->record->size;
 			int ret;
 			f->fd = fd;
 			ret = set_sequential_variable_length (f);
 			f->fd = -1;
-			if (ret == COB_STATUS_10_END_OF_FILE) {
-				/* empty file, just go on */
-			} else if (ret != 0) {
-				return ret;
-			}
 #if 1 /* an hard error seems more useful, the standard is very explicit
 		 that on READ this is a status 04 which is unlikely to happen,
 		 only "when the operating environment does not check either
 		 the minimum or maximum record length as a fixed file attribute
 		 during OPEN processing" - which we do here on the first record */
-			if (f->record->size < f->record_min
-			 || f->record->size > f->record_max) {
-				close (fd);
-				return COB_STATUS_39_CONFLICT_ATTRIBUTE;
+			if (ret == 0
+			 && (f->record->size < f->record_min
+			  || f->record->size > f->record_max)) {
+				ret = COB_STATUS_39_CONFLICT_ATTRIBUTE;
 			}
 #else
 			/* we _may_ want a configuration to specify "no check" (as before),
 			   "simple check" (as done above) or "full check" (iterating over the
 			   complete file in a "read lenght" + "fseek (length,cur)" loop */
 #endif
+			f->record->size = saved_size;
+			if (ret != 0
+			 && ret != COB_STATUS_10_END_OF_FILE) {	/* empty file is fine */
+				close (fd);
+				return ret;
+			}
 			lseek (fd, 0, SEEK_SET);	/* reposition to record length */
 		}
 		if (mode == COB_OPEN_EXTEND && fd >= 0) {
@@ -2344,8 +2327,8 @@ open_next (cob_file *f)
 
 
 /* Read record size into f->record->size
-   returns -1 if no data was read, zero for success and
-   and an io status otherwise */
+   returns zero for success, COB_STATUS_10_END_OF_FILE if no data was read
+   and COB_STATUS_39_CONFLICT_ATTRIBUTE for bad data */
 static int set_sequential_variable_length (cob_file *f)
 {
 	int	bytesread;
@@ -2404,7 +2387,9 @@ sequential_read (cob_file *f, const int read_opts)
 again:
 	if (unlikely (f->flag_operation != 0)) {
 		f->flag_operation = 0;
-		/* Get current file position */
+	}
+	/* save position at start of record; needed for REWRITE (I-O only) */
+	if (f->open_mode == COB_OPEN_I_O) {
 		f->record_off = lseek (f->fd, (off_t)0, SEEK_CUR);
 	}
 
@@ -2414,11 +2399,14 @@ again:
 		 && open_next (f)) {
 			goto again;
 		}
-		if (retloc != 0) {
+		if (retloc == COB_STATUS_10_END_OF_FILE) {
 			return retloc;
 		}
+		if (retloc != 0) {
+			/* bad record length: 39 is only for OPEN */
+			return COB_STATUS_30_PERMANENT_ERROR;
+		}
 		if (f->record->size < f->record_min) {
-			bytes_to_skip = f->record->size - f->record_min;
 			/* we'll read less data than the user expected,
 			   but that's what he gets a status 04 for */
 			ret = COB_STATUS_04_SUCCESS_INCOMPLETE;
@@ -2481,21 +2469,20 @@ again:
 			return COB_STATUS_30_PERMANENT_ERROR;
 		/* LCOV_EXCL_STOP */
 		}
+		/* record incomplete (end of file) */
 		f->record->size = bytesread;	/* passed on to variable_record field */
+		return COB_STATUS_04_SUCCESS_INCOMPLETE;
 	}
 
-	if (bytes_to_skip == 0) {
-		/* no record indicator to go to, so just go on */
-	} else if (bytes_to_skip > 0) {
+	if (bytes_to_skip > 0) {
 		/* we truncated the record, on to the next length indicator
 			(a follow-on rewrite will use the stored offset,
 			a follow-on read will get an end of file if this is too far */
 		lseek (f->fd, bytes_to_skip, SEEK_CUR);
-	} else {
-		/* note: we leave the data not read as-is = undefined, we _may_
-				    add a setting to set it to binary zero/space [or even
-					do an implicit init of the rest) */
 	}
+	/* note: for a record shorter than the minimum we leave the data
+	   not read as-is = undefined, we _may_ add a setting to set it to
+	   binary zero/space [or even do an implicit init of the rest) */
 
 	return ret;
 }
@@ -2578,11 +2565,27 @@ sequential_rewrite (cob_file *f, const int opt)
 	COB_UNUSED (opt);
 #endif
 	f->flag_operation = 1;
-#if 1 /* old operation, going backwards */
+	if (f->record_off != -1) {
+		/* from the start of the record, as saved by READ */
+		const off_t	curr_off = lseek (f->fd, (off_t)0, SEEK_CUR);
+		if (lseek (f->fd, f->record_off, SEEK_SET) == (off_t)-1) {
+			return COB_STATUS_30_PERMANENT_ERROR;
+		}
+		if (f->record_min != f->record_max) {
+			/* check against the record length stored in the file,
+			   which differs if the READ was incomplete */
+			const size_t	size = f->record->size;
+			const int	ret = set_sequential_variable_length (f);
+			const size_t	stored_size = f->record->size;
+			f->record->size = size;
+			if (ret != 0 || stored_size != size) {
+				lseek (f->fd, curr_off, SEEK_SET);
+				return ret != 0 ? COB_STATUS_30_PERMANENT_ERROR
+				                : COB_STATUS_44_RECORD_OVERFLOW;
+			}
+		}
+	} else
 	if (lseek (f->fd, -(off_t) f->record->size, SEEK_CUR) == (off_t)-1) {
-#else /* new one 4x, from the known file position */
-	if (lseek (f->fd, f->record_off, SEEK_CUR) == (off_t)-1) {
-#endif
 		return COB_STATUS_30_PERMANENT_ERROR;
 	}
 	/* note: we checked for correct rcord->size in the caller */
@@ -3020,7 +3023,7 @@ lineseq_rewrite (cob_file *f, const int opt)
 			while (p < p_max) {
 				if (*p < ' ') {
 					if (p > last_p) {
-						COB_CHECKED_FWRITE (fp, last_p, p_max - last_p);
+						COB_CHECKED_FWRITE (fp, last_p, p - last_p);
 					}
 					COB_CHECKED_FPUTC (0x00, fp);
 					COB_CHECKED_FPUTC (*p++, fp);
