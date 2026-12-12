@@ -4,6 +4,11 @@
 	* runtime.cfg: document new "unsafe" runtime file handling (disabling
 	  flush and close/reopen)
 
+2026-11-13  David Declerck <david.declerck@ocamlpro.com>
+
+	* *.conf: new options call-literal-byteorder and call-literal-size,
+	  big-endian and 32 in mf-, ibm-, mvs-, gcos- and rm-strict.conf
+
 2026-11-06  Oğuzcan Kırmemiş <oguzcan.kirmemis@gmail.com>
 
 	* runtime.cfg: rename COB_LOAD_GLOBAL (load_global) to
@@ -17,7 +22,7 @@
 	  BOOLEAN-OF-INTEGER, CHAR-NATIONAL, EXCEPTION-FILE-N,
 	  EXCEPTION-LOCATION-N and STANDARD-COMPARE, related to bug #1274
 
-2026-07-07	Oğuzcan Kırmemiş <oguzcan.kirmemis@gmail.com>
+2026-07-07  Oğuzcan Kırmemiş <oguzcan.kirmemis@gmail.com>
 
 	* runtime.cfg: add runtime configurations COB_STDIN_FILE, COB_STDOUT_FILE,
 	  COB_STDERR_FILE to allow redirection of stdin/stdout/stderr input/output
