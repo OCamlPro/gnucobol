@@ -854,9 +854,19 @@ dnl 		fi
 dnl 		LIBS=$curr_libs
 dnl 	fi
 dnl fi
-# floor() is not a builtin for every compiler (clang): link with -lm
-if test "x$MATH_LIBS" = x; then
-	AC_CHECK_LIB([m], [floor], [MATH_LIBS="-lm"])
+# floor() is used in numeric.c and is not a builtin for every compiler
+# (clang): search the library providing it, after MATH_LIBS
+curr_libs="$LIBS"
+LIBS="$LIBS $MATH_LIBS"
+AC_SEARCH_LIBS([floor], [m], [],
+	[AC_MSG_ERROR([unable to find the floor() function])])
+LIBS="$curr_libs"
+if test "x$ac_cv_search_floor" != "xnone required"; then
+	if test "x$MATH_LIBS" = x; then
+		MATH_LIBS="$ac_cv_search_floor"
+	else
+		MATH_LIBS="$MATH_LIBS $ac_cv_search_floor"
+	fi
 fi
 if test "x$MATH_LIBS" = x; then
 	AC_MSG_NOTICE([none needed])

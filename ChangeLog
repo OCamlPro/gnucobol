@@ -7,10 +7,12 @@
 	  aclocal --install takes from the system (fixes "gettext
 	  infrastructure mismatch" in po/ when gnucobol.pot is newer than
 	  stamp-po)
-	* configure.ac: if MATH_LIBS is not given, check for floor in libm
-	  and use -lm; libcob/numeric.c uses floor() since the floating point
-	  changes of 2026-12-03, and builds with clang (shared or static
-	  libcob) failed to link cobc with "undefined reference to floor"
+	* configure.ac: always require floor(), searched with AC_SEARCH_LIBS
+	  in libm (also when MATH_LIBS is given) and abort if not found; the
+	  library found is added to MATH_LIBS, thus to LIBCOB_LIBS;
+	  libcob/numeric.c uses floor() since the floating point changes of
+	  2026-12-03, and builds with clang (shared or static libcob) failed
+	  to link cobc with "undefined reference to floor"
 
 2026-11-05  Simon Sobisch <simonsobisch@gnu.org>
 
