@@ -11,6 +11,16 @@
 	* fileio.c (update_fcd_to_file): clear the exception on success, fixing
 	  error declaratives run again after a successful -fcallfh operation
 
+2026-12-05  Denis Hugonnard-Roche <dhugonnard@users.sourceforge.net>
+
+	* intrinsic.c (cob_decimal_pow): Fix #1020 : avoid modify input
+	When an exponent was a negative literal integer, the value was overwritten, 
+	which led to incorrect results if the constant was reused elsewhere in the COBOL program.
+
+2026-11-29  Denis Hugonnard-Roche <dhugonnard@users.sourceforge.net>
+
+	* intrinsic.c (cob_decimal_pow): Fix #989 by adding negat_result flag to
+	properly handle sign when exponent is integer. 
 2026-12-03  Simon Sobisch <simonsobisch@gnu.org>
 
 	* move.c (cob_move): if source is floating-point and target is
