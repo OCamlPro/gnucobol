@@ -9238,8 +9238,9 @@ output_if (const struct cb_if *ip)
 		if (ip->test == cb_true
 		 && cb_flag_remove_unreachable) {
 			output_line ("/* WHEN is always TRUE */");
-		} else if (ip->test == cb_false
-			&& cb_flag_remove_unreachable) {
+		} else
+		if (ip->test == cb_false
+		 && cb_flag_remove_unreachable) {
 			output_line ("/* WHEN is always FALSE */");
 		} else
 		if (CB_TREE_TAG (ip->test) == CB_TAG_BINARY_OP) {
@@ -9270,7 +9271,8 @@ output_if (const struct cb_if *ip)
 					output_source_reference (w, STMT_WHEN);
 				}
 			}
-		} else if (ip->test->source_line) {
+		} else
+		if (ip->test->source_line) {
 			output_line ("/* Line: %-10d: WHEN */", ip->test->source_line);
 			if (last_line != ip->test->source_line
 			 || last_stmt != STMT_WHEN) {
