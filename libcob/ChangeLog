@@ -1,4 +1,67 @@
 
+2026-11-23  Simon Sobisch <simonsobisch@gnu.org>
+
+	* intrinsic.c (cob_mpf_log): drop unneeded temporary field,
+	  simplified tiny case
+	* intrinsic.c (setup_cob_pi, cob_exit_intrinsic, cob_normalize_angle):
+	  new constant cob_two_over_pi
+	* intrinsic.c (cob_mpf_cos): slight loop and reorder optimization
+	* intrinsic.c (cob_mpf_atan): reduce scope of one mpf var, removing
+	  unnecessary init/clear
+
+	assisted by Devin.AI via DeepWiki
+	* intrinsic.c (cob_agm_log): pre-compute iterations instead of
+	  running mpf equality checks
+	* intrinsic.c (cob_normalize_angle): drop temp vars, calculate quadrant
+	  via mpf
+	* intrinsic.c (cob_mpf_exp, cob_mpf_cos, cob_mpf_atan): drop temp var for
+	  checking end of series with mp_eq - instead compare the usable bits
+	  for that directly
+	* intrinsic.c (cob_mpf_atan): decrease precision in series calculation,
+	  similar to what is used in cob_mpf_cos
+
+2026-11-21  Simon Sobisch <simonsobisch@gnu.org>
+
+	* call.c (cob_call_field): fix leak of directory-path on re-execution
+	  bug #1304
+
+2026-11-17  Simon Sobisch <simonsobisch@gnu.org>
+
+	speedup environment handling
+	* common.c (cob_display_env_value): only force rescan of env values
+	  if variable set starts with "COB" prefix
+	* common.c (cob_expand_env_string): shortcut if no contained $
+
+	allow faster file output configuration
+	* common.c (cob_open_logfile): skip leading '!' marking "unsafe" file
+	  handling (skipping close/reopen and/or flush)
+	* common.c, coblocal.h (cob_flush_if_not_disabled): helper function to
+	  ease flush of files opened with (cob_open_logfile)
+	* common.c: allow to skip flushing for common tracing (COB_TRACE_FILE)
+	* termio.c (cob_display): allow to skip flushing for stdout/stderr/syspunch
+	  and to skip close/re-opening for printer
+
+2026-11-20  David Declerck <david.declerck@ocamlpro.com>
+
+	* fileio.c (indexed_read_next)->fisam.c: after START, no walk over equal keys if no
+	  duplicates (wrong libcob assumption: a failed read moves the position)
+	* fileio.c (indexed_read_next)->fisam.c: after START <=, fix READ PREVIOUS if the
+	  walk reaches the end (wrong libcob assumption: a failed ISNEXT moves
+	  the position)
+	* fileio.c (indexed_read_next)->fisam.c: after START <=, fix READ NEXT and READ
+	  PREVIOUS if the walk ends on the last record (workaround for V(B)ISAM bug)
+	* fileio.c (indexed_read_next)->fisam.c: fix READ PREVIOUS after a READ NEXT that
+	  reached the last record (workaround for V(B)ISAM bug)
+	* fileio.c (indexed_read_next)->fisam.c: after START >=, fix READ NEXT if the start
+	  record is the last one (workaround for V(B)ISAM bug)
+	* fileio.c (indexed_start)->fisam.c: fix START = on an empty file (workaround for
+	  V(B)ISAM bug: ISEQUAL gives EBADFILE instead of ENOREC)
+	* fileio.c (indexed_start)->fisam.c: START <= and START < return status 23 if no
+	  record is before the key (logic bug: missing check), for all file
+	  formats instead of only MF
+	* fileio.c (indexed_read_next)->fisam.c: after START <=, READ NEXT goes back if the
+	  record found is after the key (logic bug: missing check)
+
 2026-11-12  David Declerck <david.declerck@ocamlpro.com>
 
 	* common.c (cob_relocate_string): no trailing separator in the
@@ -15,6 +78,13 @@
 	* common.c (cob_dump_symbols, dump_symbol_call): use cob_dump_protected
 	  to skip a faulting field
 
+2026-11-06  Oğuzcan Kırmemiş <oguzcan.kirmemis@gmail.com>
+
+	* call.c (pre_load_once): promote cob_load_global to COB_LOAD_GLOBAL for
+	  pre-loaded modules only when COB_LOAD_LOCAL_ONLY is not explicitly set
+	* common.c, common.h, coblocal.h, call.c: rename COB_LOAD_GLOBAL to
+	  COB_LOAD_VISIBILITY and update related configuration and enum names
+
 2026-11-05  David Declerck <david.declerck@ocamlpro.com>
 
 	* common.h, common.c, coblocal.h, exception.def, exception-io.def, numeric.c:
@@ -30,6 +100,15 @@
 	* numeric.c (cob_decimal_div), common.c (cob_module_leave, cob_fatal_error),
 	  common.h: remove the "divide by ZERO" abort (COB_FERROR_DIV_ZERO), now
 	  handled by the EC-SIZE-ZERO-DIVIDE checks
+
+2026-11-01  Denis Hugonnard-Roche <dhugonnard@users.sourceforge.net>
+
+	* intrinsic.c (cob_mpf_cos): correct error that prevent optimization
+	  change COB_COS_DIVIDE value
+
+2026-10-31  Denis Hugonnard-Roche <dhugonnard@users.sourceforge.net>
+
+	* intrinsic.c (cob_mpf_log): simplify for tiny number
 
 2026-10-31  Simon Sobisch <simonsobisch@gnu.org>
 
@@ -78,6 +157,12 @@
 	* intrinsic.c: all formatted date/time functions correctly verify their
 	  given format now, instead of ignoring invalid data after a valid format
 	  specifier
+
+2026-10-25  Denis Hugonnard-Roche <dhugonnard@users.sourceforge.net>
+
+	* intrinsic.c (cob_mpf_log): implement a faster new algorithm
+	* intrinsic.c (cob_agm_log): new function needed for cob_mpf_log, along
+	  with its new macro COB_LN_PREC for ln precision threshold
 
 2026-10-16  David Declerck <david.declerck@ocamlpro.com>
 
@@ -234,6 +319,19 @@
 
 	* common.h (cob_module_type): add COB_MODULE_TYPE_CLASS,
 	  COB_MODULE_TYPE_INTERFACE, COB_MODULE_TYPE_METHOD
+
+2026-04-10  Denis Hugonnard-Roche <dhugonnard@users.sourceforge.net>
+
+	* intrinsic.c (setup_cob_pi, cob_exit_intrinsic, cob_mpf_log):
+	  add cob_half_pi constant
+	* intrinsic.c (cob_normalize_angle, cob_mpf_sin, cob_mpf_cos, cob_mpf_acos,
+	  cob_mpf_asin, cob_mpf_atan): simplify & optimize, use cob_half_pi
+
+2026-04-04  Denis Hugonnard-Roche <dhugonnard@users.sourceforge.net>
+
+	* intrinsic.c (cob_normalize_angle): new_function
+	* intrinsic.c (cob_mpf_cos, cob_mpf_sin): better performance with use of
+	  cob_normalize_angle
 
 2026-03-02  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
 
