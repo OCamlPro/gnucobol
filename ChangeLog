@@ -1,6 +1,12 @@
 
 2026-12-12  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
 
+	* configure.ac: AM_GNU_GETTEXT_REQUIRE_VERSION instead of
+	  AM_GNU_GETTEXT_VERSION, so that autopoint installs the po/
+	  infrastructure of the installed gettext, matching the po.m4 that
+	  aclocal --install takes from the system (fixes "gettext
+	  infrastructure mismatch" in po/ when gnucobol.pot is newer than
+	  stamp-po)
 	* configure.ac: if MATH_LIBS is not given, check for floor in libm
 	  and use -lm; libcob/numeric.c uses floor() since the floating point
 	  changes of 2026-12-03, and builds with clang (shared or static

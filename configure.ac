@@ -1110,7 +1110,7 @@ dnl 	 AC_MSG_RESULT([yes])],
 dnl 	[AC_MSG_RESULT([no])])
 
 AM_GNU_GETTEXT([external])
-AM_GNU_GETTEXT_VERSION([0.19.8])
+AM_GNU_GETTEXT_REQUIRE_VERSION([0.19.8])
 if test "x$LTLIBINTL" != x; then
   if test "x$PROGRAMS_LIBS" != x; then
     PROGRAMS_LIBS="$PROGRAMS_LIBS $LTLIBINTL"
