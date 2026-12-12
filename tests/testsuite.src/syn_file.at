@@ -758,6 +758,40 @@ prog.cob:25: error: 'NOT-IN-FILE2' is not defined
 AT_CLEANUP
 
 
+AT_SETUP([FILE and KEY COLLATING SEQUENCE IS NATIVE])
+AT_KEYWORDS([record ALTERNATE collation])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION   DIVISION.
+       PROGRAM-ID.      prog.
+       ENVIRONMENT      DIVISION.
+       INPUT-OUTPUT     SECTION.
+       FILE-CONTROL.
+       SELECT TEST-FILE ASSIGN TO 'FILE-TEST'
+                        ORGANIZATION  IS INDEXED
+                        ACCESS MODE   IS DYNAMIC
+                        COLLATING SEQUENCE IS NATIVE
+                        RECORD    KEY IS TEST-K1
+                        ALTERNATE KEY IS TEST-K2
+                        COLLATING SEQUENCE OF TEST-K1 IS NATIVE
+                        COLLATING SEQUENCE OF TEST-K2 IS NATIVE.
+       DATA             DIVISION.
+       FILE             SECTION.
+       FD  TEST-FILE.
+       01  TEST-REC.
+           05 TEST-K1   PIC X(4).
+           05 TEST-K2   PIC 9(4).
+       PROCEDURE        DIVISION.
+           OPEN  INPUT TEST-FILE.
+           CLOSE TEST-FILE.
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE_ONLY prog.cob], [0], [], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([variable record length])
 AT_KEYWORDS([file])
 

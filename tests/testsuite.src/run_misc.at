@@ -6101,6 +6101,46 @@ AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [], [])
 AT_CLEANUP
 
 
+AT_SETUP([SYMBOLIC clause with implicit alphabets])
+AT_KEYWORDS([runmisc ALPHABET NATIVE STANDARD-1 STANDARD-2])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION   DIVISION.
+       PROGRAM-ID.      prog.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       SPECIAL-NAMES.
+           ALPHABET A-NAT IS NATIVE
+           SYMBOLIC Z-NAT IS 49 IN A-NAT
+           SYMBOLIC Z-ST1 IS 49 IN STANDARD-1
+           SYMBOLIC Z-ST2 IS 49 IN STANDARD-2
+           SYMBOLIC Z-NTV IS 49 IN NATIVE
+           .
+       DATA             DIVISION.
+       WORKING-STORAGE  SECTION.
+       01  Z            PIC X.
+       PROCEDURE        DIVISION.
+           MOVE Z-NAT   TO Z.
+           IF Z NOT = "0"
+              DISPLAY "A-NAT: " Z.
+           MOVE Z-ST1   TO Z.
+           IF Z NOT = "0"
+              DISPLAY "STANDARD-1: " Z.
+           MOVE Z-ST2   TO Z.
+           IF Z NOT = "0"
+              DISPLAY "STANDARD-2: " Z.
+           MOVE Z-NTV   TO Z.
+           IF Z NOT = "0"
+              DISPLAY "NATIVE: " Z.
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([OCCURS clause with 1 entry])
 AT_KEYWORDS([runmisc])
 

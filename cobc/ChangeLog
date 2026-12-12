@@ -1,6 +1,15 @@
 
 2026-12-12  David Declerck <david.declerck@ocamlpro.com>
 
+	* parser.y (collating_sequence_clause, collating_sequence_clause_key):
+	  fix crash on COLLATING SEQUENCE IS NATIVE
+	* typeck.c (cb_validate_program_environment): fix crash on SYMBOLIC
+	  CHARACTERS IN STANDARD-1 / STANDARD-2
+	* typeck.c (validate_alphabet): fix SYMBOLIC CHARACTERS IN an alphabet
+	  that IS NATIVE
+
+2026-12-12  David Declerck <david.declerck@ocamlpro.com>
+
 	* cobc.c (cobc_xref_set_receiving): skip targets not
 	  resolving to a field
 
