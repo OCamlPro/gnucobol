@@ -1,4 +1,11 @@
 
+2026-12-12  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
+
+	* configure.ac: if MATH_LIBS is not given, check for floor in libm
+	  and use -lm; libcob/numeric.c uses floor() since the floating point
+	  changes of 2026-12-03, and builds with clang (shared or static
+	  libcob) failed to link cobc with "undefined reference to floor"
+
 2026-11-05  Simon Sobisch <simonsobisch@gnu.org>
 
 	* Makefile.am (vcs-update): do "git pull" if "svn update" fails

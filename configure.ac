@@ -854,6 +854,10 @@ dnl 		fi
 dnl 		LIBS=$curr_libs
 dnl 	fi
 dnl fi
+# floor() is not a builtin for every compiler (clang): link with -lm
+if test "x$MATH_LIBS" = x; then
+	AC_CHECK_LIB([m], [floor], [MATH_LIBS="-lm"])
+fi
 if test "x$MATH_LIBS" = x; then
 	AC_MSG_NOTICE([none needed])
 else
