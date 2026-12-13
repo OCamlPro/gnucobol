@@ -1,4 +1,10 @@
 
+2026-12-03  Simon Sobisch <simonsobisch@gnu.org>
+
+	* move.c (cob_move): if source is floating-point and target is
+	  non-floating numeric, internally apply ROUNDED AWAY-FROM-ZERO,
+	  following IBM
+
 2026-12-02  Simon Sobisch <simonsobisch@gnu.org>
 
 	* numeric.c (cob_decimal_set_mpf_core): let mpz_set_str handle
