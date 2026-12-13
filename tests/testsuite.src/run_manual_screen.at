@@ -4164,9 +4164,7 @@ AT_CLEANUP
 AT_SETUP([SCREEN SECTION missing square bracket DISPLAY ])
 AT_KEYWORDS([screen DISPLAY])
 
-AT_DATA([prog.cob], [
-                >>SOURCE FREE
-        REPLACE ==:BCO:== by ==background-color== ==:FCO:== by ==foreground-color==.
+AT_DATA([prog.cob], [[
         ID DIVISION.
         PROGRAM-ID. TESTBUG2.
         DATA DIVISION.
@@ -4184,13 +4182,13 @@ AT_DATA([prog.cob], [
         01 GAME-UI.              
             *> dummy line as workaround for proper display of L-Tetramino in statistics
             *> uncomment following line and line 22 will be displayed
-            *> 05 line 07 col 01 value " " :BCO: PIECE-COLOR(3) :FCO: Black.   
-            05 line 01 col 01 value "verify you see a line followed by 3 @<:@@:>@ and a score 0".
-            05 line 02 col 01 value "then follwed by a final @<:@@:>@".
+            *> 05 line 07 col 01 value " " background-color PIECE-COLOR(3) foreground-color Black.   
+            05 line 01 col 01 value "verify you see a line followed by 3 [][][] and a score 0".
+            05 line 02 col 01 value "then follwed by a final []".
             05 line 09 col 04 value "----------------".
             05 line 10 col 17 pic ZZ9 from STAT-COUNTERS(3).
-            05 line 10 col 04 value "@<:@@:>@@<:@@:>@@<:@@:>@" :BCO: PIECE-COLOR(3) :FCO: Black.
-            05 line 11 col 04 value "@<:@@:>@" :BCO: PIECE-COLOR(3) :FCO: Black.    
+            05 line 10 col 04 value "[][][]" background-color PIECE-COLOR(3) foreground-color Black.
+            05 line 11 col 04 value "[]" background-color PIECE-COLOR(3) foreground-color Black.    
         PROCEDURE DIVISION.
             display GAME-UI 
             display "Y" line 20, column 1
@@ -4203,12 +4201,12 @@ AT_DATA([prog.cob], [
             END-IF.
             Accept omitted
             STOP RUN. 
-])
+]])
 
-AT_CHECK([$COMPILE prog.cob], [0], [], 
-[prog.cob:15: warning: initial VALUE clause ignored for REDEFINES item 'STAT-COUNTERS'
-prog.cob:16: warning: initial VALUE clause ignored for REDEFINES item 'STAT-COUNTERS-TOT'
-prog.cob:12: warning: size of 'COLOR-MAP-ARRAY' larger than size of 'COLOR-MAPPING-DATA'
+AT_CHECK([$COMPILE --free prog.cob], [0], [], 
+[prog.cob:13: warning: initial VALUE clause ignored for REDEFINES item 'STAT-COUNTERS'
+prog.cob:14: warning: initial VALUE clause ignored for REDEFINES item 'STAT-COUNTERS-TOT'
+prog.cob:10: warning: size of 'COLOR-MAP-ARRAY' larger than size of 'COLOR-MAPPING-DATA'
 ])
 MANUAL_CHECK([$COBCRUN_DIRECT ./prog], [0], [], [])
 
