@@ -13180,6 +13180,7 @@ output_internal_function (struct cb_program *prog, cb_tree parameter_list)
 		output_initial_values (prog->screen_storage);
 		/* output structure, note: this can be quite complex
 		   and nested, therefore this isn't done in the header */
+		stack_id = num_cob_fields;
 		output_screen_init (prog->screen_storage, NULL);
 		output_newline ();
 	}

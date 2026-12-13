@@ -61,6 +61,11 @@
 
 	* parser.y (exp_factor): fix ordering for A ** B ** C
 
+2026-10-29  Chuck Haatvedt <chuck.haatvedt@gmail.com>
+
+	* codegen.c (output_internal_function) set stack_id
+	  to num_cob_fields before calling output_screen_init
+
 2026-10-29  Simon Sobisch <simonsobisch@gnu.org>
 
 	* cobc.c (process_filename): don't allow filenames with contained
