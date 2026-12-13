@@ -6917,6 +6917,70 @@ AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [], [])
 
 AT_CLEANUP
 
+
+AT_SETUP([variable-length SEQUENTIAL REWRITE])
+AT_KEYWORDS([runfile record DEPENDING])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT F ASSIGN "vdata" FILE STATUS ST.
+       DATA DIVISION.
+       FILE SECTION.
+       FD F RECORD VARYING FROM 1 TO 10 DEPENDING ON L.
+       01 R            PIC X(10).
+       01 R7           PIC X(7).
+       WORKING-STORAGE SECTION.
+       01 ST           PIC XX.
+       01 L            PIC 99.
+       PROCEDURE DIVISION.
+           OPEN OUTPUT F
+           MOVE "aaaaaaa" TO R MOVE 7 TO L WRITE R
+           MOVE "bbbbbbb" TO R MOVE 7 TO L WRITE R
+           MOVE "ccccccc" TO R MOVE 7 TO L WRITE R
+           MOVE "ddddddd" TO R MOVE 7 TO L WRITE R
+           CLOSE F
+           OPEN I-O F
+           READ F
+           MOVE "AAAAAAA" TO R REWRITE R
+           DISPLAY "same length: " ST
+           READ F
+           MOVE "BBBBB" TO R MOVE 5 TO L REWRITE R
+           DISPLAY "shorter: " ST
+           READ F
+           MOVE "CCCCCCCCCC" TO R MOVE 10 TO L REWRITE R
+           DISPLAY "longer: " ST
+           READ F
+           MOVE "DDDDDDD" TO R7 REWRITE R7
+           DISPLAY "same record size: " ST
+           CLOSE F
+           OPEN INPUT F
+           PERFORM 4 TIMES
+              MOVE SPACES TO R
+              READ F
+              DISPLAY ST " " L " " R (1:L)
+           END-PERFORM
+           CLOSE F
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[same length: 00
+shorter: 44
+longer: 44
+same record size: 00
+00 07 AAAAAAA
+00 07 bbbbbbb
+00 07 ccccccc
+00 07 DDDDDDD
+], [])
+
+AT_CLEANUP
+
 ##
 ## FIXME: All the SEQUENTIAL file locking tests pass in reportwriter.
 ##

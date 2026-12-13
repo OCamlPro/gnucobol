@@ -7012,16 +7012,12 @@ cob_rewrite (cob_file *f, cob_field *rec, const int opt, cob_field *fnstatus)
 	}
 
 	if (unlikely (f->organization == COB_ORG_SEQUENTIAL)) {
-		if (f->record->size != rec->size) {
+		/* the record length must not change; DEPENDING ON gives it, if any */
+		const size_t	size = f->variable_record
+			? (size_t)cob_get_int (f->variable_record) : rec->size;
+		if (f->record->size != size) {
 			save_status (f, fnstatus, COB_STATUS_44_RECORD_OVERFLOW);
 			return;
-		}
-
-		if (f->variable_record) {
-			if (f->record->size != (size_t)cob_get_int (f->variable_record)) {
-				save_status (f, fnstatus, COB_STATUS_44_RECORD_OVERFLOW);
-				return;
-			}
 		}
 	}
 

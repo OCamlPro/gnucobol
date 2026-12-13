@@ -1,4 +1,9 @@
 
+2026-12-13  David Declerck <david.declerck@ocamlpro.com>
+
+	* fileio.c (cob_rewrite): for variable-length SEQUENTIAL files, check
+	  the record length from DEPENDING ON, not the record size
+
 2026-12-12  David Declerck <david.declerck@ocamlpro.com>
 
 	* fileio.c (sequential_read): return status 04 again for an incomplete
