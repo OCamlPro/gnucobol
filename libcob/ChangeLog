@@ -1,4 +1,9 @@
 
+2026-12-13  David Declerck <david.declerck@ocamlpro.com>
+
+	* move.c (cob_move): MOVE from floating-point to non-floating numeric
+	  uses NEAREST-AWAY-FROM-ZERO, as documented, not AWAY-FROM-ZERO
+
 2026-12-09  David Declerck <david.declerck@ocamlpro.com>
 
 	* termio.c (cob_settings_termio): do nothing before cob_init_termio,
