@@ -2554,6 +2554,7 @@ sequential_write (cob_file *f, const int opt)
 static int
 sequential_rewrite (cob_file *f, const int opt)
 {
+	off_t	curr_off;
 #ifdef	WITH_SEQRA_EXTFH
 	int	extfh_ret;
 
@@ -2565,28 +2566,26 @@ sequential_rewrite (cob_file *f, const int opt)
 	COB_UNUSED (opt);
 #endif
 	f->flag_operation = 1;
-	if (f->record_off != -1) {
-		/* from the start of the record, as saved by READ */
-		const off_t	curr_off = lseek (f->fd, (off_t)0, SEEK_CUR);
-		if (lseek (f->fd, f->record_off, SEEK_SET) == (off_t)-1) {
-			return COB_STATUS_30_PERMANENT_ERROR;
-		}
-		if (f->record_min != f->record_max) {
-			/* check against the record length stored in the file,
-			   which differs if the READ was incomplete */
-			const size_t	size = f->record->size;
-			const int	ret = set_sequential_variable_length (f);
-			const size_t	stored_size = f->record->size;
-			f->record->size = size;
-			if (ret != 0 || stored_size != size) {
-				lseek (f->fd, curr_off, SEEK_SET);
-				return ret != 0 ? COB_STATUS_30_PERMANENT_ERROR
-				                : COB_STATUS_44_RECORD_OVERFLOW;
+	/* from the start of the record, as saved by READ
+	   (-1 if READ could not get it: lseek then fails) */
+	curr_off = lseek (f->fd, (off_t)0, SEEK_CUR);
+	if (lseek (f->fd, (off_t)f->record_off, SEEK_SET) == (off_t)-1) {
+		return COB_STATUS_30_PERMANENT_ERROR;	/* LCOV_EXCL_LINE */
+	}
+	if (f->record_min != f->record_max) {
+		/* check against the record length stored in the file,
+		   which differs if the READ was incomplete */
+		const size_t	size = f->record->size;
+		const int	ret = set_sequential_variable_length (f);
+		const size_t	stored_size = f->record->size;
+		f->record->size = size;
+		if (ret != 0 || stored_size != size) {
+			lseek (f->fd, curr_off, SEEK_SET);
+			if (ret != 0) {
+				return COB_STATUS_30_PERMANENT_ERROR;	/* LCOV_EXCL_LINE */
 			}
+			return COB_STATUS_44_RECORD_OVERFLOW;
 		}
-	} else
-	if (lseek (f->fd, -(off_t) f->record->size, SEEK_CUR) == (off_t)-1) {
-		return COB_STATUS_30_PERMANENT_ERROR;
 	}
 	/* note: we checked for correct rcord->size in the caller */
 	COB_CHECKED_WRITE (f->fd, f->record->data, f->record->size);
