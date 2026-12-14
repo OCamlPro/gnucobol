@@ -2609,3 +2609,40 @@ AT_CHECK([$COMPILE_ONLY prog.cob], [0], [],
 [prog.cob:10: warning: MULTIPLE FILE TAPE is obsolete in GnuCOBOL
 ])
 AT_CLEANUP
+
+
+AT_SETUP([LOCK and UNLOCK statements])
+AT_KEYWORDS([file])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT f ASSIGN "f" LOCK MODE MANUAL.
+       DATA DIVISION.
+       FILE SECTION.
+       FD f.
+       01 r PIC X.
+       PROCEDURE DIVISION.
+           OPEN I-O f WITH LOCK
+           READ f LOCK
+           LOCK f
+           READ f WITH LOCK
+           LOCK FILE f
+           REWRITE r WITH LOCK
+           UNLOCK f
+           UNLOCK f RECORD
+           UNLOCK f RECORDS
+           UNLOCK f FILE
+           UNLOCK f FILE RECORDS
+           CLOSE f LOCK
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE_ONLY prog.cob], [0], [],
+[prog.cob:15: warning: LOCK statement is not implemented
+prog.cob:17: warning: LOCK statement is not implemented
+])
+AT_CLEANUP

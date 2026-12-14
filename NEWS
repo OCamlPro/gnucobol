@@ -54,6 +54,9 @@ NEWS - user visible changes				-*- outline -*-
 ** support the COLLATING SEQUENCE clause on indexed files
    (currently only with the BDB backend)
 
+** the LOCK statement is now parsed, but not implemented yet;
+   UNLOCK file-name FILE is now recognized
+
 ** cobc now checks for binary and multi-byte encoded files and early exit
    parsing those; the error output for format errors (for example invalid
    indicator column) is now limited to 5 per source file
@@ -132,6 +135,11 @@ NEWS - user visible changes				-*- outline -*-
    this has no effect on calculations it can create problems on
    later binary comparison of the field as well as on group MOVEs
 
+** OPEN OUTPUT no longer empties a SEQUENTIAL, LINE SEQUENTIAL or RELATIVE
+   file when it is refused because the file is in use (status 61), and
+   UNLOCK (as well as COMMIT and ROLLBACK) no longer releases the file-level
+   lock taken at OPEN, which is now held until CLOSE
+
 ** #918: COB_LS_VALIDATE (io status 09 and 71) were partial broken
 
 ** #948: Comparison with HIGH-VALUE in presence of collating sequences
@@ -183,6 +191,11 @@ NEWS - user visible changes				-*- outline -*-
    ibm-strict, mvs-strict, gcos-strict and rm-strict use big-endian and
    32 bits (truncating, with -Wadditional warning)
 
+** New dialect option output-sharing-all-exclusive, making OPEN OUTPUT with
+   SHARING WITH ALL OTHER exclusive as in Micro Focus (enabled in mf-strict
+   and mf); otherwise, as per ISO, other programs may open the file INPUT,
+   I-O or EXTEND
+
 ** New option --gentable to build EBCDIC/ASCII translation tables,
    for use with -febcdic-table
 
@@ -214,6 +227,20 @@ NEWS - user visible changes				-*- outline -*-
    and performance should be back close to the ones of 3.1.
 
 * Changes in the COBOL runtime
+
+** File sharing on OPEN is now properly handled for all file organizations:
+   the SHARING clause and the SHARING phrase of OPEN are honored (ALL OTHER
+   and READ ONLY were previously ignored), including between two file
+   connectors of the same program; the behavior follows ISO 2023, and Micro
+   Focus where the standard leaves the choice to the implementor (see also
+   output-sharing-all-exclusive);
+   note: a file in use by an older runtime version cannot be opened, and an
+   older runtime version may still open INPUT a file in use by this version
+
+** INDEXED files with LOCK MODE MANUAL / AUTOMATIC and no SHARING are shared
+   (except when opened OUTPUT);
+   warning: with Berkeley DB, record locks require DB_HOME to be set,
+   otherwise concurrent updates are not protected
 
 ** more substitutions in environment variables: $f for executable filename,
    $b for executable basename, $d for date in YYYYMMDD format, $t for time
