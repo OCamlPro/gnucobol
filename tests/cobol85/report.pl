@@ -225,8 +225,8 @@ $cobc_flags{IC115A} = "-Wno-goto-section";
 # the following failed in previous versions with --debug,
 # but don't do any more
 
-# MOVE from PIC S9999 SEPARATE with "expected" value of SPACES to a target
-# of X(5) - RECHECK: is a conversion and therefore check needed?
+# this was a bad generation from PIC S9999 SEPARATE to
+# a target of X(5) where no conversion is needed
 $cobc_flags{DB201A} = "-fno-ec=data-incompatible";
 
 # 2.2 generated DEBUG-LINE as numeric - but it always was X(6)

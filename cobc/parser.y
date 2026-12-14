@@ -6433,11 +6433,15 @@ alphabet_name:
 		$$ = cb_error_node;
 	}
   }
-| STANDARD_1
+| NATIVE
   {
 	$$ = build_colseq (CB_COLSEQ_NATIVE);
   }
-| STANDARD_2
+| STANDARD_1	/* CHECKME: shouldn't that be 7-bit? */
+  {
+	$$ = build_colseq (CB_COLSEQ_ASCII);
+  }
+| STANDARD_2	/* CHECKME: shouldn't that be 7-bit? */
   {
 	$$ = build_colseq (CB_COLSEQ_ASCII);
   }

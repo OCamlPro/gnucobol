@@ -1,8 +1,39 @@
 
-2026-11-23  Simon Sobisch <simonsobisch@gnu.org>
+2026-12-03  Simon Sobisch <simonsobisch@gnu.org>
 
-	* intrinsic.c (cob_mpf_log): drop unneeded temporary field,
-	  simplified tiny case
+	* move.c (cob_move): if source is floating-point and target is
+	  non-floating numeric, internally apply ROUNDED AWAY-FROM-ZERO,
+	  following IBM
+
+2026-12-02  Simon Sobisch <simonsobisch@gnu.org>
+
+	* numeric.c (cob_decimal_set_mpf_core): let mpz_set_str handle
+	  leading minus as negative
+	* numeric.c (cob_decimal_set_field, cob_decimal_set_double):
+	  integer shortcut for simple values
+	* numeric.c (cob_decimal_set_mpf_core_digits): renamed from
+	  cob_decimal_set_mpf_core and added digits parameter
+	* numeric.c (cob_decimal_set_double): integer shortcut for simple values
+	* numeric.c (cob_pow5, cob_pow5_init): added for use in
+	  cob_decimal_set_double_exact
+
+	assisted by Claude Sonnet 5.5 High
+	* numeric.c (cob_decimal_set_double_exact): new function for non-string
+	  exact conversion to decimal
+
+2026-11-25  Simon Sobisch <simonsobisch@gnu.org>
+
+	* fileio.c (unique_copy): replaced by plain memcpy
+	* fileio.c (sort_cmps): replaced manual loop for non-collation with memcmp
+	* fileio.c (sort_cmp_col): renamed from sort_cmps, caller adjusted to
+	  only use this if collation is active
+	* fileio.c (cob_file_sort_compare, cob_read_item, cob_free_list):
+	  refactored for easier debugging / slightly better performance
+	* fileio.c (indexed_open) [WITH_ANY_ISAM]: only do optional file handling
+	  if the ISAM file is reported as not existing
+
+2026-11-24  Simon Sobisch <simonsobisch@gnu.org>
+
 	* intrinsic.c (setup_cob_pi, cob_exit_intrinsic, cob_normalize_angle):
 	  new constant cob_two_over_pi
 	* intrinsic.c (cob_mpf_cos): slight loop and reorder optimization
@@ -10,8 +41,6 @@
 	  unnecessary init/clear
 
 	assisted by Devin.AI via DeepWiki
-	* intrinsic.c (cob_agm_log): pre-compute iterations instead of
-	  running mpf equality checks
 	* intrinsic.c (cob_normalize_angle): drop temp vars, calculate quadrant
 	  via mpf
 	* intrinsic.c (cob_mpf_exp, cob_mpf_cos, cob_mpf_atan): drop temp var for
@@ -19,6 +48,15 @@
 	  for that directly
 	* intrinsic.c (cob_mpf_atan): decrease precision in series calculation,
 	  similar to what is used in cob_mpf_cos
+
+2026-11-23  Simon Sobisch <simonsobisch@gnu.org>
+
+	* intrinsic.c (cob_mpf_log): drop unneeded temporary field,
+	  simplified tiny case
+
+	assisted by Devin.AI via DeepWiki
+	* intrinsic.c (cob_agm_log): pre-compute iterations instead of
+	  running mpf equality checks
 
 2026-11-21  Simon Sobisch <simonsobisch@gnu.org>
 

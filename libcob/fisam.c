@@ -1212,7 +1212,8 @@ dobuild:
 				freefh (fh);
 				return COB_STATUS_61_FILE_SHARING;
 			}
-			if (f->flag_optional) {
+			if (f->flag_optional
+			 && ISERRNO == ENOENT) {
 				if (mode == COB_OPEN_EXTEND
 				 || mode == COB_OPEN_I_O) {
 					dobld = 1;
