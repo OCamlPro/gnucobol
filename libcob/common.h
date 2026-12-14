@@ -650,7 +650,7 @@ typedef __mpz_pseudo_struct mpz_t[1];
 /* Maximum amount of keys per file */
 /* TODO: define depending on used ISAM */
 /* TODO: add compiler configuration for limiting this */
-#define	MAX_FILE_KEYS	255
+#define	MAX_FILE_KEYS		255
 
 /* Maximum number of field digits */
 #define	COB_MAX_DIGITS		38
@@ -659,7 +659,7 @@ typedef __mpz_pseudo_struct mpz_t[1];
 #define	COB_MAX_BINARY		39
 
 /* Maximum exponent digits (both in literals and floating-point numeric-edited item */
-#define COB_FLOAT_DIGITS_MAX         36
+#define COB_FLOAT_DIGITS_MAX	36
 
 /* note: more (internal-only) limits in coblocal.h */
 
@@ -667,13 +667,13 @@ typedef __mpz_pseudo_struct mpz_t[1];
 #define	COB_MAX_DEC_STRUCT	32
 
 /* Maximum length of COBOL words */
-#define	COB_MAX_WORDLEN		63
+#define	COB_MAX_WORDLEN 	63
 
 /* Maximum length of literals */
-#define	COB_MAX_LITERAL_LEN		256 * 1024
+#define	COB_MAX_LITERAL_LEN 	256 * 1024
 
 /* Maximum length of COBOL program names */
-#define	COB_MAX_NAMELEN		31
+#define	COB_MAX_NAMELEN 	31
 
 /* Maximum number of subscripts;
    TODO: add compiler configuration for limiting this */
@@ -684,71 +684,84 @@ typedef __mpz_pseudo_struct mpz_t[1];
 #define	COB_SORT_CHUNK		256 * 1024
 
 /* Program return types */
-#define	COB_RET_TYPE_INT	0
-#define	COB_RET_TYPE_PTR	1
-#define	COB_RET_TYPE_VOID	2
+enum cob_program_return_type {
+	COB_RET_TYPE_INT	= 0,
+	COB_RET_TYPE_PTR	= 1,
+	COB_RET_TYPE_VOID	= 2
+};
 
 /* Fold case types */
-#define	COB_FOLD_NONE		0
-#define	COB_FOLD_UPPER		1
-#define	COB_FOLD_LOWER		2
+enum cob_fold_case {
+	COB_FOLD_NONE	= 0,
+	COB_FOLD_UPPER	= 1,
+	COB_FOLD_LOWER	= 2
+};
 
 /* Locale types */
-#define	COB_LC_COLLATE		0
-#define	COB_LC_CTYPE		1
-#define	COB_LC_MESSAGES		2
-#define	COB_LC_MONETARY		3
-#define	COB_LC_NUMERIC		4
-#define	COB_LC_TIME		5
-#define	COB_LC_ALL		6
-#define	COB_LC_USER		7
-#define	COB_LC_CLASS		8
+enum cob_lc_type {
+	COB_LC_COLLATE	= 0,
+	COB_LC_CTYPE	= 1,
+	COB_LC_MESSAGES	= 2,
+	COB_LC_MONETARY	= 3,
+	COB_LC_NUMERIC	= 4,
+	COB_LC_TIME		= 5,
+	COB_LC_ALL		= 6,
+	COB_LC_USER		= 7,
+	COB_LC_CLASS	= 8
+};
 
 /* Field types */
+enum cob_field_type {
+	COB_TYPE_UNKNOWN		= 0x00,
+	COB_TYPE_GROUP			= 0x01U,
+	COB_TYPE_BOOLEAN		= 0x02U,
+	
+	COB_TYPE_NUMERIC		= 0x10U,
+	COB_TYPE_NUMERIC_DISPLAY	= 0x10U,
+	COB_TYPE_NUMERIC_BINARY		= 0x11U,
+	COB_TYPE_NUMERIC_PACKED		= 0x12U,
+	COB_TYPE_NUMERIC_FLOAT		= 0x13U,
+	COB_TYPE_NUMERIC_DOUBLE		= 0x14U,
+	COB_TYPE_NUMERIC_L_DOUBLE	= 0x15U,
+	COB_TYPE_NUMERIC_FP_DEC64	= 0x16U,
+	COB_TYPE_NUMERIC_FP_DEC128	= 0x17U,
+	COB_TYPE_NUMERIC_FP_BIN32	= 0x18U,
+	COB_TYPE_NUMERIC_FP_BIN64	= 0x19U,
+	COB_TYPE_NUMERIC_FP_BIN128	= 0x1AU,
+	COB_TYPE_NUMERIC_COMP5		= 0x1BU,
+	
+	COB_TYPE_NUMERIC_EDITED		= 0x24U,
+	
+	COB_TYPE_ALNUM			= 0x20U,
+	COB_TYPE_ALPHANUMERIC		= 0x21U,
+	COB_TYPE_ALPHANUMERIC_ALL	= 0x22U,
+	COB_TYPE_ALPHANUMERIC_EDITED	= 0x23U,
+	
+	COB_TYPE_NATIONAL		= 0x40U,
+	COB_TYPE_NATIONAL_EDITED	= 0x41U,
+};
+/*  [TODO GC4: use enum directly instead of type] */
+typedef unsigned short		cob_field_type_t;
 
-#define COB_TYPE_UNKNOWN		0x00
-#define COB_TYPE_GROUP			0x01U
-#define COB_TYPE_BOOLEAN		0x02U
-
-#define COB_TYPE_NUMERIC		0x10U
-#define COB_TYPE_NUMERIC_DISPLAY	0x10U
-#define COB_TYPE_NUMERIC_BINARY		0x11U
-#define COB_TYPE_NUMERIC_PACKED		0x12U
-#define COB_TYPE_NUMERIC_FLOAT		0x13U
-#define COB_TYPE_NUMERIC_DOUBLE		0x14U
-#define COB_TYPE_NUMERIC_L_DOUBLE	0x15U
-#define COB_TYPE_NUMERIC_FP_DEC64	0x16U
-#define COB_TYPE_NUMERIC_FP_DEC128	0x17U
-#define COB_TYPE_NUMERIC_FP_BIN32	0x18U
-#define COB_TYPE_NUMERIC_FP_BIN64	0x19U
-#define COB_TYPE_NUMERIC_FP_BIN128	0x1AU
-#define COB_TYPE_NUMERIC_COMP5		0x1BU
-
-#define COB_TYPE_NUMERIC_EDITED		0x24U
-
-#define COB_TYPE_ALNUM			0x20U
-#define COB_TYPE_ALPHANUMERIC		0x21U
-#define COB_TYPE_ALPHANUMERIC_ALL	0x22U
-#define COB_TYPE_ALPHANUMERIC_EDITED	0x23U
-
-#define COB_TYPE_NATIONAL		0x40U
-#define COB_TYPE_NATIONAL_EDITED	0x41U
 
 /* Field flags */
+enum cob_field_flags {
+	COB_FLAG_HAVE_SIGN		= (1U << 0) 	/* 0x0001 */ ,
+	COB_FLAG_SIGN_SEPARATE	= (1U << 1) 	/* 0x0002 */ ,
+	COB_FLAG_SIGN_LEADING	= (1U << 2) 	/* 0x0004 */ ,
+	COB_FLAG_BLANK_ZERO		= (1U << 3) 	/* 0x0008 */ ,
+	COB_FLAG_JUSTIFIED		= (1U << 4) 	/* 0x0010 */ ,
+	COB_FLAG_BINARY_SWAP	= (1U << 5) 	/* 0x0020 */ ,
+	COB_FLAG_REAL_BINARY	= (1U << 6) 	/* 0x0040 */ ,
+	COB_FLAG_IS_POINTER		= (1U << 7) 	/* 0x0080 */ ,
+	COB_FLAG_NO_SIGN_NIBBLE	= (1U << 8) 	/* 0x0100 */ ,
+	COB_FLAG_IS_FP			= (1U << 9) 	/* 0x0200 */ ,
+	COB_FLAG_REAL_SIGN		= (1U << 10)	/* 0x0400 */ ,
+	COB_FLAG_BINARY_TRUNC	= (1U << 11)	/* 0x0800 */ ,
+	COB_FLAG_CONSTANT		= (1U << 12)	/* 0x1000 */
+};
+typedef unsigned short		cob_field_flags_t;
 
-#define COB_FLAG_HAVE_SIGN		(1U << 0)	/* 0x0001 */
-#define COB_FLAG_SIGN_SEPARATE		(1U << 1)	/* 0x0002 */
-#define COB_FLAG_SIGN_LEADING		(1U << 2)	/* 0x0004 */
-#define COB_FLAG_BLANK_ZERO		(1U << 3)	/* 0x0008 */
-#define COB_FLAG_JUSTIFIED		(1U << 4)	/* 0x0010 */
-#define COB_FLAG_BINARY_SWAP		(1U << 5)	/* 0x0020 */
-#define COB_FLAG_REAL_BINARY		(1U << 6)	/* 0x0040 */
-#define COB_FLAG_IS_POINTER		(1U << 7)	/* 0x0080 */
-#define COB_FLAG_NO_SIGN_NIBBLE		(1U << 8)	/* 0x0100 */
-#define COB_FLAG_IS_FP			(1U << 9)	/* 0x0200 */
-#define COB_FLAG_REAL_SIGN		(1U << 10)	/* 0x0400 */
-#define COB_FLAG_BINARY_TRUNC		(1U << 11)	/* 0x0800 */
-#define COB_FLAG_CONSTANT		(1U << 12)	/* 0x1000 */
 
 #define COB_FIELD_HAVE_SIGN(f)		((f)->attr->flags & COB_FLAG_HAVE_SIGN)
 #define COB_FIELD_SIGN_SEPARATE(f)	((f)->attr->flags & COB_FLAG_SIGN_SEPARATE)
@@ -770,7 +783,7 @@ typedef __mpz_pseudo_struct mpz_t[1];
 #define COB_FIELD_SIGN_LEADSEP(f)	\
 	(((f)->attr->flags & COB_FLAG_LEADSEP) == COB_FLAG_LEADSEP)
 
-#define COB_FIELD_TYPE(f)	((f)->attr->type)
+#define COB_FIELD_TYPE(f)	((enum cob_field_type)(f)->attr->type)
 #define COB_FIELD_DIGITS(f)	((f)->attr->digits)
 #define COB_FIELD_SCALE(f)	((f)->attr->scale)
 #define COB_FIELD_FLAGS(f)	((f)->attr->flags)
@@ -836,17 +849,23 @@ enum cob_exception_id {
 
 /* Start conditions */
 /* Note that COB_NE is disallowed */
-#define COB_EQ			1	/* x == y */
-#define COB_LT			2	/* x <  y */
-#define COB_LE			3	/* x <= y */
-#define COB_GT			4	/* x >  y */
-#define COB_GE			5	/* x >= y */
-#define COB_NE			6	/* x != y */
-#define COB_FI			7	/* First */
-#define COB_LA			8	/* Last */
+enum cob_start_condition {
+	COB_EQ  		= 1,	/* x == y */
+	COB_LT  		= 2,	/* x <  y */
+	COB_LE  		= 3,	/* x <= y */
+	COB_GT  		= 4,	/* x >  y */
+	COB_GE  		= 5,	/* x >= y */
+	#if 0	/* disallowed on START */
+	COB_NE  		= 6,	/* x != y */
+	#endif
+	COB_FI  		= 7,	/* First */
+	COB_LA  		= 8 	/* Last */
+};
 
-#define COB_ASCENDING		0
-#define COB_DESCENDING		1
+enum cob_order {
+	COB_ASCENDING	= 0,
+	COB_DESCENDING	= 1
+};
 
 #define COB_FILE_MODE		0666
 
@@ -884,14 +903,16 @@ enum cob_file_operation {
 };
 
 /* SELECT features */
-
-#define	COB_SELECT_FILE_STATUS	(1U << 0)
-#define	COB_SELECT_EXTERNAL	(1U << 1)
-#define	COB_SELECT_LINAGE	(1U << 2)
-#define	COB_SELECT_SPLITKEY	(1U << 3)
-#define	COB_SELECT_STDIN	(1U << 4)
-#define	COB_SELECT_STDOUT	(1U << 5)
-#define	COB_SELECT_TEMPORARY	(1U << 6)
+enum cob_select_flag {
+	COB_SELECT_FILE_STATUS	= (1U << 0),
+	COB_SELECT_EXTERNAL 	= (1U << 1),
+	COB_SELECT_LINAGE		= (1U << 2),
+	COB_SELECT_SPLITKEY 	= (1U << 3),
+	COB_SELECT_STDIN		= (1U << 4),
+	COB_SELECT_STDOUT		= (1U << 5),
+	COB_SELECT_TEMPORARY	= (1U << 6)
+};
+typedef unsigned char	cob_select_flags_t;
 
 #define COB_FILE_SPECIAL(x)	\
 	((x)->flag_select_features & (COB_SELECT_STDIN | COB_SELECT_STDOUT))
@@ -944,16 +965,18 @@ enum cob_close_mode {
 #define COB_WRITE_NO_LOCK	0x01000000
 
 /* Read options */
-
-#define COB_READ_NEXT		(1 << 0)
-#define COB_READ_PREVIOUS	(1 << 1)
-#define COB_READ_FIRST		(1 << 2)
-#define COB_READ_LAST		(1 << 3)
-#define COB_READ_LOCK		(1 << 4)
-#define COB_READ_NO_LOCK	(1 << 5)
-#define COB_READ_KEPT_LOCK	(1 << 6)
-#define COB_READ_WAIT_LOCK	(1 << 7)
-#define COB_READ_IGNORE_LOCK	(1 << 8)
+enum cob_read_flag {
+	COB_READ_NEXT		= (1 << 0), 
+	COB_READ_PREVIOUS	= (1 << 1), 
+	COB_READ_FIRST		= (1 << 2), 
+	COB_READ_LAST		= (1 << 3), 
+	COB_READ_LOCK		= (1 << 4), 
+	COB_READ_NO_LOCK	= (1 << 5), 
+	COB_READ_KEPT_LOCK	= (1 << 6), 
+	COB_READ_WAIT_LOCK	= (1 << 7), 
+	COB_READ_IGNORE_LOCK	= (1 << 8)
+};
+typedef int 	cob_read_flags_t;
 
 #define COB_READ_MASK		\
 	(COB_READ_NEXT | COB_READ_PREVIOUS | COB_READ_FIRST | COB_READ_LAST)
@@ -1010,22 +1033,27 @@ enum cob_close_mode {
 
 /* End File attributes */
 
-/* Number store defines */
+/* Number store flags */
+enum cob_store_flag {
+	COB_STORE_UNSET			= 0,
 
-#define COB_STORE_ROUND			(1 << 0)
-#define COB_STORE_KEEP_ON_OVERFLOW	(1 << 1)
-#define COB_STORE_TRUNC_ON_OVERFLOW	(1 << 2)
+	COB_STORE_ROUND			= (1 << 0),
+	COB_STORE_KEEP_ON_OVERFLOW	= (1 << 1),
+	COB_STORE_TRUNC_ON_OVERFLOW	= (1 << 2),
 
-#define COB_STORE_AWAY_FROM_ZERO	(1 << 4)
-#define COB_STORE_NEAR_AWAY_FROM_ZERO	(1 << 5)
-#define COB_STORE_NEAR_EVEN		(1 << 6)
-#define COB_STORE_NEAR_TOWARD_ZERO	(1 << 7)
-#define COB_STORE_PROHIBITED		(1 << 8)
-#define COB_STORE_TOWARD_GREATER	(1 << 9)
-#define COB_STORE_TOWARD_LESSER		(1 << 10)
-#define COB_STORE_TRUNCATION		(1 << 11)
+	COB_STORE_AWAY_FROM_ZERO	= (1 << 4),
+	COB_STORE_NEAR_AWAY_FROM_ZERO	= (1 << 5),
+	COB_STORE_NEAR_EVEN 		= (1 << 6),
+	COB_STORE_NEAR_TOWARD_ZERO	= (1 << 7),
+	COB_STORE_PROHIBITED		= (1 << 8),
+	COB_STORE_TOWARD_GREATER	= (1 << 9),
+	COB_STORE_TOWARD_LESSER		= (1 << 10),
+	COB_STORE_TRUNCATION		= (1 << 11),
 
-#define COB_STORE_NO_SIZE_ERROR		(1 << 15)
+	COB_STORE_NO_SIZE_ERROR		= (1 << 15)
+};
+/* holds the combination of cob_store_flag flags */
+typedef int		cob_store_flags_t;
 
 #define COB_STORE_MASK					\
 	(COB_STORE_ROUND | COB_STORE_KEEP_ON_OVERFLOW |	\
@@ -1046,6 +1074,7 @@ enum cob_colors {
 
 typedef cob_s64_t cob_flags_t;
 
+/* note: no enum, range is forbidden before C23 (needs ULL) */
 #define COB_SCREEN_LINE_PLUS		((cob_flags_t)1 << 0)
 #define COB_SCREEN_LINE_MINUS		((cob_flags_t)1 << 1)
 #define COB_SCREEN_COLUMN_PLUS		((cob_flags_t)1 << 2)
@@ -1095,6 +1124,7 @@ typedef cob_s64_t cob_flags_t;
 
 /* Report attribute defines */
 
+/* note: no enum, range is forbidden before C23 (needs UL) */
 #define COB_REPORT_LINE			(1U << 0)
 #define COB_REPORT_LINE_PLUS		(1U << 1)
 #define COB_REPORT_COLUMN_PLUS		(1U << 2)
@@ -1147,9 +1177,12 @@ enum cob_statement {
 #define COB_JSON_CJSON			1
 #define COB_JSON_JSON_C			2
 
-#define COB_XML_PARSE_XMLSS		(1U << 0)
-#define COB_XML_PARSE_NATIONAL	(1U << 1)
-#define COB_XML_PARSE_VALIDATE_FILE	(1U << 2)
+enum cob_xml_flag {
+	COB_XML_PARSE_XMLSS 		= (1U << 0),
+	COB_XML_PARSE_NATIONAL		= (1U << 1),
+	COB_XML_PARSE_VALIDATE_FILE	= (1U << 2)
+};
+typedef int		cob_xml_flags_t;
 
 /* Structure/union declarations */
 
@@ -1164,10 +1197,10 @@ typedef struct __cob_pic_symbol {
 /* Field attribute structure */
 
 typedef struct __cob_field_attr {
-	unsigned short		type;		/* Field type [TODO GC4: enum] */
+	cob_field_type_t	type;		/* Field type [TODO GC4: enum] */
 	unsigned short		digits;		/* Digit count */
 	signed short		scale;		/* Field scale */
-	unsigned short		flags;		/* Field flags */
+	cob_field_flags_t	flags;		/* Field flags */
 	const cob_pic_symbol	*pic;		/* Pointer to picture string */
 } cob_field_attr;
 
@@ -1454,7 +1487,7 @@ typedef struct __cob_file {
 	unsigned char		flag_begin_of_file;	/* Reached start of file */
 	unsigned char		flag_first_read;	/* OPEN/START read flag */
 	unsigned char		flag_read_done;		/* READ successful */
-	unsigned char		flag_select_features;	/* SELECT features */
+	cob_select_flags_t	flag_select_features;	/* SELECT features */
 	unsigned char		flag_needs_nl;		/* Needs NL at close */
 	unsigned char		flag_needs_top;		/* Linage needs top */
 	unsigned char		file_version;		/* File I/O version */
@@ -2065,7 +2098,7 @@ COB_EXPIMP void	cob_decimal_clear	(cob_decimal *);
 COB_EXPIMP void cob_decimal_set_llint	(cob_decimal *, const cob_s64_t);
 COB_EXPIMP void cob_decimal_set_ullint	(cob_decimal *, const cob_u64_t);
 COB_EXPIMP void	cob_decimal_set_field	(cob_decimal *, cob_field *);
-COB_EXPIMP int	cob_decimal_get_field	(cob_decimal *, cob_field *, const int);
+COB_EXPIMP int	cob_decimal_get_field	(cob_decimal *, cob_field *, const cob_store_flags_t);
 COB_EXPIMP void	cob_decimal_set		(cob_decimal *, cob_decimal *);	/* to be removed in 4.x */
 COB_EXPIMP void	cob_decimal_add		(cob_decimal *, cob_decimal *);
 COB_EXPIMP void	cob_decimal_sub		(cob_decimal *, cob_decimal *);
@@ -2765,7 +2798,7 @@ COB_EXPIMP void	cob_xml_generate_new	(cob_field *, cob_ml_tree *,
 COB_EXPIMP void cob_json_generate_new	(cob_field *, cob_ml_tree *,
 					 cob_field *, const char);
 COB_EXPIMP int	cob_xml_parse	(cob_field *, cob_field *,
-					 cob_field *, const int, void **);
+					 cob_field *, const cob_xml_flags_t, void **);
 
 
 /****************************/

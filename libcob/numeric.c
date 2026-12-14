@@ -978,7 +978,7 @@ cob_decimal_set_double (cob_decimal *d, const double v)
 
 	/* checking for unlikely but possible exceptions
 	   (CHECKME: that may should actually raise an EXCEPTION,
-	    possibly depending on context) */
+	    possibly depending on context [in which case we need an opt]) */
 	{
 		union {
 			double		d1;
@@ -1324,7 +1324,8 @@ cob_decimal_set_packed (cob_decimal *d, cob_field *f)
    with the field unchanged);
    note: the scale is ignored so has to be aligned up-front */
 static int
-cob_decimal_get_packed (cob_decimal *d, cob_field *f, const int opt)
+cob_decimal_get_packed (cob_decimal *d, cob_field *f,
+	const cob_store_flags_t opt)
 {
 	char	buff[COB_MAX_BINARY + 1];
 	register unsigned char	*p;
@@ -1625,7 +1626,8 @@ cob_decimal_set_display (cob_decimal *d, cob_field *f)
 
 /* store value from decimal into field of type numeric DISPLAY */
 static int
-cob_decimal_get_display (cob_decimal *d, cob_field *f, const int opt)
+cob_decimal_get_display (cob_decimal *d, cob_field *f,
+		const cob_store_flags_t opt)
 {
 	unsigned char	*data = COB_FIELD_DATA (f);
 	const int		sign = mpz_sgn (d->value);
@@ -1798,7 +1800,7 @@ cob_decimal_set_binary (cob_decimal *d, cob_field *f)
 }
 
 static int
-cob_decimal_get_binary (cob_decimal *d, cob_field *f, const int opt)
+cob_decimal_get_binary (cob_decimal *d, cob_field *f, const cob_store_flags_t opt)
 {
 	const int	field_sign = COB_FIELD_HAVE_SIGN (f);
 	const int	sign = mpz_sgn (d->value);
@@ -2023,7 +2025,7 @@ cob_print_realbin (const cob_field *f, FILE *fp, const int size)
 /* do rounding on the decimal,
    returns 1 if needed and PROHIBITED */
 static int
-cob_decimal_do_round (cob_decimal *d, cob_field *f, const int opt)
+cob_decimal_do_round (cob_decimal *d, cob_field *f, const cob_store_flags_t opt)
 {
 	const int	sign = mpz_sgn (d->value);
 	const int	scale = COB_FIELD_SCALE (f);
@@ -2141,7 +2143,7 @@ cob_decimal_do_round (cob_decimal *d, cob_field *f, const int opt)
 }
 
 int
-cob_decimal_get_field (cob_decimal *d, cob_field *f, const int opt)
+cob_decimal_get_field (cob_decimal *d, cob_field *f, const cob_store_flags_t opt)
 {
 	if (unlikely (d->scale == COB_DECIMAL_NAN)) {
 		if (!cobglobptr->cob_exception_code
@@ -2196,15 +2198,15 @@ cob_decimal_get_field (cob_decimal *d, cob_field *f, const int opt)
 	case COB_TYPE_NUMERIC_FLOAT:
 		{
 			const float	fval = (float) cob_decimal_get_double (d);
-			if ((opt & COB_STORE_KEEP_ON_OVERFLOW)
-			 && (isinf (fval) || isnan(fval))) {
-				cob_set_exception (COB_EC_SIZE_OVERFLOW);
-				return cobglobptr->cob_exception_code;
-			}
-			if ((opt & COB_STORE_KEEP_ON_OVERFLOW)
-			 && cob_not_finite) {
-				cob_set_exception (COB_EC_SIZE_OVERFLOW);
-				return cobglobptr->cob_exception_code;
+			if (opt & COB_STORE_KEEP_ON_OVERFLOW) {
+				if (isinf (fval) || isnan (fval)) {
+					cob_set_exception (COB_EC_SIZE_OVERFLOW);
+					return cobglobptr->cob_exception_code;
+				}
+				if (cob_not_finite) {
+					cob_set_exception (COB_EC_SIZE_OVERFLOW);
+					return cobglobptr->cob_exception_code;
+				}
 			}
 			memcpy (f->data, &fval, sizeof (float));
 			return 0;
@@ -2212,15 +2214,15 @@ cob_decimal_get_field (cob_decimal *d, cob_field *f, const int opt)
 	case COB_TYPE_NUMERIC_DOUBLE:
 		{
 			const double val = cob_decimal_get_double (d);
-			if ((opt & COB_STORE_KEEP_ON_OVERFLOW)
-			 && (isinf (val) || isnan (val))) {
-				cob_set_exception (COB_EC_SIZE_OVERFLOW);
-				return cobglobptr->cob_exception_code;
-			}
-			if ((opt & COB_STORE_KEEP_ON_OVERFLOW)
-			 && cob_not_finite) {
-				cob_set_exception (COB_EC_SIZE_OVERFLOW);
-				return cobglobptr->cob_exception_code;
+			if (opt & COB_STORE_KEEP_ON_OVERFLOW) {
+				if (isinf (val) || isnan (val)) {
+					cob_set_exception (COB_EC_SIZE_OVERFLOW);
+					return cobglobptr->cob_exception_code;
+				}
+				if (cob_not_finite) {
+					cob_set_exception (COB_EC_SIZE_OVERFLOW);
+					return cobglobptr->cob_exception_code;
+				}
 			}
 			memcpy (f->data, &val, sizeof (double));
 			return 0;
@@ -2229,15 +2231,15 @@ cob_decimal_get_field (cob_decimal *d, cob_field *f, const int opt)
 		{
 			const double val = cob_decimal_get_double (d);
 			const long double lval = val;
-			if ((opt & COB_STORE_KEEP_ON_OVERFLOW)
-			 && (isinf (val) || isnan (val))) {
-				cob_set_exception (COB_EC_SIZE_OVERFLOW);
-				return cobglobptr->cob_exception_code;
-			}
-			if ((opt & COB_STORE_KEEP_ON_OVERFLOW)
-			 && cob_not_finite) {
-				cob_set_exception (COB_EC_SIZE_OVERFLOW);
-				return cobglobptr->cob_exception_code;
+			if (opt & COB_STORE_KEEP_ON_OVERFLOW) {
+				if (isinf (val) || isnan (val)) {
+					cob_set_exception (COB_EC_SIZE_OVERFLOW);
+					return cobglobptr->cob_exception_code;
+				}
+				if (cob_not_finite) {
+					cob_set_exception (COB_EC_SIZE_OVERFLOW);
+					return cobglobptr->cob_exception_code;
+				}
 			}
 			memcpy (f->data, &lval, sizeof (long double));
 			return 0;
@@ -2899,7 +2901,7 @@ static unsigned char   b2h[256] =
 static COB_INLINE COB_A_INLINE int
 handle_bcd_rounding (int *byte, const int round_half_nibble,
 	const int all_zeros, const int final_positive,
-	const int opt)
+	const cob_store_flags_t opt)
 {
 	unsigned char	round;
 	if (*byte < 0) {
@@ -3022,7 +3024,7 @@ count_leading_zeros (unsigned char *ptr_char, int len)
 
 /* check for overflow and set the final sign into the working buffer */
 static int
-check_overflow_and_set_sign (cob_field *f, const int opt,
+check_overflow_and_set_sign (cob_field *f, const cob_store_flags_t opt,
 	int final_positive, unsigned char *buff, unsigned char *pos)
 {
 	const int	buff_size = 48 - (int)(pos - buff);

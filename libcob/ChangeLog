@@ -1,4 +1,19 @@
 
+2026-12-14  Simon Sobisch <simonsobisch@gnu.org>
+
+	* common.h (cob_program_return_type, cob_fold_case, cob_lc_type,
+	  cob_field_type, cob_field_flags, cob_start_condition, cob_order,
+	  cob_select_flag, cob_read_flag, cob_store_flag, cob_xml_flag): moved
+	  several defines into enums - both for "single option" and "flag"
+	* common.h (cob_field_flags_t, cob_select_flags_t, cob_read_flags_t,
+	  cob_store_flags_t): new types used to store related enum flags in,
+	  some of them use unsigned types to keep ABI compatibility (GC3 only)
+	* common.h (cob_field_type_t, cob_xml_flags_t): define temporary types
+	  to adjust attributes and functions for clearer separation, while keeping
+	  ABI compatibility (GC3 only)
+	* common.h, common.c, fileio.c, mlio.c, move.c, numeric.c: use of types
+	  above
+
 2026-12-13  David Declerck <david.declerck@ocamlpro.com>
 
 	* fileio.c (sequential_read): return status 04 again for an incomplete
@@ -15,6 +30,8 @@
 	* fileio.c (lineseq_rewrite): fix data written with COB_LS_NULLS
 	* fileio.c (cob_rewrite): for variable-length SEQUENTIAL files, check
 	  the record length from DEPENDING ON, not the record size
+	* move.c (cob_move): MOVE from floating-point to non-floating numeric
+	  uses NEAREST-AWAY-FROM-ZERO, as documented, not AWAY-FROM-ZERO
 
 2026-12-09  David Declerck <david.declerck@ocamlpro.com>
 

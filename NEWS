@@ -99,7 +99,7 @@ NEWS - user visible changes				-*- outline -*-
    truncated so a MOVE to and back from floating-point was often off by 1 in the
    last digit;
    we now follow IBM, so in those cases use an intermediate item and a final
-   COMPUTE no-float-dest = intermediate ROUNDED AWAY-FROM-ZERO
+   COMPUTE no-float-dest = intermediate ROUNDED NEAREST-AWAY-FROM-ZERO
 
 ** SEQUENTIAL files: READ of an incomplete last record now returns io status
    04 instead of 00; for variable-length records, a bad record length on READ
