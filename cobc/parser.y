@@ -445,6 +445,15 @@ build_colseq_tree (const char *alphabet_name,
 	return name;
 }
 
+/* NATIONAL COLLATING SEQUENCE warning; alphabet is NULL for NATIVE */
+static void
+pending_national_collation (cb_tree alphabet)
+{
+	if (alphabet) {
+		CB_PENDING_X (alphabet, "NATIONAL COLLATING SEQUENCE");
+	}
+}
+
 static cb_tree
 build_colseq (enum cb_colseq colseq)
 {
@@ -6330,7 +6339,9 @@ collating_sequence_clause:
 	check_repeated ("COLLATING", SYN_CLAUSE_3, &check_duplicate);
 	current_file->collating_sequence = alphanumeric_collation;
 	current_file->collating_sequence_n = national_collation;
-	CB_UNFINISHED_X (alphanumeric_collation, "FILE COLLATING SEQUENCE"); /* only implemented for BDB */
+	if (alphanumeric_collation) {
+		CB_UNFINISHED_X (alphanumeric_collation, "FILE COLLATING SEQUENCE"); /* only implemented for BDB */
+	}
   }
 ;
 
@@ -6347,7 +6358,7 @@ coll_sequence_values:
 | _is alphabet_name alphabet_name
   {
 	alphanumeric_collation = $2;
-	CB_PENDING_X ($3, "NATIONAL COLLATING SEQUENCE");
+	pending_national_collation ($3);
 	national_collation = $3;
   }
 | _for ALPHANUMERIC _is alphabet_name
@@ -6356,20 +6367,20 @@ coll_sequence_values:
   }
 | _for NATIONAL _is alphabet_name
   {
-	CB_PENDING_X ($4, "NATIONAL COLLATING SEQUENCE");
+	pending_national_collation ($4);
 	national_collation = $4;
   }
 | _for ALPHANUMERIC _is alphabet_name
   _for NATIONAL _is alphabet_name
   {
 	alphanumeric_collation = $4;
-	CB_PENDING_X ($8, "NATIONAL COLLATING SEQUENCE");
+	pending_national_collation ($8);
 	national_collation = $8;
   }
 | _for NATIONAL _is alphabet_name
   _for ALPHANUMERIC _is alphabet_name
   {
-	CB_PENDING_X ($4, "NATIONAL COLLATING SEQUENCE");
+	pending_national_collation ($4);
 	national_collation = $4;
 	alphanumeric_collation = $8;
   }
@@ -6380,9 +6391,12 @@ collating_sequence_clause_key:
   {
 	/* note: both entries must be resolved later on
 	   and also attached to the correct key later, so just store in a list here: */
+	cb_tree	alphabet = $6;
 	current_file->collating_sequence_keys =
-		cb_list_add(current_file->collating_sequence_keys, CB_BUILD_PAIR ($6, $4));
-	CB_UNFINISHED_X ($6, "KEY COLLATING SEQUENCE"); /* only implemented for BDB */
+		cb_list_add (current_file->collating_sequence_keys, CB_BUILD_PAIR (alphabet, $4));
+	if (alphabet) {	/* NULL for NATIVE */
+		CB_UNFINISHED_X (alphabet, "KEY COLLATING SEQUENCE"); /* only implemented for BDB */
+	}
   }
 ;
 

@@ -4122,6 +4122,7 @@ validate_alphabet (cb_tree alphabet)
 		}
 		ap->low_val_char = 0;
 		ap->high_val_char = 0xff;
+		memcpy (ap->alphachr, ap->values, memsize);
 		return;
 	}
 
@@ -4552,6 +4553,10 @@ cb_validate_program_environment (struct cb_program *prog)
 			if (!CB_ALPHABET_NAME_P (x)) {
 				cb_error_x (x, _("invalid ALPHABET name"));
 				continue;
+			}
+			if (!CB_ALPHABET_NAME (x)->alphachr) {
+				/* implicit alphabet (STANDARD-1, ...) */
+				validate_alphabet (x);
 			}
 		} else {
 			x = NULL;
@@ -12125,6 +12130,9 @@ validate_move (cb_tree src, cb_tree dst, const unsigned int is_value, int *move_
 		case CB_CATEGORY_ALPHANUMERIC:
 			switch (CB_TREE_CATEGORY (dst)) {
 			case CB_CATEGORY_NUMERIC:
+				move_warning (src, dst, is_value, cb_warn_move_alnum_to_num, 1,
+					_("MOVE of alphanumeric item to numeric item"));
+				/* Fall through */
 			case CB_CATEGORY_NUMERIC_EDITED:
 				if (size > (int)fdst->pic->digits) {
 					goto size_overflow_2;

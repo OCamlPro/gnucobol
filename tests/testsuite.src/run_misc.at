@@ -6101,6 +6101,51 @@ AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [], [])
 AT_CLEANUP
 
 
+AT_SETUP([SYMBOLIC clause with implicit alphabets])
+AT_KEYWORDS([runmisc ALPHABET NATIVE NATIONAL STANDARD-1 STANDARD-2])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION   DIVISION.
+       PROGRAM-ID.      prog.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       SPECIAL-NAMES.
+           ALPHABET A-NAT IS NATIVE
+           ALPHABET A-NNAT FOR NATIONAL IS NATIVE
+           SYMBOLIC Z-NAT IS 49 IN A-NAT
+           SYMBOLIC Z-NNAT IS 49 IN A-NNAT
+           SYMBOLIC Z-ST1 IS 49 IN STANDARD-1
+           SYMBOLIC Z-ST2 IS 49 IN STANDARD-2
+           SYMBOLIC Z-NTV IS 49 IN NATIVE
+           .
+       DATA             DIVISION.
+       WORKING-STORAGE  SECTION.
+       01  Z            PIC X.
+       PROCEDURE        DIVISION.
+           MOVE Z-NAT   TO Z.
+           IF Z NOT = "0"
+              DISPLAY "A-NAT: " Z.
+           MOVE Z-NNAT  TO Z.
+           IF Z NOT = "0"
+              DISPLAY "A-NNAT: " Z.
+           MOVE Z-ST1   TO Z.
+           IF Z NOT = "0"
+              DISPLAY "STANDARD-1: " Z.
+           MOVE Z-ST2   TO Z.
+           IF Z NOT = "0"
+              DISPLAY "STANDARD-2: " Z.
+           MOVE Z-NTV   TO Z.
+           IF Z NOT = "0"
+              DISPLAY "NATIVE: " Z.
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([OCCURS clause with 1 entry])
 AT_KEYWORDS([runmisc])
 
@@ -17041,6 +17086,36 @@ AT_CHECK([$COMPILE_MODULE callee.cob], [0], [], [])
 
 AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [], [])
 AT_CHECK([./caller], [0], [], [])
+
+AT_CLEANUP
+
+
+AT_SETUP([stdin/stdout/stderr redirection at startup])
+AT_KEYWORDS([runmisc COB_STDIN_FILE COB_STDOUT_FILE COB_STDERR_FILE])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+          01 INPUT-VAR PIC X(6).
+       PROCEDURE DIVISION.
+          ACCEPT INPUT-VAR.
+          DISPLAY INPUT-VAR.
+          DISPLAY "STDERR" UPON SYSERR.
+          STOP RUN.
+])
+
+AT_DATA([prog_stdin], [STDOUT
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([COB_STDIN_FILE=prog_stdin COB_STDOUT_FILE=prog_stdout \
+COB_STDERR_FILE=prog_stderr $COBCRUN_DIRECT ./prog], [0], [], [])
+AT_CHECK([cat prog_stdout], [0], [STDOUT
+], [])
+AT_CHECK([cat prog_stderr], [0], [STDERR
+], [])
 
 AT_CLEANUP
 

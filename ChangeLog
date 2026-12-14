@@ -1,4 +1,17 @@
 
+2026-12-12  Simon Sobisch <simonsobisch@gnu.org>
+
+	* configure.ac: merge in 2023-07-29 AM_GNU_GETTEXT_REQUIRE_VERSION
+	* configure.ac: adjust check for floor(), also check for frexp(), document
+	  and make MATH_LIBS precious (will be re-used on configure --recheck)
+
+2026-12-12  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
+
+	* configure.ac: always require floor(), searched with AC_SEARCH_LIBS
+	  in libm additionally to libc, LIBS and MATH_LIBS; abort if not found; the
+	  possibly necessary library is added to MATH_LIBS, thus to LIBCOB_LIBS
+	  preventing linker errors if not inlined by the compiler / included in libc
+
 2026-11-05  Simon Sobisch <simonsobisch@gnu.org>
 
 	* Makefile.am (vcs-update): do "git pull" if "svn update" fails
@@ -179,6 +192,11 @@
 2023-08-22  Simon Sobisch <simonsobisch@gnu.org>
 
 	* configure.ac: add -fstack-clash-protection to --enable-hardening[=no]
+
+2023-07-29  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
+
+	* configure.ac: switch from AM_GNU_GETTEXT_VERSION to
+	  AM_GNU_GETTEXT_REQUIRE_VERSION, without version change
 
 2023-07-28  Simon Sobisch <simonsobisch@gnu.org>
 
