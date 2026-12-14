@@ -4122,6 +4122,7 @@ validate_alphabet (cb_tree alphabet)
 		}
 		ap->low_val_char = 0;
 		ap->high_val_char = 0xff;
+		memcpy (ap->alphachr, ap->values, memsize);
 		return;
 	}
 
@@ -4552,6 +4553,10 @@ cb_validate_program_environment (struct cb_program *prog)
 			if (!CB_ALPHABET_NAME_P (x)) {
 				cb_error_x (x, _("invalid ALPHABET name"));
 				continue;
+			}
+			if (!CB_ALPHABET_NAME (x)->alphachr) {
+				/* implicit alphabet (STANDARD-1, ...) */
+				validate_alphabet (x);
 			}
 		} else {
 			x = NULL;
