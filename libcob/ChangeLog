@@ -1,4 +1,9 @@
 
+2026-12-15  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
+
+	* numeric.c: (cob_add_bcd) fixed omission of COB_STORE_NEAR_EVEN
+	  to resolve bug 1312 (ROUNDED MODE NEAREST-EVEN)
+
 2026-12-14  Simon Sobisch <simonsobisch@gnu.org>
 
 	* common.h (cob_program_return_type, cob_fold_case, cob_lc_type,
