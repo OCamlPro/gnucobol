@@ -1,37 +1,4 @@
 
-2026-12-14  Simon Sobisch <simonsobisch@gnu.org>
-
-	* common.h (cob_program_return_type, cob_fold_case, cob_lc_type,
-	  cob_field_type, cob_field_flags, cob_start_condition, cob_order,
-	  cob_select_flag, cob_read_flag, cob_store_flag, cob_xml_flag): moved
-	  several defines into enums - both for "single option" and "flag"
-	* common.h (cob_field_flags_t, cob_select_flags_t, cob_read_flags_t,
-	  cob_store_flags_t): new types used to store related enum flags in,
-	  some of them use unsigned types to keep ABI compatibility (GC3 only)
-	* common.h (cob_field_type_t, cob_xml_flags_t): define temporary types
-	  to adjust attributes and functions for clearer separation, while keeping
-	  ABI compatibility (GC3 only)
-	* common.h, common.c, fileio.c, mlio.c, move.c, numeric.c: use of types
-	  above
-
-2026-12-13  David Declerck <david.declerck@ocamlpro.com>
-
-	* fileio.c (sequential_read): return status 04 again for an incomplete
-	  record and 30 (not 39) for a bad record length
-	* fileio.c (sequential_read, sequential_rewrite): REWRITE from the
-	  record start, status 44 after an incomplete READ
-	* fileio.c (cob_fd_file_open): close the file and keep the record size
-	  on the first record length check
-	* fileio.c (unquote_filename): new, drop surrounding quotes of filenames
-	* fileio.c (cob_chk_file_env): no change to the environment
-	* fileio.c (cob_chk_file_mapping): drop both quotes of filenames
-	* fileio.c (do_acu_hyphen_translation): fix crash on a single quote and
-	  stale characters after the filename
-	* fileio.c (lineseq_rewrite): fix data written with COB_LS_NULLS
-	* fileio.c (cob_rewrite): for variable-length SEQUENTIAL files, check
-	  the record length from DEPENDING ON, not the record size
-	* move.c (cob_move): MOVE from floating-point to non-floating numeric
-	  uses NEAREST-AWAY-FROM-ZERO, as documented, not AWAY-FROM-ZERO
 
 2026-12-09  David Declerck <david.declerck@ocamlpro.com>
 
@@ -45,27 +12,16 @@
 	* fileio.c (update_fcd_to_file): clear the exception on success, fixing
 	  error declaratives run again after a successful -fcallfh operation
 
-2026-12-03  Simon Sobisch <simonsobisch@gnu.org>
+2026-12-05  Denis Hugonnard-Roche <dhugonnard@users.sourceforge.net>
 
-	* move.c (cob_move): if source is floating-point and target is
-	  non-floating numeric, internally apply ROUNDED AWAY-FROM-ZERO,
-	  following IBM
+	* intrinsic.c (cob_decimal_pow): Fix #1020 : avoid modify input
+	When an exponent was a negative literal integer, the value was overwritten, 
+	which led to incorrect results if the constant was reused elsewhere in the COBOL program.
 
-2026-12-02  Simon Sobisch <simonsobisch@gnu.org>
+2026-11-29  Denis Hugonnard-Roche <dhugonnard@users.sourceforge.net>
 
-	* numeric.c (cob_decimal_set_mpf_core): let mpz_set_str handle
-	  leading minus as negative
-	* numeric.c (cob_decimal_set_field, cob_decimal_set_double):
-	  integer shortcut for simple values
-	* numeric.c (cob_decimal_set_mpf_core_digits): renamed from
-	  cob_decimal_set_mpf_core and added digits parameter
-	* numeric.c (cob_decimal_set_double): integer shortcut for simple values
-	* numeric.c (cob_pow5, cob_pow5_init): added for use in 
-	  cob_decimal_set_double_exact
-
-	assisted by Claude Sonnet 5.5 High
-	* numeric.c (cob_decimal_set_double_exact): new function for non-string
-	  exact conversion to decimal
+	* intrinsic.c (cob_decimal_pow): Fix #989 by adding negat_result flag to
+	properly handle sign when exponent is integer. 
 
 2026-11-25  Simon Sobisch <simonsobisch@gnu.org>
 
