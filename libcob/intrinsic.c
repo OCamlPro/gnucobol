@@ -1106,7 +1106,7 @@ cob_normalize_angle (mpf_t dst, const mpf_t src_val)
 
 	mpf_clear (k);
 
-	return n;
+	return (cob_u16_t)n;
 }
 
 /* Cos function */
@@ -2471,7 +2471,7 @@ add_decimal_digits (int decimal_places, cob_decimal *second_fraction,
 {
 	int	scale = second_fraction->scale;
 	int	power_of_ten;
-	unsigned int	fraction = mpz_get_ui (second_fraction->value);
+	unsigned long	fraction = mpz_get_ui (second_fraction->value);
 
 	/* Add decimal point */
 	buff[*buff_pos] = COB_MODULE_PTR->decimal_point;
@@ -3279,7 +3279,7 @@ pow_rules_violated (cob_decimal *pd1, cob_decimal *pd2)
 void
 cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 {
-	cob_uli_t		n;
+	unsigned long long		n;
 	const int		sign = mpz_sgn (pd1->value);
 	int negat_result = 0;
 
@@ -3312,6 +3312,7 @@ cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 	cob_trim_decimal (pd2);
 	cob_trim_decimal (pd1);
 
+
 	if (!pd2->scale) {
 		/* Integer power */
 		if (!mpz_cmp_ui (pd2->value, 1UL)) {
@@ -3328,7 +3329,8 @@ cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 			n = mpz_get_ui (d5.value);
 			mpz_pow_ui (pd1->value, pd1->value, n);
 			if (pd1->scale) {
-				pd1->scale *= n;
+				signed long long tmp = (signed long long)pd1->scale * (signed long long)n;
+				pd1->scale = (int)tmp;
 				cob_trim_decimal (pd1);
 			}
 			mpz_set (d5.value, pd1->value);
@@ -3345,7 +3347,8 @@ cob_decimal_pow (cob_decimal *pd1, cob_decimal *pd2)
 			n = mpz_get_ui (pd2->value);
 			mpz_pow_ui (pd1->value, pd1->value, n);
 			if (pd1->scale) {
-				pd1->scale *= n;
+				signed long long tmp = (signed long long)pd1->scale * (signed long long)n;
+				pd1->scale = (int)tmp;
 				cob_trim_decimal (pd1);
 			}
 			return;
@@ -3559,7 +3562,7 @@ cob_check_numval (const cob_field *srcfield, const cob_field *currency,
 
 	/* end reached without digit -> definitely not numeric */
 	if (n == (int)max_pos) {
-		return max_pos + 1;
+		return (int)(max_pos + 1);
 	}
 
 	/* check actual data */
@@ -3668,7 +3671,7 @@ cob_check_numval (const cob_field *srcfield, const cob_field *currency,
 
 	/* no digit -> definitely not numeric */
 	if (!digits) {
-		return max_pos + 1;
+		return (int)(max_pos + 1);
 	}
 
 	/* check for trailing spaces only */
