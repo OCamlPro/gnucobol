@@ -1,5 +1,5 @@
 /*
-   Copyright (C) 2002-2012, 2014-2025 Free Software Foundation, Inc.
+   Copyright (C) 2002-2012, 2014-2026 Free Software Foundation, Inc.
    Written by Keisuke Nishida, Roger While, Simon Sobisch, Ron Norman
 
    This file is part of GnuCOBOL.
@@ -551,6 +551,7 @@ static struct file_list	*file_cache = NULL;
 static char		*file_open_env = NULL;
 static char		*file_open_name = NULL;
 static char		*file_open_buff = NULL;
+static char		file_open_env_value[COB_FILE_MAX + 1];
 
 static char		*runtime_buffer = NULL;
 
@@ -574,33 +575,33 @@ static int dummy_delete		(cob_file *);
 #if 0	/* not needed any more */
 static int dummy_rnxt_rewrite	(cob_file *, const int);
 #endif
-static int dummy_read		(cob_file *, cob_field *, const int);
-static int dummy_start		(cob_file *, const int, cob_field *);
+static int dummy_read		(cob_file *, cob_field *, const cob_read_flags_t);
+static int dummy_start		(cob_file *, const enum cob_start_condition, cob_field *);
 
 static int cob_file_open	(cob_file *, char *, const enum cob_open_mode, const int);
 static int cob_file_close	(cob_file *, const enum cob_close_mode);
 static int cob_savekey (cob_file *f, int idx, unsigned char *data);
 static int cob_file_write_opt	(cob_file *, const int);
 
-static int sequential_read	(cob_file *, const int);
+static int sequential_read	(cob_file *, const cob_read_flags_t);
 static int set_sequential_variable_length (cob_file *);
 static int sequential_write	(cob_file *, const int);
 static int sequential_rewrite	(cob_file *, const int);
-static int lineseq_read		(cob_file *, const int);
+static int lineseq_read		(cob_file *, const cob_read_flags_t);
 static int lineseq_write	(cob_file *, const int);
 static int lineseq_rewrite	(cob_file *, const int);
-static int relative_start	(cob_file *, const int, cob_field *);
-static int relative_read	(cob_file *, cob_field *, const int);
-static int relative_read_next	(cob_file *, const int);
+static int relative_start	(cob_file *, const enum cob_start_condition, cob_field *);
+static int relative_read	(cob_file *, cob_field *, const cob_read_flags_t);
+static int relative_read_next	(cob_file *, const cob_read_flags_t);
 static int relative_write	(cob_file *, const int);
 static int relative_rewrite	(cob_file *, const int);
 static int relative_delete	(cob_file *);
 
 static int indexed_open		(cob_file *, char *, const enum cob_open_mode, const int);
 static int indexed_close	(cob_file *, const enum cob_close_mode);
-static int indexed_start	(cob_file *, const int, cob_field *);
-static int indexed_read		(cob_file *, cob_field *, const int);
-static int indexed_read_next	(cob_file *, const int);
+static int indexed_start	(cob_file *, const enum cob_start_condition, cob_field *);
+static int indexed_read		(cob_file *, cob_field *, const cob_read_flags_t);
+static int indexed_read_next	(cob_file *, const cob_read_flags_t);
 static int indexed_write	(cob_file *, const int);
 static int indexed_delete	(cob_file *);
 static int indexed_rewrite	(cob_file *, const int);
@@ -609,9 +610,9 @@ static int indexed_rewrite	(cob_file *, const int);
 struct cob_fileio_funcs {
 	int	(*open)		(cob_file *, char *, const enum cob_open_mode, const int);
 	int	(*close)	(cob_file *, const enum cob_close_mode);
-	int	(*start)	(cob_file *, const int, cob_field *);
-	int	(*read)		(cob_file *, cob_field *, const int);
-	int	(*read_next)	(cob_file *, const int);
+	int	(*start)	(cob_file *, const enum cob_start_condition, cob_field *);
+	int	(*read)		(cob_file *, cob_field *, const cob_read_flags_t);
+	int	(*read_next)	(cob_file *, const cob_read_flags_t);
 	int	(*write)	(cob_file *, const int);
 	int	(*rewrite)	(cob_file *, const int);
 	int	(*fdelete)	(cob_file *);
@@ -1031,7 +1032,7 @@ dummy_rnxt_rewrite (cob_file *f, const int opt)
 #endif
 
 static int
-dummy_read (cob_file *f, cob_field *key, const int read_opts)
+dummy_read (cob_file *f, cob_field *key, const cob_read_flags_t read_opts)
 {
 	COB_UNUSED (f);
 	COB_UNUSED (key);
@@ -1041,13 +1042,28 @@ dummy_read (cob_file *f, cob_field *key, const int read_opts)
 }
 
 static int
-dummy_start (cob_file *f, const int cond, cob_field *key)
+dummy_start (cob_file *f, const enum cob_start_condition cond, cob_field *key)
 {
 	COB_UNUSED (f);
 	COB_UNUSED (cond);
 	COB_UNUSED (key);
 
 	return COB_STATUS_91_NOT_AVAILABLE;
+}
+
+/* Drop surrounding quotes of a filename (in place); some implementations
+   need those to support filenames with embedded spaces (like MF),
+   while others (like GC before 3.2) don't like them */
+static void
+unquote_filename (char *src)
+{
+	const size_t len = strlen (src);
+	if (len >= 2
+	 && (src[0] == '"' || src[0] == '\'')
+	 && src[len - 1] == src[0]) {
+		memmove (src, src + 1, len - 2);
+		src[len - 2] = 0;
+	}
 }
 
 /* Check for DD_xx, dd_xx, xx environment variables for a filename
@@ -1110,18 +1126,11 @@ cob_chk_file_env (const char *src)
 		file_open_env[COB_FILE_MAX] = 0;
 		p = getenv (file_open_env);
 		if (p && *p) {
-			/* Drop surrounding quotes, some implementations need those to
-			   support filename with embedded spaces (like MF),
-			   while others (like GC before 3.2) don't like them */
-			if (p[0] == '"'
-			 || p[0] == '\'') {
-				const size_t len = strlen (p) - 1;
-				if (len
-				 && p[len] == p[0]) {
-					p[len] = 0;
-					p++;
-				}
-			}
+			/* work on a copy, the environment must stay unchanged */
+			strncpy (file_open_env_value, p, (size_t)COB_FILE_MAX);
+			file_open_env_value[COB_FILE_MAX] = 0;
+			unquote_filename (file_open_env_value);
+			p = file_open_env_value;
 			break;
 		}
 		p = NULL;
@@ -1192,17 +1201,9 @@ do_acu_hyphen_translation (char *src)
 	if (len >= COB_FILE_MAX) {
 		len = COB_FILE_MAX;
 	}
-
-	/* Drop surrounding quotes, some implementations need those to
-	   support filename with embedded spaces (like MF),
-	   while others (like GC before 3.2) don't like them */
-	if ((src[0] == '"' || src[0] == '\'')
-	 && (src[0] == src[len - 1])) {
-		src++;
-		len -= 2;
-	}
 	memcpy (file_open_buff, src, len);
-	file_open_buff[len + 1] = 0;
+	file_open_buff[len] = 0;
+	unquote_filename (file_open_buff);
 
 	strncpy (file_open_name, file_open_buff, (size_t)COB_FILE_MAX);
 }
@@ -1236,17 +1237,7 @@ cob_chk_file_mapping (void)
 	if (!looks_absolute (src)
 	 && !has_directory_separator (src)) {
 
-		/* Drop surrounding quotes, some implementations need those to
-		   support filename with embedded spaces (like MF),
-		   while others (like GC before 3.2) don't like them */
-		if (src[0] == '"'
-		 || src[0] == '\'') {
-			const size_t len = strlen (src) - 1;
-			if (src[len] == src[0]) {
-				src[len] = 0;
-				src++;
-			}
-		}
+		unquote_filename (src);
 
 		/* Ignore leading dollar */
 		if (src[0] == '$') {
@@ -1298,17 +1289,7 @@ cob_chk_file_mapping (void)
 	dst = file_open_buff;
 	*dst = 0;
 
-	/* Drop surrounding quotes, some implementations need those to
-	   support filename with embedded spaces (like MF),
-	   while others (like GC before 3.2) don't like them */
-	if (src[0] == '"'
-	 || src[0] == '\'') {
-		const size_t len = strlen (src) - 1;
-		if (src[len] == src[0]) {
-			src[len] = 0;
-			src++;
-		}
-	}
+	unquote_filename (src);
 
 	if (src[0] != '$') {
 		dollar = 0;
@@ -1807,30 +1788,32 @@ cob_fd_file_open (cob_file *f, char *filename,
 		 && nonexistent != 1
 		 && f->organization == COB_ORG_SEQUENTIAL
 		 && f->record_min != f->record_max) {
+			const size_t	saved_size = f->record->size;
 			int ret;
 			f->fd = fd;
 			ret = set_sequential_variable_length (f);
 			f->fd = -1;
-			if (ret == COB_STATUS_10_END_OF_FILE) {
-				/* empty file, just go on */
-			} else if (ret != 0) {
-				return ret;
-			}
 #if 1 /* an hard error seems more useful, the standard is very explicit
 		 that on READ this is a status 04 which is unlikely to happen,
 		 only "when the operating environment does not check either
 		 the minimum or maximum record length as a fixed file attribute
 		 during OPEN processing" - which we do here on the first record */
-			if (f->record->size < f->record_min
-			 || f->record->size > f->record_max) {
-				close (fd);
-				return COB_STATUS_39_CONFLICT_ATTRIBUTE;
+			if (ret == 0
+			 && (f->record->size < f->record_min
+			  || f->record->size > f->record_max)) {
+				ret = COB_STATUS_39_CONFLICT_ATTRIBUTE;
 			}
 #else
 			/* we _may_ want a configuration to specify "no check" (as before),
 			   "simple check" (as done above) or "full check" (iterating over the
 			   complete file in a "read lenght" + "fseek (length,cur)" loop */
 #endif
+			f->record->size = saved_size;
+			if (ret != 0
+			 && ret != COB_STATUS_10_END_OF_FILE) {	/* empty file is fine */
+				close (fd);
+				return ret;
+			}
 			lseek (fd, 0, SEEK_SET);	/* reposition to record length */
 		}
 		if (mode == COB_OPEN_EXTEND && fd >= 0) {
@@ -2344,8 +2327,8 @@ open_next (cob_file *f)
 
 
 /* Read record size into f->record->size
-   returns -1 if no data was read, zero for success and
-   and an io status otherwise */
+   returns zero for success, COB_STATUS_10_END_OF_FILE if no data was read
+   and COB_STATUS_39_CONFLICT_ATTRIBUTE for bad data */
 static int set_sequential_variable_length (cob_file *f)
 {
 	int	bytesread;
@@ -2384,7 +2367,7 @@ static int set_sequential_variable_length (cob_file *f)
 }
 
 static int
-sequential_read (cob_file *f, const int read_opts)
+sequential_read (cob_file *f, const cob_read_flags_t read_opts)
 {
 	int	bytesread;
 	int bytes_to_skip = 0;
@@ -2404,7 +2387,9 @@ sequential_read (cob_file *f, const int read_opts)
 again:
 	if (unlikely (f->flag_operation != 0)) {
 		f->flag_operation = 0;
-		/* Get current file position */
+	}
+	/* save position at start of record; needed for REWRITE (I-O only) */
+	if (f->open_mode == COB_OPEN_I_O) {
 		f->record_off = lseek (f->fd, (off_t)0, SEEK_CUR);
 	}
 
@@ -2414,11 +2399,14 @@ again:
 		 && open_next (f)) {
 			goto again;
 		}
-		if (retloc != 0) {
+		if (retloc == COB_STATUS_10_END_OF_FILE) {
 			return retloc;
 		}
+		if (retloc != 0) {
+			/* bad record length: 39 is only for OPEN */
+			return COB_STATUS_30_PERMANENT_ERROR;
+		}
 		if (f->record->size < f->record_min) {
-			bytes_to_skip = f->record->size - f->record_min;
 			/* we'll read less data than the user expected,
 			   but that's what he gets a status 04 for */
 			ret = COB_STATUS_04_SUCCESS_INCOMPLETE;
@@ -2481,21 +2469,20 @@ again:
 			return COB_STATUS_30_PERMANENT_ERROR;
 		/* LCOV_EXCL_STOP */
 		}
+		/* record incomplete (end of file) */
 		f->record->size = bytesread;	/* passed on to variable_record field */
+		return COB_STATUS_04_SUCCESS_INCOMPLETE;
 	}
 
-	if (bytes_to_skip == 0) {
-		/* no record indicator to go to, so just go on */
-	} else if (bytes_to_skip > 0) {
+	if (bytes_to_skip > 0) {
 		/* we truncated the record, on to the next length indicator
 			(a follow-on rewrite will use the stored offset,
 			a follow-on read will get an end of file if this is too far */
 		lseek (f->fd, bytes_to_skip, SEEK_CUR);
-	} else {
-		/* note: we leave the data not read as-is = undefined, we _may_
-				    add a setting to set it to binary zero/space [or even
-					do an implicit init of the rest) */
 	}
+	/* note: for a record shorter than the minimum we leave the data
+	   not read as-is = undefined, we _may_ add a setting to set it to
+	   binary zero/space [or even do an implicit init of the rest) */
 
 	return ret;
 }
@@ -2567,6 +2554,7 @@ sequential_write (cob_file *f, const int opt)
 static int
 sequential_rewrite (cob_file *f, const int opt)
 {
+	off_t	curr_off;
 #ifdef	WITH_SEQRA_EXTFH
 	int	extfh_ret;
 
@@ -2578,12 +2566,26 @@ sequential_rewrite (cob_file *f, const int opt)
 	COB_UNUSED (opt);
 #endif
 	f->flag_operation = 1;
-#if 1 /* old operation, going backwards */
-	if (lseek (f->fd, -(off_t) f->record->size, SEEK_CUR) == (off_t)-1) {
-#else /* new one 4x, from the known file position */
-	if (lseek (f->fd, f->record_off, SEEK_CUR) == (off_t)-1) {
-#endif
-		return COB_STATUS_30_PERMANENT_ERROR;
+	/* from the start of the record, as saved by READ
+	   (-1 if READ could not get it: lseek then fails) */
+	curr_off = lseek (f->fd, (off_t)0, SEEK_CUR);
+	if (lseek (f->fd, (off_t)f->record_off, SEEK_SET) == (off_t)-1) {
+		return COB_STATUS_30_PERMANENT_ERROR;	/* LCOV_EXCL_LINE */
+	}
+	if (f->record_min != f->record_max) {
+		/* check against the record length stored in the file,
+		   which differs if the READ was incomplete */
+		const size_t	size = f->record->size;
+		const int	ret = set_sequential_variable_length (f);
+		const size_t	stored_size = f->record->size;
+		f->record->size = size;
+		if (ret != 0 || stored_size != size) {
+			lseek (f->fd, curr_off, SEEK_SET);
+			if (ret != 0) {
+				return COB_STATUS_30_PERMANENT_ERROR;	/* LCOV_EXCL_LINE */
+			}
+			return COB_STATUS_44_RECORD_OVERFLOW;
+		}
 	}
 	/* note: we checked for correct rcord->size in the caller */
 	COB_CHECKED_WRITE (f->fd, f->record->data, f->record->size);
@@ -2604,7 +2606,7 @@ sequential_rewrite (cob_file *f, const int opt)
 #endif
 
 static int
-lineseq_read (cob_file *f, const int read_opts)
+lineseq_read (cob_file *f, const cob_read_flags_t read_opts)
 {
 	FILE	*fp;
 	unsigned char	*dataptr;
@@ -3020,7 +3022,7 @@ lineseq_rewrite (cob_file *f, const int opt)
 			while (p < p_max) {
 				if (*p < ' ') {
 					if (p > last_p) {
-						COB_CHECKED_FWRITE (fp, last_p, p_max - last_p);
+						COB_CHECKED_FWRITE (fp, last_p, p - last_p);
 					}
 					COB_CHECKED_FPUTC (0x00, fp);
 					COB_CHECKED_FPUTC (*p++, fp);
@@ -3058,13 +3060,14 @@ lineseq_rewrite (cob_file *f, const int opt)
 /* RELATIVE */
 
 static int
-relative_start (cob_file *f, const int cond, cob_field *k)
+relative_start (cob_file *f, const enum cob_start_condition cond,
+		cob_field *k)
 {
 	off_t		off;
 	size_t		relsize;
 	int		kindex;
 	int		ksindex;
-	int		kcond;
+	enum cob_start_condition	kcond;
 	struct stat	st;
 
 #ifdef	WITH_SEQRA_EXTFH
@@ -3178,6 +3181,11 @@ relative_start (cob_file *f, const int cond, cob_field *k)
 		case COB_GE:
 			kindex++;
 			break;
+		/* LCOV_EXCL_START */
+		default:
+			cob_runtime_error (_("invalid internal call of %s"), "relative_start");
+			cob_hard_failure_internal ("libcob");
+		/* LCOV_EXCL_STOP */
 		}
 	}
 	return COB_STATUS_23_KEY_NOT_EXISTS;
@@ -3229,7 +3237,7 @@ relative_read (cob_file *f, cob_field *k, const int read_opts)
 }
 
 static int
-relative_read_next (cob_file *f, const int read_opts)
+relative_read_next (cob_file *f, const cob_read_flags_t read_opts)
 {
 	off_t	curroff;
 	off_t	relsize;
@@ -3944,7 +3952,7 @@ indexed_write_internal (cob_file *f, const int rewrite, const int opt)
 
 static int
 indexed_start_internal (cob_file *f, const int cond, cob_field *key,
-			const int read_opts, const int test_lock)
+			const cob_read_flags_t read_opts, const int test_lock)
 {
 	struct indexed_file	*p = f->file;
 	int			ret, len, fullkeylen, partlen;
@@ -4981,7 +4989,8 @@ indexed_close (cob_file *f, const enum cob_close_mode opt)
 /* START INDEXED file with positioning */
 
 static int
-indexed_start (cob_file *f, const int cond, cob_field *key)
+indexed_start (cob_file *f, const enum cob_start_condition cond,
+	cob_field *key)
 {
 #ifdef	WITH_INDEX_EXTFH
 
@@ -4993,7 +5002,7 @@ indexed_start (cob_file *f, const int cond, cob_field *key)
 	int			k;
 	int			mode;
 	int			klen,fullkeylen,partlen;
-	int			savecond;
+	enum cob_start_condition	savecond;
 	struct keydesc *keyd;
 
 	f->flag_read_done = 0;
@@ -5141,7 +5150,7 @@ indexed_start (cob_file *f, const int cond, cob_field *key)
 /* Random READ of the INDEXED file  */
 
 static int
-indexed_read (cob_file *f, cob_field *key, const int read_opts)
+indexed_read (cob_file *f, cob_field *key, const cob_read_flags_t read_opts)
 {
 #ifdef	WITH_INDEX_EXTFH
 
@@ -5224,7 +5233,7 @@ indexed_read (cob_file *f, cob_field *key, const int read_opts)
 
 	struct indexed_file	*p = f->file;
 	int			ret;
-	int			bdb_opts;
+	cob_read_flags_t	bdb_opts;
 	int			test_lock;
 
 	test_lock = 0;
@@ -5272,7 +5281,7 @@ indexed_read (cob_file *f, cob_field *key, const int read_opts)
 /* Sequential READ of the INDEXED file */
 
 static int
-indexed_read_next (cob_file *f, const int read_opts)
+indexed_read_next (cob_file *f, const cob_read_flags_t read_opts)
 {
 #ifdef	WITH_INDEX_EXTFH
 
@@ -5568,7 +5577,7 @@ indexed_read_next (cob_file *f, const int read_opts)
 	int			read_nextprev;
 	cob_u32_t		nextprev;
 	int			file_changed;
-	int			bdb_opts;
+	cob_read_flags_t	bdb_opts;
 	unsigned int		dupno;
 
 	nextprev = DB_NEXT;
@@ -6667,7 +6676,8 @@ cob_start (cob_file *f, const int cond, cob_field *key,
 }
 
 void
-cob_read (cob_file *f, cob_field *key, cob_field *fnstatus, const int read_opts)
+cob_read (cob_file *f, cob_field *key, cob_field *fnstatus,
+	const cob_read_flags_t read_opts)
 {
 	int	ret;
 
@@ -7009,16 +7019,12 @@ cob_rewrite (cob_file *f, cob_field *rec, const int opt, cob_field *fnstatus)
 	}
 
 	if (unlikely (f->organization == COB_ORG_SEQUENTIAL)) {
-		if (f->record->size != rec->size) {
+		/* the record length must not change; DEPENDING ON gives it, if any */
+		const size_t	size = f->variable_record
+			? (size_t)cob_get_int (f->variable_record) : rec->size;
+		if (f->record->size != size) {
 			save_status (f, fnstatus, COB_STATUS_44_RECORD_OVERFLOW);
 			return;
-		}
-
-		if (f->variable_record) {
-			if (f->record->size != (size_t)cob_get_int (f->variable_record)) {
-				save_status (f, fnstatus, COB_STATUS_44_RECORD_OVERFLOW);
-				return;
-			}
 		}
 	}
 

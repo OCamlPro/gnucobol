@@ -1384,7 +1384,7 @@ cob_xml_generate_new (cob_field *out, cob_ml_tree *tree, cob_field *count,
 }
 
 static void xml_parse (cob_field *encoding, cob_field *validation,
-	const int flags, struct xml_state *state);
+	const cob_xml_flags_t flags, struct xml_state *state);
 static void xml_endDocument (void *);
 static void xml_free_parse_memory (struct xml_state *state);
 
@@ -1392,7 +1392,7 @@ static void xml_process_next_event (struct xml_state *state);
 
 /* entry function for XML PARSE */
 int cob_xml_parse (cob_field *in, cob_field *encoding, cob_field *validation,
-		const int flags, void **saved_state)
+		const cob_xml_flags_t flags, void **saved_state)
 {
 	struct xml_state *state;
 	enum xml_code_status xml_code;
@@ -1506,7 +1506,7 @@ int cob_xml_parse (cob_field *in, cob_field *encoding, cob_field *validation,
 		cob_set_exception (COB_EC_XML);
 		if (COB_MODULE_PTR->xml_mode == COB_XML_XMLSS) {
 			/* fatal runtime error for IBM, just warn here for now */
-			cob_runtime_warning(_("unexpected XML-CODE value: %d"), xml_code);
+			cob_runtime_warning (_("unexpected XML-CODE value: %d"), xml_code);
 		} else {
 			set_xml_code (XML_EXIT);
 		}
@@ -1972,7 +1972,7 @@ xml_cdata (void *ctx, const xmlChar *content, int len) {
 #if defined (WITH_XML2)
 /* actual handling of XML PARSE */
 void xml_parse (cob_field *encoding, cob_field *validation,
-		const int flags, struct xml_state *state)
+		const cob_xml_flags_t flags, struct xml_state *state)
 {
 	const int end_of_parsing = state->state == XML_PARSER_NO_NEW_CHUNKS;
 
@@ -2267,7 +2267,7 @@ xml_generate (cob_field *out, cob_ml_tree *tree, cob_field *count,
 
 /* actual (non) handling of XML PARSE */
 void xml_parse (cob_field *encoding, cob_field *validation,
-		const int flags, struct xml_state *state)
+		const cob_xml_flags_t flags, struct xml_state *state)
 {
 	static int first_xml = 1;
 
