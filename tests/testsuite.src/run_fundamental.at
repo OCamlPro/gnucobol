@@ -8251,6 +8251,65 @@ AT_CHECK([$COBCRUN_DIRECT ./prog7], [0],
 AT_CLEANUP
 
 
+AT_SETUP([EC-SIZE checks only for possible exceptions])
+AT_KEYWORDS([fundamental EXCEPTION FATAL EC-SIZE ROUNDED])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 A PIC 9(3) VALUE 1.
+       01 B PIC 9(3) VALUE 1.
+       01 C PIC 9(3) VALUE 1.
+       01 G1.
+          05 X PIC 9(3) VALUE 1.
+       01 G2.
+          05 X PIC 9(3) VALUE 1.
+       PROCEDURE DIVISION.
+      *    no check
+           ADD 1 TO A.
+           ADD A TO B ROUNDED.
+           ADD CORRESPONDING G1 TO G2.
+           SUBTRACT 1 FROM A.
+           MULTIPLY 2 BY A.
+           COMPUTE C = A + B * 2.
+      *    truncation
+           ADD A TO B ROUNDED MODE IS PROHIBITED.
+      *    zero-divide
+           DIVIDE B INTO C.
+           DIVIDE C BY B GIVING A REMAINDER C.
+           COMPUTE C = (A + 1) / B.
+      *    exponentiation
+           COMPUTE C = B ** 2 - 1.
+      *    exponentiation + zero-divide
+           COMPUTE C = B ** 2 / B.
+           ADD FUNCTION MOD (A, 3) TO C.
+           STOP RUN.
+])
+
+AT_CHECK([$COBC -x -C -fno-ec=all -fec=size-exponentiation dnl
+-fec=size-truncation -fec=size-zero-divide prog.cob], [0], [], [])
+AT_CHECK([$GREP "cob_exception_code & 0x00" prog.c | dnl
+sed -e 's/.*& \(0x00[[0-9]]*\)).*/\1/'], [0],
+[0x0010
+0x0040
+0x0040
+0x0040
+0x0002
+0x0042
+0x0042
+], [])
+
+# overflow is always possible
+AT_CHECK([$COBC -x -C -fno-ec=all -fec=size-overflow prog.cob], [0], [], [])
+AT_CHECK([$GREP -c "cob_exception_code & 0x00" prog.c], [0],
+[13
+], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([Enable single EC-SIZE exception])
 AT_KEYWORDS([fundamental EXCEPTION EXCEPTION-CODE FATAL EC-SIZE])
 
