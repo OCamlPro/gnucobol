@@ -1,4 +1,9 @@
 
+2026-12-15  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
+
+	* numeric.c (cob_numeric_display_cmp_zero): read the sign in the first
+	  digit for SIGN LEADING fields, ignore it for unsigned fields
+
 2026-12-15  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
 
 	* numeric.c: (cob_add_bcd) fixed omission of COB_STORE_NEAR_EVEN
