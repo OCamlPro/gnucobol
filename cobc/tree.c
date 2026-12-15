@@ -1814,8 +1814,8 @@ error_numeric_literal (const char *literal)
 }
 
 /* Check numeric literal length, postponed from scanner.l (scan_numeric) */
-static void
-check_lit_length (const int unsigned size, const char *lit)
+void
+check_lit_length (const unsigned int size, const char *lit)
 {
 	if (unlikely(size > COB_MAX_DIGITS)) {
 		/* Absolute limit */
@@ -1824,10 +1824,24 @@ check_lit_length (const int unsigned size, const char *lit)
 			size, COB_MAX_DIGITS);
 		error_numeric_literal (lit);
 	} else if (unlikely(size > cb_numlit_length)) {
+		/* Dialect limit */
 		snprintf (err_msg, COB_MINI_MAX,
 			_("literal length %d exceeds %d digits"),
 			size, cb_numlit_length);
 		error_numeric_literal (lit);
+	}
+}
+
+/* Check numeric literal length, postponed from scanner.l (scan_numeric) */
+static void
+check_num_pic_length (const unsigned int digits)
+{
+	if (unlikely(digits > COB_MAX_DIGITS)) {
+		/* Absolute limit */
+		cb_error (_("numeric field cannot be larger than %d digits"), COB_MAX_DIGITS);
+	} else if (unlikely(digits > cb_numlit_length)) {
+		/* Dialect limit */
+		cb_error (_("numeric field exceeds %d digits"), cb_numlit_length);
 	}
 }
 
@@ -1987,7 +2001,7 @@ cb_get_u_long_long (const cb_tree x)
 	if (l->scale < 0) {
 		size = size - l->scale;
 	}
-	check_lit_length(size, (const char *)l->data + i);
+	check_lit_length (size, (const char *)l->data + i);
 
 	/* Check numeric literal length matching requested output type */
 	if (unlikely(size >= 20U)) {
@@ -3439,7 +3453,7 @@ get_number_in_parentheses (const unsigned char ** p,
 /* build picture from string; _always_ returns a cb_picture,
    but in case of errors during parsing the pic->size is zero */
 struct cb_picture *
-cb_build_picture (const char *str)
+cb_build_picture (const char *str, const cob_u32_t is_calculated)
 {
 	struct cb_picture	*pic;
 	static cob_pic_symbol	*pic_buff = NULL;
@@ -3546,7 +3560,7 @@ repeat:
 				++pic_str_len;
 			}
 			if (p[1] == '(') {
-				size_t skipped = skip_bad_parentheses(p);
+				size_t skipped = skip_bad_parentheses (p);
 				p += skipped;
 				pic_str_len += skipped;
 				error_detected = 1;
@@ -3908,13 +3922,14 @@ repeat:
 #if 0 /* currently unused */
 	pic->real_digits = real_digits;
 #endif
+	pic->flag_is_calculated = is_calculated;
 
 	/* Set picture category */
 	switch (category) {
 	case PIC_NUMERIC:
 		pic->category = CB_CATEGORY_NUMERIC;
-		if (digits > COB_MAX_DIGITS) {
-			cb_error (_("numeric field cannot be larger than %d digits"), COB_MAX_DIGITS);
+		if (!is_calculated) {
+			check_num_pic_length (digits);
 		}
 		break;
 	case PIC_ALPHANUMERIC:
@@ -3957,6 +3972,7 @@ repeat:
 		memcpy (pic->str, pic_buff, idx * sizeof(cob_pic_symbol));
 		pic->category = CB_CATEGORY_NUMERIC_EDITED;
 		pic->lenstr = idx;
+		check_num_pic_length (digits);
 		break;
 	case PIC_EDITED:
 	case PIC_ALPHABETIC_EDITED:
@@ -4032,7 +4048,7 @@ cb_build_implicit_field (cb_tree name, const int len)
 	x = cb_build_field (name);
 	memset (pic, 0, sizeof(pic));
 	snprintf (pic, sizeof(pic), "X(%d)", len);
-	CB_FIELD (x)->pic = cb_build_picture (pic);
+	CB_FIELD (x)->pic = cb_build_picture (pic, 1);
 	cb_validate_field (CB_FIELD (x));
 	return x;
 }
@@ -4084,7 +4100,7 @@ cb_field_dup (struct cb_field *f, struct cb_reference *ref)
 	snprintf (buff, (size_t)COB_MINI_MAX, "COPY OF %s", f->name);
 	x = cb_build_field (cb_build_reference (buff));
 	s = CB_FIELD (x);
-	s->pic = cb_build_picture (pic);
+	s->pic = cb_build_picture (pic, 0);
 	if (f->pic->category == CB_CATEGORY_NUMERIC
 	 || f->pic->category == CB_CATEGORY_NUMERIC_EDITED
 	 || f->pic->category == CB_CATEGORY_FLOATING_EDITED) {
@@ -4410,7 +4426,7 @@ build_sum_counter (struct cb_report *r, struct cb_field *f)
 		sprintf(pic,"S9(%d)",dig);
 	}
 	s = CB_FIELD (x);
-	s->pic		= cb_build_picture (pic);
+	s->pic		= cb_build_picture (pic, 0);
 	s->values	= cb_zero;
 	s->storage	= CB_STORAGE_WORKING;
 	s->usage	= CB_USAGE_DISPLAY;
@@ -4751,7 +4767,7 @@ validate_indexed_key_field (struct cb_file *f, struct cb_field *records,
 		if (composite_key->pic != NULL) {
 			cobc_parse_free (composite_key->pic);
 		}
-		composite_key->pic = cb_build_picture (pic);
+		composite_key->pic = cb_build_picture (pic, 1);
 		cb_validate_field (composite_key);
 	} else {
 		/* Check that key file is actual part of the file's records */

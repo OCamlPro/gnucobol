@@ -8478,7 +8478,7 @@ _pic_locale_format_or_depending_on_or_byte_length:
 			CB_FIELD (cb_build_field (cb_build_filler ()));
 		char pic[2] = { 0 };
 		pic[0] = current_field->pic->orig[1];
-		chld->pic = cb_build_picture (pic);
+		chld->pic = cb_build_picture (pic, 1);
 		chld->storage = current_field->storage;
 		chld->depending = depending;
 		chld->flag_occurs = 1;

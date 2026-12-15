@@ -608,7 +608,7 @@ AT_DATA([prog.cob], [
          88 callee-wdos value ".\prog2".
        PROCEDURE DIVISION.
        main-start.
-       
+
        >> IF CHECK-PERF IS DEFINED
            PERFORM DO-CHECK 20000 TIMES.
        >> END-IF
@@ -624,7 +624,7 @@ AT_DATA([prog.cob], [
           SET ENVIRONMENT "FILE2" TO "file2".
           SET ENVIRONMENT "FILE3" TO "file3".
           SET ENVIRONMENT "FILE4" TO "file4".
-          
+
           accept os-check from environment "COB_ON_CYGWIN".
           if os-check = spaces
              accept os-check from environment "OS".
@@ -635,7 +635,7 @@ AT_DATA([prog.cob], [
           inspect os-check converting "werfdosin" to "WERFDOSIN".
           if os-is-windows-or-dos
              set callee-wdos to true.
-      
+
       *>  external program to see if the vars are externalized
           CALL "SYSTEM" USING callee.
           STOP RUN.
@@ -654,17 +654,17 @@ AT_DATA([prog2.cob], [
              DISPLAY "UNEXPECTED VALUE CANCEL >" INPUT-VAR "<"
                UPON SYSERR
              MOVE "Y" TO INPUT-VAR.
-            
+
           ACCEPT INPUT-VAR FROM ENVIRONMENT "SOMETHING_NOT_SET"
           IF INPUT-VAR NOT = SPACE
              DISPLAY "UNEXPECTED VALUE NOT_SET >" INPUT-VAR "<"
                UPON SYSERR.
-         
+
           ACCEPT INPUT-VAR FROM ENVIRONMENT "FILE1"
           IF INPUT-VAR NOT = "file1"
              DISPLAY "UNEXPECTED VALUE FILE1   >" INPUT-VAR "<"
                UPON SYSERR.
-          
+
           DISPLAY 'END' WITH NO ADVANCING.
           GOBACK.
 ])
@@ -4437,7 +4437,7 @@ callCobol () {
 #endif
 
     for (; iteration < 2; iteration++) {
-        /* Resolve prog every iteration due to cancellation: 
+        /* Resolve prog every iteration due to cancellation:
            physical cancellation unloads prog if it is not preloaded. */
         program = cob_resolve ("prog");
         if (!program) {
@@ -7688,7 +7688,7 @@ AT_DATA([callee2.cob], [
                                  .
            EXIT PROGRAM.
 ])
- 
+
 AT_CHECK([$COMPILE_MODULE -fnot-reserved=double,float,new,volatile,xor,public callee.cob], [0], [], [])
 AT_CHECK([$COMPILE_MODULE -fnot-reserved=double,float,new,volatile,xor,public callee2.cob], [0], [], [])
 AT_CHECK([$COMPILE -fnot-reserved=double,float,new,volatile,xor,public -o prog caller.cob], [0], [], [])
@@ -14632,6 +14632,67 @@ AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
 0003
 -0003
 1.1
+], [])
+
+AT_CLEANUP
+
+
+AT_SETUP([MOVE floating-point to numeric-edited])
+AT_KEYWORDS([MOVE COMPUTE ADD FLOAT-SHORT FLOAT-LONG])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 W1-A     USAGE COMP-1 VALUE 0.1.
+       01 W1-B     USAGE COMP-1 VALUE 0.2.
+       01 W1-TOT   USAGE COMP-1.
+       01 WS-A     USAGE COMP-2 VALUE 0.1.
+       01 WS-B     USAGE COMP-2 VALUE 0.2.
+       01 WS-TOT   USAGE COMP-2.
+       01 W3-A     PIC 9V99999999 USAGE COMP-3 VALUE 0.1.
+       01 W3-B     PIC 9V99999999 USAGE COMP-3 VALUE 0.2.
+       01 W3-TOT   PIC 9V99999999 USAGE COMP-3.
+       01 WS-OUT.
+          03 WS-OUT-A  PIC 0.9(35).
+          03 WS-OUT-B  PIC P(35)9(35) VALUE 0.
+       PROCEDURE DIVISION.
+       COMPUTE W1-TOT = W1-A + W1-B
+       MOVE W1-TOT TO WS-OUT-A
+       DISPLAY "COMP-1 " WS-OUT.
+
+       COMPUTE WS-TOT = WS-A + WS-B
+       MOVE WS-TOT TO WS-OUT-A WS-OUT-B
+       DISPLAY "COMP-2 " WS-OUT.
+
+       COMPUTE W3-TOT = W3-A + W3-B
+       MOVE W3-TOT TO WS-OUT-A
+       MOVE ZERO   TO WS-OUT-B
+       DISPLAY "COMP-3 " WS-OUT.
+
+       MOVE 1.2345678E-37 TO W1-TOT
+       DISPLAY "small COMP-1 field  " W1-TOT
+       MOVE W1-TOT  TO WS-OUT-A WS-OUT-B
+       DISPLAY "small COMP-1 edited " WS-OUT.
+
+       MOVE 1.23456789E-50 TO WS-TOT
+       DISPLAY "small COMP-2 field  " WS-TOT
+       MOVE WS-TOT  TO WS-OUT-A WS-OUT-B
+       DISPLAY "small COMP-2 edited " WS-OUT.
+
+       goback.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[COMP-1 0.3000000119209289550781250000000000000000000000000000000000000000000000
+COMP-2 0.2999999999999999333866185224906075745820999145507812500000000000000000
+COMP-3 0.3000000000000000000000000000000000000000000000000000000000000000000000
+small COMP-1 field  1.2345678E-37
+small COMP-1 edited 0.0000000000000000000000000000000000001234567825195995934366694303230515
+small COMP-2 field  1.23456789E-50
+small COMP-2 edited 0.0000000000000000000000000000000000000000000000000123456788999999999690
 ], [])
 
 AT_CLEANUP

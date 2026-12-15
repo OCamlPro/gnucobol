@@ -18,6 +18,10 @@
 	  ABI compatibility (GC3 only)
 	* common.h, common.c, fileio.c, mlio.c, move.c, numeric.c: use of types
 	  above
+	* numeric.c (cob_decimal_get_field): adjust scale/size when storing
+	  date into numeric-edited fields, preventing buffer overflow and
+	  allowing to set partial data (via scale) even from FLOAT-LONG-EXTENDED
+	  or intermediate high-precision/-value fields
 
 2026-12-13  David Declerck <david.declerck@ocamlpro.com>
 

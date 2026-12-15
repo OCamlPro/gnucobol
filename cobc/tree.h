@@ -2105,6 +2105,7 @@ extern int			cb_fits_long_long (const cb_tree);
 extern int			cb_get_int (const cb_tree);
 extern cob_s64_t		cb_get_long_long (const cb_tree);
 extern cob_u64_t		cb_get_u_long_long (const cb_tree);
+extern void			check_lit_length (const unsigned int, const char *);
 
 extern void			cb_init_parse_constants (void);
 
@@ -2143,7 +2144,7 @@ extern cb_tree			cb_build_debug (const cb_tree, const char *,
 						const cb_tree);
 extern cb_tree			cb_build_debug_call (struct cb_label *);
 
-extern struct cb_picture	*cb_build_picture (const char *);
+extern struct cb_picture	*cb_build_picture (const char *, const cob_u32_t);
 extern struct cb_picture	*cb_build_binary_picture (const char *,
 							  const cob_u32_t,
 							  const cob_u32_t);

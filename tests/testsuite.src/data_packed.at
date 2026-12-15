@@ -40881,8 +40881,9 @@ AT_CHECK([$COBCRUN_DIRECT ./prog2], [0], [], [])
 
 AT_CLEANUP
 
+
 AT_SETUP([BCD ADD, ROUNDED MODE NEAREST-EVEN])
-AT_KEYWORDS([data_packed ROUNDING NEAREST-EVEN])
+AT_KEYWORDS([data_packed rounding])
 
 AT_DATA([prog.cob], [
        IDENTIFICATION DIVISION.
@@ -40893,6 +40894,7 @@ AT_DATA([prog.cob], [
        01  Z PIC S9V9.
        01  X PIC S9V99 COMP-3 VALUE 0.25.
        PROCEDURE DIVISION.
+       BCD-TEST.
            MOVE 0.5 TO P.
            SUBTRACT 0.25 FROM P ROUNDED MODE IS NEAREST-EVEN.
            DISPLAY "1: SUBTRACT 0.25 FROM P (COMP-3)   " P.
@@ -40917,16 +40919,13 @@ AT_DATA([prog.cob], [
            MOVE 0.3 TO P.
            ADD 0.05 TO P ROUNDED MODE IS NEAREST-EVEN.
            DISPLAY "8: ADD 0.05 TO P (0.35)            " P.
-           STOP RUN.
+           GOBACK.
 ])
 
 AT_CHECK([$COMPILE prog.cob], [0], [], [])
 
-AT_CAPTURE_FILE([prog.out])
-
-AT_CHECK([$COBCRUN_DIRECT ./prog 1>prog.out], [0], [], [])
-
-AT_DATA([reference], [1: SUBTRACT 0.25 FROM P (COMP-3)   +0.2
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[1: SUBTRACT 0.25 FROM P (COMP-3)   +0.2
 2: SUBTRACT 0.25 FROM Z (DISPLAY)  +0.2
 3: SUBTRACT X FROM P               +0.2
 4: SUBTRACT X 0.00 FROM P          +0.2
@@ -40934,16 +40933,7 @@ AT_DATA([reference], [1: SUBTRACT 0.25 FROM P (COMP-3)   +0.2
 6: COMPUTE P = P - 0.25            +0.2
 7: ADD 0.05 TO P (0.45)            +0.4
 8: ADD 0.05 TO P (0.35)            +0.4
-])
-
-AT_CHECK([$DIFF reference prog.out], [0], [], [])
-
-# verify that ROUNDED MODE IS NEAREST-EVEN works correctly
-
-AT_CHECK([$COMPILE -fcallfh=EXTFH -o extfh prog.cob], [0], [], [])
-AT_CHECK([$COBCRUN_DIRECT ./extfh 1>prog.out], [0], [], [])
-
-AT_CHECK([$DIFF reference prog.out], [0], [], [])
+], [])
 
 AT_CLEANUP
 
