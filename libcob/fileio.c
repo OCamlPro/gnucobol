@@ -1,5 +1,5 @@
 /*
-   Copyright (C) 2002-2012, 2014-2025 Free Software Foundation, Inc.
+   Copyright (C) 2002-2012, 2014-2026 Free Software Foundation, Inc.
    Written by Keisuke Nishida, Roger While, Simon Sobisch, Ron Norman
 
    This file is part of GnuCOBOL.
@@ -575,33 +575,33 @@ static int dummy_delete		(cob_file *);
 #if 0	/* not needed any more */
 static int dummy_rnxt_rewrite	(cob_file *, const int);
 #endif
-static int dummy_read		(cob_file *, cob_field *, const int);
-static int dummy_start		(cob_file *, const int, cob_field *);
+static int dummy_read		(cob_file *, cob_field *, const cob_read_flags_t);
+static int dummy_start		(cob_file *, const enum cob_start_condition, cob_field *);
 
 static int cob_file_open	(cob_file *, char *, const enum cob_open_mode, const int);
 static int cob_file_close	(cob_file *, const enum cob_close_mode);
 static int cob_savekey (cob_file *f, int idx, unsigned char *data);
 static int cob_file_write_opt	(cob_file *, const int);
 
-static int sequential_read	(cob_file *, const int);
+static int sequential_read	(cob_file *, const cob_read_flags_t);
 static int set_sequential_variable_length (cob_file *);
 static int sequential_write	(cob_file *, const int);
 static int sequential_rewrite	(cob_file *, const int);
-static int lineseq_read		(cob_file *, const int);
+static int lineseq_read		(cob_file *, const cob_read_flags_t);
 static int lineseq_write	(cob_file *, const int);
 static int lineseq_rewrite	(cob_file *, const int);
-static int relative_start	(cob_file *, const int, cob_field *);
-static int relative_read	(cob_file *, cob_field *, const int);
-static int relative_read_next	(cob_file *, const int);
+static int relative_start	(cob_file *, const enum cob_start_condition, cob_field *);
+static int relative_read	(cob_file *, cob_field *, const cob_read_flags_t);
+static int relative_read_next	(cob_file *, const cob_read_flags_t);
 static int relative_write	(cob_file *, const int);
 static int relative_rewrite	(cob_file *, const int);
 static int relative_delete	(cob_file *);
 
 static int indexed_open		(cob_file *, char *, const enum cob_open_mode, const int);
 static int indexed_close	(cob_file *, const enum cob_close_mode);
-static int indexed_start	(cob_file *, const int, cob_field *);
-static int indexed_read		(cob_file *, cob_field *, const int);
-static int indexed_read_next	(cob_file *, const int);
+static int indexed_start	(cob_file *, const enum cob_start_condition, cob_field *);
+static int indexed_read		(cob_file *, cob_field *, const cob_read_flags_t);
+static int indexed_read_next	(cob_file *, const cob_read_flags_t);
 static int indexed_write	(cob_file *, const int);
 static int indexed_delete	(cob_file *);
 static int indexed_rewrite	(cob_file *, const int);
@@ -610,9 +610,9 @@ static int indexed_rewrite	(cob_file *, const int);
 struct cob_fileio_funcs {
 	int	(*open)		(cob_file *, char *, const enum cob_open_mode, const int);
 	int	(*close)	(cob_file *, const enum cob_close_mode);
-	int	(*start)	(cob_file *, const int, cob_field *);
-	int	(*read)		(cob_file *, cob_field *, const int);
-	int	(*read_next)	(cob_file *, const int);
+	int	(*start)	(cob_file *, const enum cob_start_condition, cob_field *);
+	int	(*read)		(cob_file *, cob_field *, const cob_read_flags_t);
+	int	(*read_next)	(cob_file *, const cob_read_flags_t);
 	int	(*write)	(cob_file *, const int);
 	int	(*rewrite)	(cob_file *, const int);
 	int	(*fdelete)	(cob_file *);
@@ -1032,7 +1032,7 @@ dummy_rnxt_rewrite (cob_file *f, const int opt)
 #endif
 
 static int
-dummy_read (cob_file *f, cob_field *key, const int read_opts)
+dummy_read (cob_file *f, cob_field *key, const cob_read_flags_t read_opts)
 {
 	COB_UNUSED (f);
 	COB_UNUSED (key);
@@ -1042,7 +1042,7 @@ dummy_read (cob_file *f, cob_field *key, const int read_opts)
 }
 
 static int
-dummy_start (cob_file *f, const int cond, cob_field *key)
+dummy_start (cob_file *f, const enum cob_start_condition cond, cob_field *key)
 {
 	COB_UNUSED (f);
 	COB_UNUSED (cond);
@@ -2367,7 +2367,7 @@ static int set_sequential_variable_length (cob_file *f)
 }
 
 static int
-sequential_read (cob_file *f, const int read_opts)
+sequential_read (cob_file *f, const cob_read_flags_t read_opts)
 {
 	int	bytesread;
 	int bytes_to_skip = 0;
@@ -2606,7 +2606,7 @@ sequential_rewrite (cob_file *f, const int opt)
 #endif
 
 static int
-lineseq_read (cob_file *f, const int read_opts)
+lineseq_read (cob_file *f, const cob_read_flags_t read_opts)
 {
 	FILE	*fp;
 	unsigned char	*dataptr;
@@ -3060,13 +3060,14 @@ lineseq_rewrite (cob_file *f, const int opt)
 /* RELATIVE */
 
 static int
-relative_start (cob_file *f, const int cond, cob_field *k)
+relative_start (cob_file *f, const enum cob_start_condition cond,
+		cob_field *k)
 {
 	off_t		off;
 	size_t		relsize;
 	int		kindex;
 	int		ksindex;
-	int		kcond;
+	enum cob_start_condition	kcond;
 	struct stat	st;
 
 #ifdef	WITH_SEQRA_EXTFH
@@ -3180,6 +3181,11 @@ relative_start (cob_file *f, const int cond, cob_field *k)
 		case COB_GE:
 			kindex++;
 			break;
+		/* LCOV_EXCL_START */
+		default:
+			cob_runtime_error (_("invalid internal call of %s"), "relative_start");
+			cob_hard_failure_internal ("libcob");
+		/* LCOV_EXCL_STOP */
 		}
 	}
 	return COB_STATUS_23_KEY_NOT_EXISTS;
@@ -3231,7 +3237,7 @@ relative_read (cob_file *f, cob_field *k, const int read_opts)
 }
 
 static int
-relative_read_next (cob_file *f, const int read_opts)
+relative_read_next (cob_file *f, const cob_read_flags_t read_opts)
 {
 	off_t	curroff;
 	off_t	relsize;
@@ -3946,7 +3952,7 @@ indexed_write_internal (cob_file *f, const int rewrite, const int opt)
 
 static int
 indexed_start_internal (cob_file *f, const int cond, cob_field *key,
-			const int read_opts, const int test_lock)
+			const cob_read_flags_t read_opts, const int test_lock)
 {
 	struct indexed_file	*p = f->file;
 	int			ret, len, fullkeylen, partlen;
@@ -4983,7 +4989,8 @@ indexed_close (cob_file *f, const enum cob_close_mode opt)
 /* START INDEXED file with positioning */
 
 static int
-indexed_start (cob_file *f, const int cond, cob_field *key)
+indexed_start (cob_file *f, const enum cob_start_condition cond,
+	cob_field *key)
 {
 #ifdef	WITH_INDEX_EXTFH
 
@@ -4995,7 +5002,7 @@ indexed_start (cob_file *f, const int cond, cob_field *key)
 	int			k;
 	int			mode;
 	int			klen,fullkeylen,partlen;
-	int			savecond;
+	enum cob_start_condition	savecond;
 	struct keydesc *keyd;
 
 	f->flag_read_done = 0;
@@ -5143,7 +5150,7 @@ indexed_start (cob_file *f, const int cond, cob_field *key)
 /* Random READ of the INDEXED file  */
 
 static int
-indexed_read (cob_file *f, cob_field *key, const int read_opts)
+indexed_read (cob_file *f, cob_field *key, const cob_read_flags_t read_opts)
 {
 #ifdef	WITH_INDEX_EXTFH
 
@@ -5226,7 +5233,7 @@ indexed_read (cob_file *f, cob_field *key, const int read_opts)
 
 	struct indexed_file	*p = f->file;
 	int			ret;
-	int			bdb_opts;
+	cob_read_flags_t	bdb_opts;
 	int			test_lock;
 
 	test_lock = 0;
@@ -5274,7 +5281,7 @@ indexed_read (cob_file *f, cob_field *key, const int read_opts)
 /* Sequential READ of the INDEXED file */
 
 static int
-indexed_read_next (cob_file *f, const int read_opts)
+indexed_read_next (cob_file *f, const cob_read_flags_t read_opts)
 {
 #ifdef	WITH_INDEX_EXTFH
 
@@ -5570,7 +5577,7 @@ indexed_read_next (cob_file *f, const int read_opts)
 	int			read_nextprev;
 	cob_u32_t		nextprev;
 	int			file_changed;
-	int			bdb_opts;
+	cob_read_flags_t	bdb_opts;
 	unsigned int		dupno;
 
 	nextprev = DB_NEXT;
@@ -6669,7 +6676,8 @@ cob_start (cob_file *f, const int cond, cob_field *key,
 }
 
 void
-cob_read (cob_file *f, cob_field *key, cob_field *fnstatus, const int read_opts)
+cob_read (cob_file *f, cob_field *key, cob_field *fnstatus,
+	const cob_read_flags_t read_opts)
 {
 	int	ret;
 

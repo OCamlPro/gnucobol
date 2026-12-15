@@ -17447,7 +17447,7 @@ start_op:
   {
 	cb_error_x (CB_TREE (current_statement),
 		_("NOT EQUAL condition not allowed on START statement"));
-	$$ = cb_int (COB_NE);
+	$$ = cb_int0;
   }
 ;
 
