@@ -489,6 +489,14 @@ static struct config_enum beepopts[] = {{"FLASH", "1"}, {"SPEAKER", "2"}, {"FALS
 static struct config_enum timeopts[] = {{"0", "1000"}, {"1", "100"}, {"2", "10"}, {"3", "1"}, {NULL, NULL}};
 static struct config_enum coeopts[] = {{"0", "0"}, {"1", "1"}, {"2", "2"}, {"3", "3"}, {NULL, NULL}};
 static struct config_enum syncopts[] = {{"P", "1"}, {NULL, NULL}};
+#ifndef _WIN32
+static struct config_enum loadopts[] = {
+	{"LOCAL_PREFERRED", "0"},
+	{"GLOBAL", "1"},
+	{"LOCAL_ONLY", "2"},
+	{NULL, NULL}
+};
+#endif
 static struct config_enum varseqopts[] = {{"0", "0"}, {"1", "1"}, {"2", "2"}, {"3", "3"},
 					  {"mf","11"},{"gc","10"},{"gc3","10"},
 					  {"b4","4"},{"b32","4"},
@@ -548,7 +556,7 @@ static struct config_tbl gc_conf[] = {
 	{"COB_LIBRARY_PATH", "library_path", 	NULL, 	NULL, GRP_CALL, ENV_PATH, SETPOS (cob_library_path)}, /* default value set in cob_init_call() */
 	{"COB_PRE_LOAD", "pre_load", 		NULL, 	NULL, GRP_CALL, ENV_STR, SETPOS (cob_preload_str)},
 #ifndef _WIN32
-	{"COB_LOAD_GLOBAL", "load_global", "0", NULL, GRP_CALL, ENV_BOOL, SETPOS(cob_load_global)},
+	{"COB_LOAD_VISIBILITY", "load_visibility", "0", loadopts, GRP_CALL, ENV_UINT | ENV_ENUMVAL, SETPOS (cob_load_visibility)},
 #endif
 	{"COB_BELL", "bell", 			"0", 	beepopts, GRP_SCREEN, ENV_UINT | ENV_ENUMVAL, SETPOS (cob_beep_value)},
 	{"COB_DEBUG_LOG", "debug_log", 		NULL, 	NULL, GRP_HIDE, ENV_FILE, SETPOS (cob_debug_log)},
@@ -963,6 +971,16 @@ cob_terminate_routines (void)
 	 && cobsetptr->cob_display_punch_filename) {
 		fclose (cobsetptr->cob_display_punch_file);
 		cobsetptr->cob_display_punch_file = NULL;
+	}
+
+	/* close print file if configured as non-safe
+	   and by that kept open (commonly that file would be external) */
+	if (cobsetptr->cob_display_print_file
+	 && cobsetptr->cob_display_print_filename
+	 && cobsetptr->cob_display_print_filename[0] == '!'
+	 && cobsetptr->cob_display_print_filename[1]) {
+		fclose (cobsetptr->cob_display_print_file);
+		cobsetptr->cob_display_print_file = NULL;
 	}
 
 	cob_exit_screen ();
@@ -2545,6 +2563,11 @@ cob_open_logfile (const char *filename)
 {
 	const char *mode;
 
+	/* ignore "unsage" / "no flushing" indicator */
+	if (*filename == '!') {
+		filename++;
+	}
+
 	if (!cobsetptr->cob_unix_lf) {
 		if (*filename == '+') {
 			filename++;
@@ -2571,7 +2594,8 @@ cob_check_trace_file (void)
 		return;
 	}
 	if (cobsetptr->cob_trace_filename) {
-		cobsetptr->cob_trace_file = cob_open_logfile (cobsetptr->cob_trace_filename);
+		cobsetptr->cob_trace_file
+			= cob_open_logfile (cobsetptr->cob_trace_filename);
 		if (!cobsetptr->cob_trace_file) {
 			/* could not open the file
 			   unset the filename for not referencing it later */
@@ -3533,6 +3557,14 @@ cob_cache_free (void *ptr)
 	}
 }
 
+void
+cob_flush_if_not_disabled (FILE *stream, const char *name_option)
+{
+	if (name_option == NULL || *name_option != '!') {
+		fflush (stream);
+	}
+}
+
 /* routines for handling 'trace' follow */
 
 /* Note: these functions are only called if the following vars are set:
@@ -3635,7 +3667,8 @@ cob_trace_print (char *val)
 		}
 	}
 	fputc ('\n', cobsetptr->cob_trace_file);
-	fflush (cobsetptr->cob_trace_file);
+	cob_flush_if_not_disabled (cobsetptr->cob_trace_file, 
+		cobsetptr->cob_trace_filename);
 }
 
 void
@@ -6321,8 +6354,13 @@ cob_display_env_value (const cob_field *f)
 		cob_set_exception (COB_EC_IMP_DISPLAY);
 		return;
 	}
-	/* Rescan term/screen variables */
-	cob_rescan_env_vals ();
+
+	/* consider using cb_lookup_config - or a variant only checking env name,
+	   then set that instead of full env rescan each time */
+	if (strncmp ("COB", cob_local_env, 3) == 0) {	
+		/* Rescan term/screen variables */
+		cob_rescan_env_vals ();
+	}
 }
 
 void
@@ -6763,6 +6801,32 @@ cob_tidy (void)
 
 /* System routines */
 
+/* address of the low byte of the native binary argument 'n' (0-based) given
+   as 'data' (e.g. a numeric literal), as described by the caller's parameter
+   list; 'data' if that is not available or not a multi-byte binary field;
+   differs for big-endian data (big-endian host or swapped binary field) */
+unsigned char *
+cob_param_low_byte (const int n, const void *data)
+{
+	const cob_field	*f;
+
+	if (COB_MODULE_PTR
+	 && cobglobptr->cob_call_params > n
+	 && (f = COB_MODULE_PTR->cob_procedure_params[n]) != NULL
+	 && f->data == data
+	 && f->size > 1
+	 && (COB_FIELD_TYPE (f) == COB_TYPE_NUMERIC_BINARY
+	  || COB_FIELD_TYPE (f) == COB_TYPE_NUMERIC_COMP5)) {
+#ifndef	WORDS_BIGENDIAN
+		if (COB_FIELD_BINARY_SWAP (f))
+#endif
+		{
+			return (unsigned char *)data + f->size - 1;
+		}
+	}
+	return (unsigned char *)data;
+}
+
 int
 cob_sys_exit_proc (const void *dispo, const void *pptr)
 {
@@ -6805,7 +6869,7 @@ cob_sys_exit_proc (const void *dispo, const void *pptr)
 			return -1;
 		}
 
-		install_flag = *(unsigned char*)dispo;
+		install_flag = *cob_param_low_byte (0, dispo);
 		switch (install_flag) {
 		case 0:
 			priority = 64;
@@ -6925,7 +6989,7 @@ cob_sys_error_proc (const void *dispo, const void *pptr)
 		hp = h;
 		h = h->next;
 	}
-	x = dispo;
+	x = cob_param_low_byte (0, dispo);
 	if (*x != 0) {
 		/* Remove handler */
 		if (h != NULL) {
@@ -7365,7 +7429,7 @@ cob_sys_xf5 (const void *p1, void *p2)
 	COB_UNUSED (p2);
 	COB_CHK_PARMS (CBL_XF5, 2);
 
-	data_1 = cob_get_param_data (1);
+	data_1 = cob_param_low_byte (0, cob_get_param_data (1));
 	data_2 = cob_get_param_data (2);
 
 	if (data_1 == NULL
@@ -7388,7 +7452,7 @@ int
 cob_sys_x91 (void *p1, const void *p2, void *p3)
 {
 	cob_u8_ptr		result = p1;
-	const cob_u8_ptr	func = p2;
+	const cob_u8_ptr	func = cob_param_low_byte (1, p2);
 	cob_u8_ptr		parm = p3;
 	unsigned char		*p;
 	size_t			i;
@@ -8418,6 +8482,10 @@ cob_expand_env_string (const char *strval)
 	char		ename[128] = { '\0' };
 	char		*penv;
 
+	if (strchr (strval, '$') == NULL) {
+		return cob_strdup (strval);
+	}
+
 	env = cob_malloc (envlen);
 	for (k = 0; strval[k] != 0; k++) {
 		/* String almost full?; Expand it */
@@ -8944,11 +9012,13 @@ get_config_val (char *value, int pos, char *orgvalue)
 		if (data_loc == offsetof (cob_settings, cob_display_print_filename)
 		 && cobsetptr->cob_display_print_file) {
 			snprintf (value, COB_MEDIUM_MAX, _("set by %s"), "cob_set_runtime_option");
-		} else if (data_loc == offsetof (cob_settings, cob_display_punch_filename)
+		} else
+		if (data_loc == offsetof (cob_settings, cob_display_punch_filename)
 		 && cobsetptr->cob_display_punch_file) {
 			snprintf (value, COB_MEDIUM_MAX, _("set by %s"), "cob_set_runtime_option");
-		} else if(data_loc == offsetof (cob_settings, cob_trace_filename)
-		      && cobsetptr->external_trace_file) {
+		} else
+		if (data_loc == offsetof (cob_settings, cob_trace_filename)
+		&& cobsetptr->external_trace_file) {
 			snprintf (value, COB_MEDIUM_MAX, _("set by %s"), "cob_set_runtime_option");
 		} else if (str == NULL) {
 			snprintf (value, COB_MEDIUM_MAX, _("not set"));
@@ -9029,6 +9099,7 @@ get_config_val (char *value, int pos, char *orgvalue)
 static int
 cb_lookup_config (char *keyword)
 {
+	/* TODO: uppercase + lowercase keyword with a-z, then cmp with a-z0-9_- */
 	int	i;
 	for (i = 0; i < NUM_CONFIG; i++) {		/* Set value from config file */
 		if (gc_conf[i].conf_name
@@ -9144,7 +9215,7 @@ cb_config_entry (char *buf, int line)
 		cob_free (str);
 		for (i = 0; i < NUM_CONFIG; i++) {		/* Set value from config file */
 			if (gc_conf[i].env_name
-			&& strcasecmp (value, gc_conf[i].env_name) == 0) {/* no longer cleared by runtime.cfg */
+			 && strcasecmp (value, gc_conf[i].env_name) == 0) {/* no longer cleared by runtime.cfg */
 				gc_conf[i].data_type &= ~STS_ENVCLR;
 				break;
 			}
@@ -9156,7 +9227,7 @@ cb_config_entry (char *buf, int line)
 		if ((getenv (value)) != NULL ) {
 			for (i = 0; i < NUM_CONFIG; i++) {		/* Set value from config file */
 				if (gc_conf[i].env_name
-				&& strcasecmp (value, gc_conf[i].env_name) == 0) {	/* Catch using env var name */
+				 && strcasecmp (value, gc_conf[i].env_name) == 0) {	/* Catch using env var name */
 					gc_conf[i].data_type |= STS_ENVCLR;
 					break;
 				}
@@ -9166,8 +9237,8 @@ cb_config_entry (char *buf, int line)
 		return 0;
 	}
 
-	if (strcasecmp (keyword, "include") == 0 ||
-		strcasecmp (keyword, "includeif") == 0) {
+	if (strcasecmp (keyword, "include") == 0
+	 || strcasecmp (keyword, "includeif") == 0) {
 		str = cob_expand_env_string (value);
 		strcpy (buf, str);
 		cob_free (str);
@@ -9191,8 +9262,8 @@ cb_config_entry (char *buf, int line)
 		if (gc_conf[i].default_val) {
 			set_config_val ((char *)gc_conf[i].default_val, i);
 		} else if ((gc_conf[i].data_type & ENV_STR)
-			|| (gc_conf[i].data_type & ENV_FILE)
-			|| (gc_conf[i].data_type & ENV_PATH)) {	/* String/Path stored as a string */
+		        || (gc_conf[i].data_type & ENV_FILE)
+		        || (gc_conf[i].data_type & ENV_PATH)) {	/* String/Path stored as a string */
 			data = (void *) ((char *)cobsetptr + gc_conf[i].data_loc);
 			memcpy (&str, data, sizeof (char *));
 			if (str != NULL) {
@@ -11908,6 +11979,7 @@ cob_dump_module (char *reason)
 			 && cobsetptr->cob_trace_filename != NULL
 			 && !cobsetptr->external_trace_file) {
 				fname = cobsetptr->cob_trace_filename;
+				if (*fname == '!') fname++;
 			}
 			if (fname != NULL) {
 				fputc ('\n', COB_STDERR);

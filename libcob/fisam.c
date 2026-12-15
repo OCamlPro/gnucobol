@@ -1409,6 +1409,11 @@ isam_start (cob_file_api *a, cob_file *f, const int cond, cob_field *key)
 				savecond = COB_LA;
 			}
 		} else {
+			/* workaround for V(B)ISAM bug: ISEQUAL on an empty file
+			   gives EBADFILE instead of ENOREC */
+			if (cond == COB_EQ && ISERRNO == EBADFILE) {
+				ISERRNO = ENOREC;
+			}
 			f->curkey = -1;
 			f->mapkey = -1;
 			fh->startcond = -1;
@@ -1418,20 +1423,26 @@ isam_start (cob_file_api *a, cob_file *f, const int cond, cob_field *key)
 			return fisretsts (COB_STATUS_23_KEY_NOT_EXISTS);
 		}
 	}
-	if (COB_MODULE_PTR->flag_file_format == COB_FILE_IS_MF	/* MF format files */
-	 && ISERRNO == 0
-	 && (cond == COB_LE || cond == COB_LT)) {
-		isread (fh->isfd, (void *)fh->recwrk, ISPREV);
-		if (ISERRNO == EENDFILE) {
-			f->curkey = -1;
-			f->mapkey = -1;
-			fh->startcond = -1;
-			fh->readdir = -1;
-			fh->startiscur = 0;
-			fh->startfail = 1;
-			return fisretsts (COB_STATUS_23_KEY_NOT_EXISTS);
+	if ((cond == COB_LE || cond == COB_LT)
+	 && savecond != COB_LA) {
+		/* logic bug fix: for <= and <, check that a record is
+		   before the first one >= key */
+		indexed_savekey (fh, f->record->data, k);
+		if (isread (fh->isfd, (void *)fh->recwrk, ISCURR) == 0
+		 && (cond == COB_LT
+		  || indexed_cmpkey (fh, (void *)fh->recwrk, k, fh->partial_key_length) != 0)) {
+			if (isread (fh->isfd, (void *)fh->recwrk, ISPREV) != 0) {
+				f->curkey = -1;
+				f->mapkey = -1;
+				fh->startcond = -1;
+				fh->readdir = -1;
+				fh->startiscur = 0;
+				fh->startfail = 1;
+				return fisretsts (COB_STATUS_23_KEY_NOT_EXISTS);
+			}
+			/* back to the record found */
+			isstart (fh->isfd, keyd, klen, (void *)f->record->data, ISGTEQ);
 		}
-		isstart (fh->isfd, keyd, klen, (void *)f->record->data, mode);
 	}
 	fh->startcond = savecond;
 	indexed_savekey (fh, f->record->data, k);
@@ -1600,7 +1611,10 @@ isam_read_next (cob_file_api *a, cob_file *f, const int read_opts)
 				switch (fh->startcond) {
 				case COB_GE:
 					domoveback = 0;
+					/* wrong libcob assumption: a failed ISNEXT or ISPREV does not
+					   move the position, so no walk if no duplicates */
 					while (ISERRNO == 0
+					 && (fh->key[f->curkey].k_flags & ISDUPS)
 					 && indexed_cmpkey (fh, f->record->data, f->curkey, fh->partial_key_length) == 0) {
 						isread (fh->isfd, (void *)f->record->data, ISPREV);
 						domoveback = 1;
@@ -1610,14 +1624,22 @@ isam_read_next (cob_file_api *a, cob_file *f, const int read_opts)
 					}
 					break;
 				case COB_LE:
-					domoveback = 0;
+					/* logic bug fix: go back if the record found is after the key */
+					domoveback = indexed_cmpkey (fh, f->record->data, f->curkey, fh->partial_key_length) > 0;
 					while (ISERRNO == 0
+					 && (fh->key[f->curkey].k_flags & ISDUPS)
 					 && indexed_cmpkey (fh, f->record->data, f->curkey, fh->partial_key_length) == 0) {
 						isread (fh->isfd, (void *)f->record->data, ISNEXT);
 						domoveback = 1;
 					}
 					if (domoveback) {
 						isread (fh->isfd, (void *)f->record->data, ISERRNO == 0 ? ISPREV : ISLAST);
+						if (ISERRNO == ENOCURR) {
+							/* workaround for V(B)ISAM bug: ISPREV fails (ENOCURR)
+							   after ISNEXT reached the last record */
+							isread (fh->isfd, (void *)f->record->data, ISLAST);
+							isread (fh->isfd, (void *)f->record->data, ISPREV);
+						}
 					}
 					break;
 				case COB_LT:
@@ -1633,7 +1655,11 @@ isam_read_next (cob_file_api *a, cob_file *f, const int read_opts)
 					}
 					break;
 				}
-				if (isread_retry (f, (void *)f->record->data, ISCURR | lmode)) {
+				/* workaround for V(B)ISAM bug: ISCURR fails (ENOCURR)
+				   after ISNEXT reached the last record */
+				if (isread_retry (f, (void *)f->record->data, ISCURR | lmode)
+				 && (ISERRNO != ENOCURR
+				  || isread_retry (f, (void *)f->record->data, ISLAST | lmode))) {
 					ret = fisretsts (COB_STATUS_10_END_OF_FILE);
 				}
 				dupcheck = 1;
@@ -1691,22 +1717,26 @@ isam_read_next (cob_file_api *a, cob_file *f, const int read_opts)
 					else
 						domoveback = 0;
 					while (ISERRNO == 0
+					 && (fh->key[f->curkey].k_flags & ISDUPS)
 					 && indexed_cmpkey (fh, f->record->data, f->curkey, fh->partial_key_length) == 0) {
 						isread (fh->isfd, (void *)f->record->data, ISNEXT);
 						domoveback = 1;
 					}
 					if (domoveback) {
+						/* wrong libcob assumption: a failed ISNEXT does not move
+						   the position, stay on the last record */
 						isread (fh->isfd, (void *)f->record->data, ISERRNO == 0 ? ISPREV : ISLAST);
+						if (ISERRNO == ENOCURR) {
+							/* workaround for V(B)ISAM bug: ISPREV fails (ENOCURR)
+							   after ISNEXT reached the last record */
+							isread (fh->isfd, (void *)f->record->data, ISLAST);
+							isread (fh->isfd, (void *)f->record->data, ISPREV);
+						}
 						skip_read = ISPREV;
 					}
 					break;
 				case COB_LT:
 					isread (fh->isfd, (void *)f->record->data, ISPREV);
-					if (ISERRNO == EENDFILE
-					 && COB_MODULE_PTR->flag_file_format == COB_FILE_IS_MF) { /* MF format files */
-						ret = COB_STATUS_23_KEY_NOT_EXISTS;
-						break;
-					}
 					while (ISERRNO == 0
 					 && indexed_cmpkey (fh, f->record->data, f->curkey, fh->partial_key_length) >= 0) {
 						isread (fh->isfd, (void *)f->record->data, ISPREV);
@@ -1750,7 +1780,16 @@ isam_read_next (cob_file_api *a, cob_file *f, const int read_opts)
 			}
 			skip_read = ISPREV;
 			if (isread_retry (f, (void *)f->record->data, ISPREV | lmode)) {
+				const int	lost = (ISERRNO == ENOCURR);
 				ret = fisretsts (COB_STATUS_10_END_OF_FILE);
+				/* workaround for V(B)ISAM bug: ISPREV fails (ENOCURR)
+				   after ISNEXT reached the last record */
+				if (lost
+				 && !isread (fh->isfd, (void *)f->record->data, ISLAST)
+				 && ISRECNUM == fh->recnum
+				 && !isread_retry (f, (void *)f->record->data, ISPREV | lmode)) {
+					ret = COB_STATUS_00_SUCCESS;
+				}
 			}
 		}
 		break;
