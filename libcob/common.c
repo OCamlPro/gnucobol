@@ -4205,8 +4205,10 @@ cob_real_get_sign (cob_field *f, const int adjust_ebcdic)
 		}
 		p = f->data + f->size - 1;
 		return ((*p & 0x0F) == 0x0D) ? -1 : 1;
+	default:
+		return 0;	/* not packed/display, nothing to do */
 	}
-	return 0;
+	
 }
 
 /* store sign to DISPLAY/PACKED fields */
@@ -4244,6 +4246,8 @@ cob_real_put_sign (cob_field *f, const int sign)
 			*p = (*p & 0xF0) | 0x0C;
 		}
 		return;
+	default:
+		return;	/* not packed/display, nothing to do */
 	}
 }
 

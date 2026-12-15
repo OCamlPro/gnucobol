@@ -297,8 +297,145 @@ AT_CHECK([$COMPILE prog.cob], [0], [], [])
 AT_CHECK([DD_DATA=TEST1 $COBCRUN_DIRECT ./prog], [0],
 [OPEN ERROR: 39], [])
 
-# TODO: add testcase that has a valid length first to check for later
-#       status 04 on read - both with "record too long" and "record too small"
+AT_CLEANUP
+
+
+AT_SETUP([variable-length SEQUENTIAL record length on READ])
+AT_KEYWORDS([runfile record REWRITE])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT RAW1  ASSIGN "vdata1".
+           SELECT RAW2  ASSIGN "vdata2".
+           SELECT RAW3  ASSIGN "vdata3".
+           SELECT RAW4  ASSIGN "fdata".
+           SELECT RAW5  ASSIGN "vdata5".
+           SELECT RAW6  ASSIGN "vdata6".
+           SELECT VFILE ASSIGN DYNAMIC VNAME FILE STATUS ST.
+           SELECT FFILE ASSIGN "fdata" FILE STATUS ST.
+       DATA DIVISION.
+       FILE SECTION.
+       FD RAW1.
+       01 RAW1-REC     PIC X(43).
+       FD RAW2.
+       01 RAW2-REC     PIC X(31).
+       FD RAW3.
+       01 RAW3-REC     PIC X(16).
+       FD RAW4.
+       01 RAW4-REC     PIC X(6).
+       FD RAW5.
+       01 RAW5-REC     PIC X(8).
+       FD RAW6.
+       01 RAW6-REC     PIC X(4).
+       FD VFILE RECORD VARYING FROM 3 TO 6 DEPENDING ON L.
+       01 V-REC        PIC X(6).
+       FD FFILE.
+       01 F-REC        PIC X(4).
+       WORKING-STORAGE SECTION.
+       01 ST           PIC XX.
+       01 L            PIC 99.
+       01 VNAME        PIC X(10).
+      *> length 4, 10 (> max), 2 (< min), 5, then 5 with only 2 bytes
+       01 DATA1.
+          05 FILLER    PIC X(4)  VALUE X"00040000".
+          05 FILLER    PIC X(4)  VALUE "abcd".
+          05 FILLER    PIC X(4)  VALUE X"000A0000".
+          05 FILLER    PIC X(10) VALUE "0123456789".
+          05 FILLER    PIC X(4)  VALUE X"00020000".
+          05 FILLER    PIC X(2)  VALUE "xy".
+          05 FILLER    PIC X(4)  VALUE X"00050000".
+          05 FILLER    PIC X(5)  VALUE "zzzzz".
+          05 FILLER    PIC X(4)  VALUE X"00050000".
+          05 FILLER    PIC X(2)  VALUE "ab".
+       01 DATA2.
+          05 FILLER    PIC X(4)  VALUE X"00040000".
+          05 FILLER    PIC X(4)  VALUE "abcd".
+          05 FILLER    PIC X(4)  VALUE X"000A0000".
+          05 FILLER    PIC X(10) VALUE "0123456789".
+          05 FILLER    PIC X(4)  VALUE X"00050000".
+          05 FILLER    PIC X(5)  VALUE "zzzzz".
+      *> second record length without its two NULs
+       01 DATA3.
+          05 FILLER    PIC X(4)  VALUE X"00040000".
+          05 FILLER    PIC X(4)  VALUE "abcd".
+          05 FILLER    PIC X(4)  VALUE X"00045859".
+          05 FILLER    PIC X(4)  VALUE "abcd".
+      *> first record length 8 (> max)
+       01 DATA5.
+          05 FILLER    PIC X(4)  VALUE X"00080000".
+          05 FILLER    PIC X(4)  VALUE "abcd".
+       PROCEDURE DIVISION.
+       MAIN.
+           OPEN OUTPUT RAW1 WRITE RAW1-REC FROM DATA1 CLOSE RAW1
+           OPEN OUTPUT RAW2 WRITE RAW2-REC FROM DATA2 CLOSE RAW2
+           OPEN OUTPUT RAW3 WRITE RAW3-REC FROM DATA3 CLOSE RAW3
+           MOVE "abcdef" TO RAW4-REC
+           OPEN OUTPUT RAW4 WRITE RAW4-REC CLOSE RAW4
+           OPEN OUTPUT RAW5 WRITE RAW5-REC FROM DATA5 CLOSE RAW5
+           OPEN OUTPUT RAW6 CLOSE RAW6
+           MOVE "vdata1" TO VNAME
+           OPEN INPUT VFILE
+           PERFORM READ-V 6 TIMES
+           CLOSE VFILE
+           MOVE "vdata2" TO VNAME
+           OPEN I-O VFILE
+           PERFORM READ-V 2 TIMES
+           MOVE "XXXXXX" TO V-REC
+           REWRITE V-REC
+           DISPLAY "REWRITE " ST
+           PERFORM READ-V
+           CLOSE VFILE
+           MOVE "vdata3" TO VNAME
+           OPEN INPUT VFILE
+           PERFORM READ-V 2 TIMES
+           CLOSE VFILE
+           MOVE "vdata5" TO VNAME
+           OPEN INPUT VFILE
+           DISPLAY "OPEN " ST
+           MOVE "vdata6" TO VNAME
+           OPEN INPUT VFILE
+           DISPLAY "OPEN " ST
+           PERFORM READ-V
+           CLOSE VFILE
+           OPEN INPUT FFILE
+           PERFORM 3 TIMES
+              MOVE ALL "." TO F-REC
+              READ FFILE
+              DISPLAY ST " [[" F-REC "]]"
+           END-PERFORM
+           CLOSE FFILE
+           STOP RUN.
+       READ-V.
+           MOVE ALL "." TO V-REC
+           READ VFILE
+           DISPLAY ST " " L " [[" V-REC "]]".
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[00 04 [[abcd..]]
+04 06 [[012345]]
+04 02 [[xy....]]
+00 05 [[zzzzz.]]
+04 02 [[ab....]]
+10 02 [[......]]
+00 04 [[abcd..]]
+04 06 [[012345]]
+REWRITE 44
+00 05 [[zzzzz.]]
+00 04 [[abcd..]]
+30 04 [[......]]
+OPEN 39
+OPEN 00
+10 04 [[......]]
+00 [[abcd]]
+04 [[ef..]]
+10 [[....]]
+], [])
 
 AT_CLEANUP
 
@@ -1143,6 +1280,63 @@ $COBCRUN_DIRECT ./prog4], [0],
 [STATUS OPENO 0 30
 STATUS OPENO 1 30
 STATUS OPENO 2 30
+], [])
+
+AT_CLEANUP
+
+
+AT_SETUP([ASSIGN with quoted filenames])
+AT_KEYWORDS([runfile filename mapping])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION   DIVISION.
+       PROGRAM-ID.      prog.
+       ENVIRONMENT      DIVISION.
+       INPUT-OUTPUT     SECTION.
+       FILE-CONTROL.
+       SELECT TEST-FILE ASSIGN DYNAMIC NM FILE STATUS ST.
+       DATA             DIVISION.
+       FILE             SECTION.
+       FD TEST-FILE.
+       01 TEST-REC      PIC X(4).
+       WORKING-STORAGE  SECTION.
+       01 NM            PIC X(40).
+       01 ST            PIC XX.
+       PROCEDURE        DIVISION.
+           ACCEPT NM FROM ARGUMENT-VALUE
+           PERFORM UNTIL NM = SPACES
+              OPEN OUTPUT TEST-FILE
+              IF ST NOT = "00"
+                 DISPLAY "OUTPUT " FUNCTION TRIM (NM) ": " ST
+              END-IF
+              CLOSE TEST-FILE
+              OPEN INPUT TEST-FILE
+              IF ST NOT = "00"
+                 DISPLAY "INPUT " FUNCTION TRIM (NM) ": " ST
+              END-IF
+              CLOSE TEST-FILE
+              MOVE SPACES TO NM
+              ACCEPT NM FROM ARGUMENT-VALUE
+           END-PERFORM
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog "'sq'" '"dq"' "-F 'acu'"], [0], [], [])
+AT_CHECK([test -f sq && test -f dq && test -f acu], [0], [], [])
+AT_CHECK([DD_ENVQ="'envq'" $COBCRUN_DIRECT ./prog ENVQ], [0], [], [])
+AT_CHECK([test -f envq], [0], [], [])
+AT_CHECK([DD_MISQ="'misq" $COBCRUN_DIRECT ./prog MISQ], [0], [], [])
+AT_CHECK([test -f "'misq"], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog "-F '"], [0], [], [])
+AT_CHECK([test -f "'"], [0], [], [])
+AT_CHECK([mkdir sub && X="'sub'" $COBCRUN_DIRECT ./prog '$X/path'], [0], [], [])
+AT_CHECK([test -f sub/path], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog "-F abcdef" "-F xy"], [0], [], [])
+AT_CHECK([test -f xy], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog "'bad"], [0],
+[OUTPUT 'bad: 31
+INPUT 'bad: 31
 ], [])
 
 AT_CLEANUP
@@ -6747,6 +6941,70 @@ AT_DATA([prog.cob], [
 
 AT_CHECK([$COMPILE prog.cob], [0], [], [])
 AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [], [])
+
+AT_CLEANUP
+
+
+AT_SETUP([variable-length SEQUENTIAL REWRITE])
+AT_KEYWORDS([runfile record DEPENDING])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT F ASSIGN "vdata" FILE STATUS ST.
+       DATA DIVISION.
+       FILE SECTION.
+       FD F RECORD VARYING FROM 1 TO 10 DEPENDING ON L.
+       01 R            PIC X(10).
+       01 R7           PIC X(7).
+       WORKING-STORAGE SECTION.
+       01 ST           PIC XX.
+       01 L            PIC 99.
+       PROCEDURE DIVISION.
+           OPEN OUTPUT F
+           MOVE "aaaaaaa" TO R MOVE 7 TO L WRITE R
+           MOVE "bbbbbbb" TO R MOVE 7 TO L WRITE R
+           MOVE "ccccccc" TO R MOVE 7 TO L WRITE R
+           MOVE "ddddddd" TO R MOVE 7 TO L WRITE R
+           CLOSE F
+           OPEN I-O F
+           READ F
+           MOVE "AAAAAAA" TO R REWRITE R
+           DISPLAY "same length: " ST
+           READ F
+           MOVE "BBBBB" TO R MOVE 5 TO L REWRITE R
+           DISPLAY "shorter: " ST
+           READ F
+           MOVE "CCCCCCCCCC" TO R MOVE 10 TO L REWRITE R
+           DISPLAY "longer: " ST
+           READ F
+           MOVE "DDDDDDD" TO R7 REWRITE R7
+           DISPLAY "same record size: " ST
+           CLOSE F
+           OPEN INPUT F
+           PERFORM 4 TIMES
+              MOVE SPACES TO R
+              READ F
+              DISPLAY ST " " L " " R (1:L)
+           END-PERFORM
+           CLOSE F
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[same length: 00
+shorter: 44
+longer: 44
+same record size: 00
+00 07 AAAAAAA
+00 07 bbbbbbb
+00 07 ccccccc
+00 07 DDDDDDD
+], [])
 
 AT_CLEANUP
 
@@ -15178,6 +15436,60 @@ Read  FOR00000 Trms:00254
 Read  ALP00000 Trms:08240
 Read  BET00000 Trms:00010
 Read Status: 10
+], [])
+
+AT_CLEANUP
+
+
+AT_SETUP([LINE SEQUENTIAL REWRITE with COB_LS_NULLS])
+AT_KEYWORDS([runfile LS_NULLS])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT F ASSIGN "lsdata" ORGANIZATION LINE SEQUENTIAL
+               FILE STATUS ST.
+       DATA DIVISION.
+       FILE SECTION.
+       FD F RECORD VARYING FROM 1 TO 12 DEPENDING ON L.
+       01 R            PIC X(12).
+       WORKING-STORAGE SECTION.
+       01 ST           PIC XX.
+       01 L            PIC 99.
+       PROCEDURE DIVISION.
+           SET ENVIRONMENT "COB_LS_VALIDATE" TO "FALSE"
+           SET ENVIRONMENT "COB_LS_NULLS"    TO "TRUE"
+           OPEN OUTPUT F
+           MOVE "abcdefghijkl" TO R MOVE 12 TO L WRITE R
+           MOVE "second"       TO R MOVE 6  TO L WRITE R
+           CLOSE F
+           OPEN I-O F
+           READ F
+           MOVE "AB" TO R (1:2) MOVE X"01" TO R (3:1)
+           MOVE "DEF" TO R (4:3) MOVE 6 TO L
+           REWRITE R
+           DISPLAY "REWRITE " ST
+           CLOSE F
+           OPEN INPUT F
+           READ F
+           IF R (1:2) = "AB" AND R (3:1) = X"01" AND R (4:3) = "DEF"
+              DISPLAY "first ok"
+           END-IF
+           MOVE SPACES TO R
+           READ F
+           DISPLAY ST " " R (1:L)
+           CLOSE F
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[REWRITE 00
+first ok
+00 second
 ], [])
 
 AT_CLEANUP

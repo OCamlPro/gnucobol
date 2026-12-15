@@ -99,7 +99,12 @@ NEWS - user visible changes				-*- outline -*-
    truncated so a MOVE to and back from floating-point was often off by 1 in the
    last digit;
    we now follow IBM, so in those cases use an intermediate item and a final
-   COMPUTE no-float-dest = intermediate ROUNDED AWAY-FROM-ZERO
+   COMPUTE no-float-dest = intermediate ROUNDED NEAREST-AWAY-FROM-ZERO
+
+** SEQUENTIAL files: READ of an incomplete last record now returns io status
+   04 instead of 00; for variable-length records, a bad record length on READ
+   now returns io status 30 instead of 39, and a REWRITE after an incomplete
+   READ returns io status 44
 
 * Changes that potentially affect recompilation of existing programs:
 
@@ -145,6 +150,12 @@ NEWS - user visible changes				-*- outline -*-
 
 ** a division by zero in a subscript or a reference modification does not
    abort with SIGFPE any more, but raises EC-SIZE-ZERO-DIVIDE
+
+** variable-length RECORD SEQUENTIAL files: REWRITE of a record shorter than
+   the maximum size was refused with io status 44, and REWRITE after a
+   truncated READ wrote the data at the wrong position in the file
+
+** LINE SEQUENTIAL files: REWRITE with COB_LS_NULLS wrote bad data
 
 * Changes to the COBOL compiler (cobc) options:
 

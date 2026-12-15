@@ -1,5 +1,5 @@
 /*
-   Copyright (C) 2002-2012, 2014-2020, 2022-2025 Free Software Foundation, Inc.
+   Copyright (C) 2002-2012, 2014-2020, 2022-2026 Free Software Foundation, Inc.
    Written by Keisuke Nishida, Roger While, Simon Sobisch, Ron Norman,
    Edwart Hard
 
@@ -1932,7 +1932,7 @@ cob_move (cob_field *src, cob_field *dst)
 		default:
 			/* note: MOVE flt TO num (at least per IBM) operates like
 			         COMPUTE ... ROUNDED NEAREST-AWAY-FROM-ZERO */
-			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_AWAY_FROM_ZERO);
+			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_NEAR_AWAY_FROM_ZERO);
 			return;
 #else
 		case COB_TYPE_NUMERIC_BINARY:
@@ -1941,7 +1941,7 @@ cob_move (cob_field *src, cob_field *dst)
 			return;
 		case COB_TYPE_NUMERIC_PACKED:
 		case COB_TYPE_NUMERIC_DISPLAY:
-			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_AWAY_FROM_ZERO);
+			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_NEAR_AWAY_FROM_ZERO);
 			return;
 		default:
 			cob_decimal_move_temp (src, dst);
@@ -1969,7 +1969,7 @@ cob_move (cob_field *src, cob_field *dst)
 		default:
 			/* note: MOVE flt TO num (at least per IBM) operates like
 			         COMPUTE ... ROUNDED NEAREST-AWAY-FROM-ZERO */
-			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_AWAY_FROM_ZERO);
+			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_NEAR_AWAY_FROM_ZERO);
 			return;
 #else
 		case COB_TYPE_NUMERIC_BINARY:
@@ -1978,7 +1978,7 @@ cob_move (cob_field *src, cob_field *dst)
 			return;
 		case COB_TYPE_NUMERIC_PACKED:
 		case COB_TYPE_NUMERIC_DISPLAY:
-			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_AWAY_FROM_ZERO);
+			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_NEAR_AWAY_FROM_ZERO);
 			return;
 		default:
 			cob_decimal_move_temp (src, dst);
@@ -2006,7 +2006,7 @@ cob_move (cob_field *src, cob_field *dst)
 		default:
 			/* note: MOVE flt TO num (at least per IBM) operates like
 			         COMPUTE ... ROUNDED NEAREST-AWAY-FROM-ZERO */
-			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_AWAY_FROM_ZERO);
+			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_NEAR_AWAY_FROM_ZERO);
 			return;
 #else
 		case COB_TYPE_NUMERIC_BINARY:
@@ -2015,7 +2015,7 @@ cob_move (cob_field *src, cob_field *dst)
 			return;
 		case COB_TYPE_NUMERIC_PACKED:
 		case COB_TYPE_NUMERIC_DISPLAY:
-			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_AWAY_FROM_ZERO);
+			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_NEAR_AWAY_FROM_ZERO);
 			return;
 		default:
 			cob_decimal_move_temp (src, dst);
@@ -2040,7 +2040,7 @@ cob_move (cob_field *src, cob_field *dst)
 		default:
 			/* note: MOVE flt TO num (at least per IBM) operates like
 			         COMPUTE ... ROUNDED NEAREST-AWAY-FROM-ZERO */
-			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_AWAY_FROM_ZERO);
+			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_NEAR_AWAY_FROM_ZERO);
 			return;
 #else
 		case COB_TYPE_NUMERIC_BINARY:
@@ -2049,7 +2049,7 @@ cob_move (cob_field *src, cob_field *dst)
 			return;
 		case COB_TYPE_NUMERIC_PACKED:
 		case COB_TYPE_NUMERIC_DISPLAY:
-			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_AWAY_FROM_ZERO);
+			cob_decimal_setget_fld (src, dst, COB_STORE_ROUND | COB_STORE_NEAR_AWAY_FROM_ZERO);
 			return;
 		default:
 			cob_decimal_move_temp (src, dst);
