@@ -1029,6 +1029,8 @@ struct cb_field {
 	unsigned int flag_volatile	: 1;	/* VOLATILE */
 	unsigned int flag_constant	: 1;	/* Is 01 AS CONSTANT */
 	unsigned int flag_internal_constant	: 1;	/* Is an internally generated CONSTANT */
+	unsigned int flag_variable_record	: 1;	/* Is the record area of a file with
+							   variable-length records */
 
 	unsigned int flag_internal_register	: 1;	/* Is an internally generated register */
 
