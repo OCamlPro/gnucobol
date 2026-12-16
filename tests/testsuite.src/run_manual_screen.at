@@ -4159,3 +4159,55 @@ AT_CHECK([$COMPILE prog.cob], [0], [], [])
 MANUAL_CHECK([$COBCRUN_DIRECT ./prog], [0], [], [])
 
 AT_CLEANUP
+
+
+AT_SETUP([SCREEN SECTION missing square bracket DISPLAY ])
+AT_KEYWORDS([screen DISPLAY])
+
+AT_DATA([prog.cob], [[
+        ID DIVISION.
+        PROGRAM-ID. TESTBUG2.
+        DATA DIVISION.
+        WORKING-STORAGE SECTION.
+        01 test-field pic X(1) value "Y".
+        01 Black              constant as 00.
+        01 COLOR-MAPPING-DATA.
+        05  COLOR-STRING   pic X(7) value "3166254".
+        01 COLOR-MAP-ARRAY    REDEFINES COLOR-MAPPING-DATA.
+        05 PIECE-COLOR     pic 9 occurs 7.
+        05 PIECE-STATISTICS.
+            07 STAT-COUNTERS     pic 9(3) occurs 7 value 0.
+            07 STAT-COUNTERS-TOT pic 9(3) value 0.
+        SCREEN SECTION. 
+        01 GAME-UI.              
+            *> dummy line as workaround for proper display of L-Tetramino in statistics
+            *> uncomment following line and line 22 will be displayed
+            *> 05 line 07 col 01 value " " background-color PIECE-COLOR(3) foreground-color Black.   
+            05 line 01 col 01 value "verify you see a line followed by 3 [][][] and a score 0".
+            05 line 02 col 01 value "then follwed by a final []".
+            05 line 09 col 04 value "----------------".
+            05 line 10 col 17 pic ZZ9 from STAT-COUNTERS(3).
+            05 line 10 col 04 value "[][][]" background-color PIECE-COLOR(3) foreground-color Black.
+            05 line 11 col 04 value "[]" background-color PIECE-COLOR(3) foreground-color Black.    
+        PROCEDURE DIVISION.
+            display GAME-UI 
+            display "Y" line 20, column 1
+            move "Y" to test-field
+            accept test-field line 20, column 1
+            IF test-field = "N" OR test-field = "n"
+                GOBACK RETURNING 1
+            ELSE
+                GOBACK RETURNING 0
+            END-IF.
+            Accept omitted
+            STOP RUN. 
+]])
+
+AT_CHECK([$COMPILE --free prog.cob], [0], [], 
+[prog.cob:13: warning: initial VALUE clause ignored for REDEFINES item 'STAT-COUNTERS'
+prog.cob:14: warning: initial VALUE clause ignored for REDEFINES item 'STAT-COUNTERS-TOT'
+prog.cob:10: warning: size of 'COLOR-MAP-ARRAY' larger than size of 'COLOR-MAPPING-DATA'
+])
+MANUAL_CHECK([$COBCRUN_DIRECT ./prog], [0], [], [])
+
+AT_CLEANUP()

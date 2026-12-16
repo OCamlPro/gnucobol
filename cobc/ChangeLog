@@ -366,6 +366,16 @@
 	  list for duplicates, consistency with names specified in the REPOSITORY
 	  paragraph
 	* cobc.h: add new special contexts for OO constructs
+	
+2026-06-19  Chuck Haatvedt <chuck.haatvedt@gmail.com>
+
+	* codegen.c (output_internal_function) set stack_id
+	  to num_cob_fields before calling output_screen_init.
+	  num_cob_fields already contains the number of regular field
+	  descriptors generated at this point. Using it as the starting
+	  stack_id ensures that screen field descriptors use IDs beyond
+	  those assigned to regular fields, preventing collisions.
+
 
 2026-06-11  Saurabh Kumar <developer.saurabh@outlook.com>
 
