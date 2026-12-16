@@ -11409,8 +11409,10 @@ cb_check_overlapping (struct cb_field *src_f, struct cb_field *dst_f,
 		dst_off += cb_get_int (dr->offset) - 1;
 	}
 
+	/* note: the record area of a file always starts at the same position,
+	   so it can be checked even if its size is variable */
 	if (src_size == 0 || dst_size == 0
-	 || cb_field_variable_size (src_f)
+	 || (!src_f->flag_variable_record && cb_field_variable_size (src_f))
 	 || cb_field_variable_size (dst_f)) {
 		/* overlapping possible, would need more checks */
 		return 1;
@@ -13650,16 +13652,7 @@ cb_emit_read (cb_tree ref, cb_tree next, cb_tree into,
 		}
 	}
 	if (into) {
-		x = cb_build_move (rec, into);
-		if (x != cb_error_node
-		 && f->record_min != f->record_max) {
-			/* variable-length records: use "cob_move" to
-			   accomodate with the unknown size at compile-time,
-			   we kept `cb_build_move` before to display
-			   possible errors as before */
-			x = CB_BUILD_FUNCALL_2 ("cob_move", rec, into);
-		}
-		current_statement->handler3 = x;
+		current_statement->handler3 = cb_build_move (rec, into);
 	}
 
 	/* Check for file debugging */

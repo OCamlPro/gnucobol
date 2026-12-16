@@ -31,11 +31,17 @@
 	  resolving to a field
 
 2026-12-06  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
+	    Emilien Lemaire <emilien.lemaire@ocamlpro.com>
 
-	* typeck.c (cb_emit_read): for files with variable-length records,
-	  the implicit MOVE of READ INTO uses the record read with its actual
-	  length (runtime cob_move of the record field), not the whole record
-	  area, so the rest of the INTO item is filled per MOVE rules
+	* tree.h (cb_field): new flag_variable_record
+	* tree.c (finalize_file): set flag_variable_record on the record area
+	  of files with variable-length records, also if shared by SAME RECORD
+	  AREA
+	* tree.c (cb_field_variable_size): handle fields with
+	  flag_variable_record as variable-size, so the implicit MOVE of
+	  READ INTO only uses the record read, not the whole record area
+	* typeck.c (cb_check_overlapping): still warn for READ INTO a record
+	  of the same file
 
 2026-11-20  David Declerck <david.declerck@ocamlpro.com>
 	    Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>

@@ -17073,7 +17073,7 @@ AT_CLEANUP
 
 
 AT_SETUP([READ INTO of short variable-length records])
-AT_KEYWORDS([runfile READ INTO VARYING])
+AT_KEYWORDS([runfile SEQUENTIAL LINE VARYING])
 
 # the implicit MOVE of READ INTO uses the record read, with its length,
 # not the whole record area (as IBM and Micro Focus do);
@@ -17091,10 +17091,8 @@ AT_DATA([prog.cob], [
            SELECT G ASSIGN TO "var2.dat"
                ORGANIZATION IS SEQUENTIAL
                FILE STATUS IS FS.
-           SELECT H ASSIGN TO "var3.dat"
-               ORGANIZATION IS INDEXED
-               ACCESS DYNAMIC
-               RECORD KEY HK
+           SELECT L ASSIGN TO "var3.txt"
+               ORGANIZATION IS LINE SEQUENTIAL
                FILE STATUS IS FS.
        DATA DIVISION.
        FILE SECTION.
@@ -17105,12 +17103,8 @@ AT_DATA([prog.cob], [
        FD G.
        01 G-LONG  PIC X(20).
        01 G-SHORT PIC X(5).
-       FD H
-           RECORD IS VARYING IN SIZE FROM 5 TO 20
-               DEPENDING ON WS-LEN.
-       01 HR.
-          05 HK PIC X(3).
-          05 HD PIC X(17).
+       FD L.
+       01 L-REC PIC X(20).
        WORKING-STORAGE SECTION.
        01 FS PIC XX.
        01 WS-LEN PIC 99.
@@ -17141,6 +17135,65 @@ AT_DATA([prog.cob], [
            DISPLAY "G  |" WS-GRP "|"
            CLOSE G
       *
+           OPEN OUTPUT L
+           MOVE ALL "e" TO L-REC WRITE L-REC
+           MOVE "fffff" TO L-REC WRITE L-REC
+           CLOSE L
+           OPEN INPUT L
+           READ L INTO WS-INTO
+           READ L INTO WS-INTO
+           DISPLAY "L  |" WS-INTO "|"
+           CLOSE L
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[F  |bbbbb               | 05
+F  |bbbbb               | 10
+G  |ddddd               |
+L  |fffff               |
+], [])
+
+AT_CLEANUP
+
+
+AT_SETUP([READ INTO of short variable-length INDEXED records])
+AT_KEYWORDS([runfile VARYING])
+
+AT_SKIP_IF([test "$COB_HAS_ISAM" = "no"])
+
+# the implicit MOVE of READ INTO uses the record read, with its length,
+# not the whole record area (as IBM and Micro Focus do);
+# the rest of the INTO item is filled with spaces
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT H ASSIGN TO "var.dat"
+               ORGANIZATION IS INDEXED
+               ACCESS DYNAMIC
+               RECORD KEY HK
+               FILE STATUS IS FS.
+       DATA DIVISION.
+       FILE SECTION.
+       FD H
+           RECORD IS VARYING IN SIZE FROM 5 TO 20
+               DEPENDING ON WS-LEN.
+       01 HR.
+          05 HK PIC X(3).
+          05 HD PIC X(17).
+       WORKING-STORAGE SECTION.
+       01 FS PIC XX.
+       01 WS-LEN PIC 99.
+       01 WS-INTO PIC X(20).
+       01 WS-GRP.
+          05 WS-G1 PIC X(3).
+          05 WS-G2 PIC X(17).
+       PROCEDURE DIVISION.
            OPEN OUTPUT H
            MOVE ALL "e" TO HR MOVE "AAA" TO HK
            MOVE 20 TO WS-LEN WRITE HR
@@ -17161,11 +17214,63 @@ AT_DATA([prog.cob], [
 
 AT_CHECK([$COMPILE prog.cob])
 AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
-[F  |bbbbb               | 05
-F  |bbbbb               | 10
-G  |ddddd               |
-H  |BBBff               | 05
+[H  |BBBff               | 05
 HN |BBBff               |
+], [])
+
+AT_CLEANUP
+
+
+AT_SETUP([READ INTO of short records with SAME RECORD AREA])
+AT_KEYWORDS([runfile SEQUENTIAL VARYING])
+
+# the record area is created for the first file, which has fixed-length
+# records, but is also used for the variable-length records of the second
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT C ASSIGN TO "fix.dat"
+               ORGANIZATION IS SEQUENTIAL.
+           SELECT D ASSIGN TO "var.dat"
+               ORGANIZATION IS SEQUENTIAL.
+       I-O-CONTROL.
+           SAME RECORD AREA FOR C D.
+       DATA DIVISION.
+       FILE SECTION.
+       FD C.
+       01 C-REC PIC X(20).
+       FD D
+           RECORD IS VARYING IN SIZE FROM 5 TO 20
+               DEPENDING ON WS-LEN.
+       01 D-REC PIC X(20).
+       WORKING-STORAGE SECTION.
+       01 WS-LEN PIC 99.
+       01 WS-INTO PIC X(20).
+       PROCEDURE DIVISION.
+           OPEN OUTPUT D
+           MOVE ALL "d" TO D-REC MOVE 5 TO WS-LEN WRITE D-REC
+           CLOSE D
+           OPEN OUTPUT C
+           MOVE ALL "c" TO C-REC WRITE C-REC
+           CLOSE C
+      *
+           OPEN INPUT C D
+           READ C INTO WS-INTO
+           DISPLAY "C  |" WS-INTO "|"
+           READ D INTO WS-INTO
+           DISPLAY "D  |" WS-INTO "|"
+           CLOSE C D
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[C  |cccccccccccccccccccc|
+D  |ddddd               |
 ], [])
 
 AT_CLEANUP
