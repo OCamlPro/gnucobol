@@ -3192,7 +3192,8 @@ output_integer (cb_tree x)
 			 && f->size - f->pic->scale <= 9
 			 && !f->flag_sign_clause
 			 && !f->flag_any_numeric /* ANY NUMERIC format & usage could change */
-			 && !cb_ebcdic_sign) {
+			 && !cb_ebcdic_sign
+			 && cb_zoned_normalization == CB_ZONED_NONE) {
 				if (f->pic->have_sign) {
 					optimize_defs[COB_GET_NUMDISPS] = 1;
 					output ("cob_get_numdisps (");
@@ -11757,6 +11758,16 @@ output_module_init_function (struct cb_program *prog)
 	}
 	output_line ("module__->flag_dump_ready = %u;", cb_flag_dump ? 1 : 0);
 	output_line ("module__->xml_mode = %u;", cb_xml_parse_xmlss);
+	output_line ("module__->zoned_normalization = %d;", cb_zoned_normalization);
+#ifndef	COB_EBCDIC_MACHINE
+	if (cb_zoned_normalization == CB_ZONED_GCOS) {
+		gen_ascii_ebcdic |= 1;
+		output_line ("module__->zoned_table = cob_ascii_ebcdic;");
+	} else
+#endif
+	{
+		output_line ("module__->zoned_table = NULL;");
+	}
 	output_line ("module__->module_stmt = 0;");
 	if (source_cache) {
 		output_line ("module__->module_sources = %ssource_files;",

@@ -1283,6 +1283,8 @@ struct cb_binary_op {
 	cb_tree			y;		/* RHS */
 	enum cb_binary_op_op	op;		/* Operation */
 	enum cb_binary_op_flag 	flag;		/* Special usage */
+	unsigned int		flag_by_value : 1;	/* zoned-normalization mf:
+							   compare by value (THRU) */
 };
 
 #define CB_BINARY_OP(x)		(CB_TREE_CAST (CB_TAG_BINARY_OP, struct cb_binary_op, x))

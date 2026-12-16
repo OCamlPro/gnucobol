@@ -1,4 +1,23 @@
 
+2026-12-15  David Declerck <david.declerck@ocamlpro.com>
+
+	* common.h (cob_module): new zoned_normalization and zoned_table
+	* numeric.c (cob_zoned_kind, cob_zoned_get_sign, cob_decimal_set_zoned,
+	  cob_decimal_move_zoned): new, read zoned data per zoned-normalization
+	* numeric.c (cob_decimal_set_display, cob_numeric_cmp,
+	  cob_numeric_display_cmp, cob_numeric_display_cmp_zero,
+	  cob_cmp_numdisp, cob_addsub_optimized):
+	  use them if zoned-normalization is not none
+	* numeric.c (cob_cmp_zoned_mf): new, compares of zoned data for mf
+	* move.c (cob_move_zoned): new, MOVE of zoned data for mf and gcos
+	* move.c (cob_move, cob_get_int, cob_get_llint): use it, also for
+	  a MOVE of a zoned field to itself
+	* move.c (cob_move_zoned_negate): new, -x of zoned data for mf
+	* move.c (optimized_move_display_to_edited): optional raw digits
+	* move.c (cob_move_all): no zoned-normalization
+	* strings.c (cob_inspect_init_common_intern): convert a signed zoned
+	  item first if zoned-normalization is not none (TALLYING: a copy)
+
 2026-12-15  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
 
 	* numeric.c: (cob_add_bcd) fixed omission of COB_STORE_NEAR_EVEN
