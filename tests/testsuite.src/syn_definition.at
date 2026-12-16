@@ -1,4 +1,4 @@
-## Copyright (C) 2003-2012, 2016-2024 Free Software Foundation, Inc.
+## Copyright (C) 2003-2012, 2016-2024, 2026 Free Software Foundation, Inc.
 ## Written by Keisuke Nishida, Roger While, Edward Hart, Simon Sobisch
 ##
 ## This file is part of GnuCOBOL.
@@ -1629,9 +1629,12 @@ AT_DATA([prog.cob], [
            03  PIC +(5)P(3).
            03  PIC ++.++.
            03  PIC $(integer-constant).
-           03  PIC $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+           03  PIC $$$$$$$$$$$$$$$$$$$$$$$$$$
       -(integer-constant).   *> CHECKME: should this be really valid?
 
+       77  PIC v9(50).  *> numeric
+       77  PIC .9(50).  *> numeric-edited
+       77  PIC  9(35).  *> only valid depending on the dialect
 
        01  PC-COLOR-BACKGROUND-TABLE.
            05  BIT-BACKGROUND-BLACK      PIC 1(8) BIT VALUE B"00000000".
@@ -1708,18 +1711,21 @@ prog.cob:68: error: 'FLOAT-CONSTANT' is not an unsigned positive integer
 prog.cob:69: error: 'SIGNED-CONSTANT' is not an unsigned positive integer
 prog.cob:70: error: 'UNSEEN-CONSTANT' is not defined
 prog.cob:81: warning: uncommon parentheses
-prog.cob:86: warning: USAGE BIT is not implemented
-prog.cob:87: warning: USAGE BIT is not implemented
-prog.cob:88: warning: USAGE BIT is not implemented
+prog.cob:84: error: numeric field cannot be larger than 38 digits
+prog.cob:85: error: numeric field cannot be larger than 38 digits
+prog.cob:86: error: numeric field exceeds 31 digits
 prog.cob:89: warning: USAGE BIT is not implemented
 prog.cob:90: warning: USAGE BIT is not implemented
 prog.cob:91: warning: USAGE BIT is not implemented
 prog.cob:92: warning: USAGE BIT is not implemented
 prog.cob:93: warning: USAGE BIT is not implemented
+prog.cob:94: warning: USAGE BIT is not implemented
+prog.cob:95: warning: USAGE BIT is not implemented
 prog.cob:96: warning: USAGE BIT is not implemented
+prog.cob:99: warning: USAGE BIT is not implemented
 ])
 
-AT_CHECK([$COMPILE_ONLY -fmax-errors=0 prog.cob], [1], [],
+AT_CHECK([$COMPILE_ONLY -fmax-errors=0 -Wno-pending prog.cob], [1], [],
 [prog.cob:9: warning: continuation of COBOL words used
 prog.cob:11: warning: continuation of COBOL words used
 prog.cob:12: warning: continuation of COBOL words used
@@ -1779,15 +1785,8 @@ prog.cob:68: error: 'FLOAT-CONSTANT' is not an unsigned positive integer
 prog.cob:69: error: 'SIGNED-CONSTANT' is not an unsigned positive integer
 prog.cob:70: error: 'UNSEEN-CONSTANT' is not defined
 prog.cob:81: warning: uncommon parentheses
-prog.cob:86: warning: USAGE BIT is not implemented
-prog.cob:87: warning: USAGE BIT is not implemented
-prog.cob:88: warning: USAGE BIT is not implemented
-prog.cob:89: warning: USAGE BIT is not implemented
-prog.cob:90: warning: USAGE BIT is not implemented
-prog.cob:91: warning: USAGE BIT is not implemented
-prog.cob:92: warning: USAGE BIT is not implemented
-prog.cob:93: warning: USAGE BIT is not implemented
-prog.cob:96: warning: USAGE BIT is not implemented
+prog.cob:84: error: numeric field cannot be larger than 38 digits
+prog.cob:85: error: numeric field cannot be larger than 38 digits
 ])
 AT_CLEANUP
 

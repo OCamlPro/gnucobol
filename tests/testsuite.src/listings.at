@@ -3683,6 +3683,7 @@ error: 'UNSEEN-CONSTANT' is not defined
 000080             03  PIC $(integer-constant).
 000081             03  PIC $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 warning: uncommon parentheses
+error: numeric field cannot be larger than 38 digits
 000082        -(integer-constant).   *> CHECKME: should this be really valid?
 000083
 000084
@@ -3851,9 +3852,10 @@ prog.cob:68: error: 'FLOAT-CONSTANT' is not an unsigned positive integer
 prog.cob:69: error: 'SIGNED-CONSTANT' is not an unsigned positive integer
 prog.cob:70: error: 'UNSEEN-CONSTANT' is not defined
 prog.cob:81: warning: uncommon parentheses
+prog.cob:81: error: numeric field cannot be larger than 38 digits
 
 1 warning in compilation group
-50 errors in compilation group
+51 errors in compilation group
 ])
 
 AT_CHECK([$DIFF expected.lst prog.lst], [0])

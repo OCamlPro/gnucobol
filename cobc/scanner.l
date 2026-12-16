@@ -1434,8 +1434,6 @@ error_literal (const char *type, const char *literal, int literal_error)
 				cb_error (_("invalid literal: '%s'"), lit_out);
 			} else if (strcmp (type, "hex") == 0) {
 				cb_error (_("invalid hexadecimal literal: '%s'"), lit_out);
-			} else if (strcmp (type, "num") == 0) {
-				cb_error (_("invalid numeric literal: '%s'"), lit_out);
 			} else if (strcmp (type, "float") == 0) {
 				cb_error (_("invalid floating-point literal: '%s'"), lit_out);
 			} else if (literal_error < 0) {
@@ -2141,7 +2139,6 @@ scan_numeric (const char *text)
 	char		*s;
 	int 		sign;
 	int 		scale;
-	size_t	curr_len;
 
 	/* Get sign */
 	sign = get_sign (*p);
@@ -2159,22 +2156,8 @@ scan_numeric (const char *text)
 	}
 
 	/* Note that leading zeroes are not removed from the literal. */
+	check_lit_length (strlen (p), text);
 
-	curr_len = strlen (p);
-
-	if (curr_len > COB_MAX_DIGITS) {
-		/* Absolute limit */
-		snprintf (err_msg, COB_MINI_MAX,
-			  _("literal length %lu exceeds maximum of %u digits"),
-			  (unsigned long) curr_len, COB_MAX_DIGITS);
-		error_literal ("num", text, 0);
-		p[COB_MAX_DIGITS] = 0;
-	} else if (curr_len > cb_numlit_length) {
-		snprintf (err_msg, COB_MINI_MAX,
-			  _("literal length %lu exceeds %u digits"),
-			  (unsigned long) curr_len, cb_numlit_length);
-		error_literal ("num", text, 0);
-	}
 	yylval = cb_build_numeric_literal (sign, p, scale);
 	RETURN_TOK (LITERAL);
 }
@@ -2394,7 +2377,7 @@ scan_picture (const char *text)
 		*p = cb_toupper (*p);
 	}
 
-	yylval = CB_TREE (cb_build_picture (text));
+	yylval = CB_TREE (cb_build_picture (text, 0));
 }
 
 static void

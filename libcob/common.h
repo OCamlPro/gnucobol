@@ -1198,8 +1198,8 @@ typedef struct __cob_pic_symbol {
 
 typedef struct __cob_field_attr {
 	cob_field_type_t	type;		/* Field type [TODO GC4: enum] */
-	unsigned short		digits;		/* Digit count */
-	signed short		scale;		/* Field scale */
+	cob_u16_t		digits;		/* Digit count */
+	cob_s16_t		scale;		/* Field scale */
 	cob_field_flags_t	flags;		/* Field flags */
 	const cob_pic_symbol	*pic;		/* Pointer to picture string */
 } cob_field_attr;

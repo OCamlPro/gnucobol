@@ -119,6 +119,10 @@ NEWS - user visible changes				-*- outline -*-
    instead), you can disable the most likely ones by compiling with
    -fno-ec=SIZE-TRUNCATION -fno-ec=SIZE-ZERO-DIVIDE
 
+** the check for maximum digits now applies to all numeric data items, including
+   those of category numeric-edited, and also takes dialect-specific limits into
+   account, see -fnumeric-literal-length
+
 ** The common extension CALL ... USING numeric-literal now passes data according
    to the specified -std which may switch to big-endian and truncates passed
    literals to 32bit; if you compile with a -std you may revert to the old
