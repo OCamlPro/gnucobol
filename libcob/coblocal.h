@@ -531,6 +531,20 @@ COB_HIDDEN void		cob_decimal_get_mpf (mpf_t, const cob_decimal *);
 COB_HIDDEN void		cob_decimal_setget_fld	(cob_field *, cob_field *,
 						 const int);
 COB_HIDDEN void		cob_decimal_move_temp	(cob_field *, cob_field *);
+
+/* Kinds of zoned data for zoned-normalization */
+#define COB_ZONED_KIND_ALNUM		0	/* alphanumeric source */
+#define COB_ZONED_KIND_UNSIGNED		1
+#define COB_ZONED_KIND_TRAILING		2	/* trailing overpunch */
+#define COB_ZONED_KIND_LEADING		3	/* leading overpunch */
+#define COB_ZONED_KIND_SEPARATE		4	/* separate sign */
+/* negative overpunch for MF: zone 7, B or D */
+#define COB_ZONED_MF_NEGATIVE(c)	((0x2880 >> ((c) >> 4)) & 1)
+COB_HIDDEN int		cob_zoned_kind		(const cob_field *);
+COB_HIDDEN int		cob_zoned_get_sign	(cob_field *, unsigned int *);
+COB_HIDDEN void		cob_decimal_set_zoned	(cob_decimal *, cob_field *);
+COB_HIDDEN void		cob_decimal_move_zoned	(cob_field *, cob_field *,
+						 const int);
 COB_HIDDEN void		cob_move_display_to_packed (cob_field *, cob_field *);
 COB_HIDDEN void		cob_move_packed_to_display (cob_field *, cob_field *);
 

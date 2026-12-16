@@ -291,6 +291,13 @@ enum cb_sub_check {
 	CB_SUB_CHECK_RECORD	/* PENDING */
 };
 
+/* Reading of invalid zoned decimal data */
+enum cb_zoned_normalization_options {
+	CB_ZONED_NONE = COB_ZONED_NONE,		/* de-edit */
+	CB_ZONED_MF = COB_ZONED_MF,		/* MF rules, stored bytes */
+	CB_ZONED_GCOS = COB_ZONED_GCOS		/* GCOS rules, EBCDIC bytes */
+};
+
 /* Generic text list structure */
 struct cb_text_list {
 	struct cb_text_list	*next;			/* next pointer */

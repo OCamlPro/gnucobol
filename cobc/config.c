@@ -882,6 +882,19 @@ cb_config_entry (char *buff, const char *fname, const int line)
 			}
 			break;
 
+		} else if (strcmp (name, "zoned-normalization") == 0) {
+			if (strcmp (val, "none") == 0) {
+				cb_zoned_normalization = CB_ZONED_NONE;
+			} else if (strcmp (val, "mf") == 0) {
+				cb_zoned_normalization = CB_ZONED_MF;
+			} else if (strcmp (val, "gcos") == 0) {
+				cb_zoned_normalization = CB_ZONED_GCOS;
+			} else {
+				invalid_value (fname, line, name, val, "none, mf, gcos", 0, 0);
+				return -1;
+			}
+			break;
+
 		} else if (strcmp (name, "defaultbyte") == 0) {
 			if (strcmp (val, "init") == 0) {
 				/* generate default initialization per INITIALIZE rules */

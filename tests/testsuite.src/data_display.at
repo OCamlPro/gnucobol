@@ -29027,3 +29027,622 @@ AT_CHECK([$COMPILE -fno-ec=size-overflow -fno-ec=size-truncation prog2.cob], [0]
 AT_CHECK([$COBCRUN_DIRECT ./prog2], [0], [], [])
 
 AT_CLEANUP
+
+
+AT_SETUP([zoned-normalization: mf])
+AT_KEYWORDS([MOVE COMPUTE ADD invalid data])
+
+# results of Micro Focus Visual COBOL 11; ASCII only
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 SRC-X    PIC X(5).
+       01 SRC-S    REDEFINES SRC-X PIC S9(5).
+       01 SRC-U    REDEFINES SRC-X PIC 9(5).
+       01 SRC-L    REDEFINES SRC-X PIC S9(5) SIGN LEADING.
+       01 SRC-UV   REDEFINES SRC-X PIC 9(3)V99.
+       01 SRC-T    PIC S9(5) SIGN TRAILING SEPARATE.
+       01 SRC-TX   REDEFINES SRC-T PIC X(6).
+       01 SRC-1    PIC X.
+       01 SRC-1L   REDEFINES SRC-1 PIC S9 SIGN LEADING.
+       01 SRC-1V   REDEFINES SRC-1 PIC SV9 SIGN LEADING.
+       01 SRC-3    PIC X(3).
+       01 SRC-3S   REDEFINES SRC-3 PIC S9(3).
+       01 SRC-4    PIC X(4).
+       01 SRC-4U   REDEFINES SRC-4 PIC 9(4).
+       01 SRC-20   PIC X(20).
+       01 SRC-20S  REDEFINES SRC-20 PIC S9(20).
+       01 SRC-40   PIC X(40).
+       01 DST-C2   COMP-2.
+       01 IDX      PIC 9(10).
+       01 IDXX     REDEFINES IDX PIC X(10).
+       01 STR      PIC X(5) VALUE "ABCDE".
+       01 DST-7    PIC S9(7).
+       01 DST-7X   REDEFINES DST-7 PIC X(7).
+       01 DST-S4   PIC S9(4).
+       01 DST-S4X  REDEFINES DST-S4 PIC X(4).
+       01 DST-S    PIC S9(5).
+       01 DST-SX   REDEFINES DST-S PIC X(5).
+       01 DST-U    PIC 9(5).
+       01 DST-UX   REDEFINES DST-U PIC X(5).
+       01 DST-D    PIC S9(5)V99.
+       01 DST-DX   REDEFINES DST-D PIC X(7).
+       01 DST-E    PIC +9(5).
+       01 DST-A    PIC X(5).
+       01 DST-P    PIC S9(5) COMP-3.
+       01 DST-B    PIC S9(9) COMP-5.
+       01 DST-4    PIC 9(4).
+       01 DST-Z    PIC Z(5).
+       01 DST-F    PIC 9(5).99.
+       01 DST-AE   PIC X(2)BX(3).
+       01 DST-FL   PIC +(6).
+       01 ED       PIC -(20)9.
+       01 DST-L    PIC S9(5) SIGN LEADING.
+       01 DST-LX   REDEFINES DST-L PIC X(5).
+       01 DST-L1   PIC S9(5)V9 SIGN LEADING.
+       01 DST-L1X  REDEFINES DST-L1 PIC X(6).
+       01 DST-T6   PIC S9(6) SIGN TRAILING SEPARATE.
+       01 DST-T6X  REDEFINES DST-T6 PIC X(7).
+       01 DST-V    PIC SV9.
+       01 DST-VX   REDEFINES DST-V PIC X.
+       01 DST-P2   PIC S9(2) COMP-3.
+       01 DST-P8   PIC S9(6)V99 COMP-3.
+       01 DST-FL4  PIC +(4).
+       01 ED2      PIC -(6)9.99.
+       PROCEDURE DIVISION.
+           MOVE "12}45" TO SRC-X
+           MOVE SRC-S TO DST-S  DISPLAY "S>S  " DST-SX
+           MOVE SRC-S TO DST-B  DISPLAY "S>B  " DST-B
+           MOVE SRC-X TO DST-B  DISPLAY "X>B  " DST-B
+           MOVE SRC-L TO DST-B  DISPLAY "L>B  " DST-B
+           MOVE SRC-U TO DST-D  DISPLAY "U>D  " DST-DX
+           MOVE SRC-X TO DST-E  DISPLAY "X>E  " DST-E
+           MOVE SRC-S TO DST-E  DISPLAY "S>E  " DST-E
+           MOVE SRC-S TO DST-P  DISPLAY "S>P  " FUNCTION HEX-OF (DST-P)
+           MOVE "}2345" TO SRC-X
+           MOVE SRC-L TO DST-B  DISPLAY "L>B  " DST-B
+           MOVE "1234}" TO SRC-X
+           MOVE SRC-S TO DST-B  DISPLAY "S>B  " DST-B
+           MOVE SRC-S TO DST-U  DISPLAY "S>U  " DST-UX
+           MOVE SRC-S TO DST-D  DISPLAY "S>D  " DST-DX
+           MOVE SRC-S TO DST-A  DISPLAY "S>A  " DST-A
+           MOVE "12}45+" TO SRC-TX
+           MOVE SRC-T TO DST-B  DISPLAY "T>B  " DST-B
+           MOVE X"3132333435" TO SRC-TX (1:5)
+           MOVE X"9C" TO SRC-TX (6:1)
+           MOVE SRC-T TO DST-B  DISPLAY "T>B  " DST-B
+           MOVE "}" TO SRC-1
+           MOVE SRC-1L TO DST-B DISPLAY "1L>B " DST-B
+           MOVE "00p" TO SRC-3
+           MOVE SRC-3S TO DST-P DISPLAY "-0>P " FUNCTION HEX-OF (DST-P)
+           MOVE "12}45" TO SRC-X
+           MOVE SRC-X TO DST-Z  DISPLAY "X>Z  " DST-Z
+           MOVE SRC-X TO DST-F  DISPLAY "X>F  " DST-F
+           MOVE SRC-L TO DST-A  DISPLAY "L>A  " DST-A
+           ADD SRC-U 0 GIVING DST-U DISPLAY "GIV  " DST-UX
+           COMPUTE DST-S = SRC-U    DISPLAY "CMP  " DST-SX
+           COMPUTE DST-B = SRC-S * 2 DISPLAY "MUL  " DST-B
+           MOVE 12045 TO DST-D DST-P
+           IF SRC-S = DST-D DISPLAY "EQ" ELSE DISPLAY "NE".
+           IF SRC-S = DST-P DISPLAY "EQ" ELSE DISPLAY "NE".
+           ADD SRC-S TO DST-B   DISPLAY "ADD  " DST-B
+           MOVE SRC-S TO SRC-S  DISPLAY "SELF " SRC-X
+           MOVE "12}45" TO SRC-X
+           MOVE SRC-L TO DST-AE DISPLAY "L>AE " DST-AE
+           ADD SRC-U 0.00 GIVING DST-U ROUNDED DISPLAY "GIV2 " DST-UX
+           MULTIPLY 1 BY SRC-L  DISPLAY "MUL1 " SRC-X
+           MOVE "1234}" TO SRC-X
+           MOVE SRC-S TO DST-4  DISPLAY "S>4  " DST-4
+           MOVE SRC-X TO DST-FL DISPLAY "X>FL " DST-FL
+           MOVE "12}45" TO SRC-X
+           MOVE SRC-U TO DST-L  DISPLAY "U>L  " DST-LX
+           MOVE SRC-L TO DST-L1 DISPLAY "L>L  " DST-L1X
+           MOVE "12}45-" TO SRC-TX
+           MOVE SRC-T TO DST-T6 DISPLAY "T>T  " DST-T6X
+           COMPUTE DST-E = SRC-S DISPLAY "CMPE " DST-E
+           COMPUTE DST-4 = SRC-UV DISPLAY "CMPU " DST-4
+           MOVE "01u" TO SRC-3
+           MOVE SRC-3S TO DST-V DISPLAY "-0>V " DST-VX
+           MOVE "12}>" TO SRC-4
+           MOVE SRC-4U TO DST-P2
+           DISPLAY "U>P2 " FUNCTION HEX-OF (DST-P2)
+           MOVE "z" TO SRC-1
+           MOVE SRC-1L TO SRC-1L DISPLAY "SELF1 " SRC-1
+           MOVE "12s45" TO SRC-X
+           MOVE SRC-UV TO DST-FL4 DISPLAY "UV>FL " DST-FL4
+           MOVE "+" TO SRC-1
+           MOVE 7 TO DST-P8
+           ADD SRC-1V TO DST-P8
+           MOVE DST-P8 TO ED2 DISPLAY "ADDL " ED2
+           MOVE "12}45" TO SRC-X
+           COMPUTE DST-U = 0 + SRC-U DISPLAY "ZPX  " DST-UX
+           COMPUTE DST-U = 1 * SRC-U DISPLAY "OTX  " DST-UX
+           COMPUTE DST-U = SRC-U / 1 DISPLAY "XD1  " DST-UX
+           COMPUTE DST-U = SRC-U + ZERO DISPLAY "XPZ  " DST-UX
+           COMPUTE DST-U = SRC-U + 0
+              ON SIZE ERROR DISPLAY "SIZE"
+           END-COMPUTE
+           DISPLAY "SZE  " DST-UX
+           MULTIPLY 1 BY SRC-L ROUNDED DISPLAY "MULR " SRC-X
+           MOVE "12}45" TO SRC-X
+           MULTIPLY 1 BY SRC-L
+              ON SIZE ERROR DISPLAY "SIZE"
+           END-MULTIPLY
+           DISPLAY "MULS " SRC-X
+           MOVE "12}45" TO SRC-X
+           DIVIDE 1 INTO SRC-L DISPLAY "DIV1 " SRC-X
+           MOVE ALL "1" TO SRC-40
+           MOVE "}" TO SRC-40 (37:1)
+           MOVE SRC-40 TO DST-U DISPLAY "X40  " DST-UX
+           MOVE "12}45" TO SRC-X
+           COMPUTE DST-U = SRC-U * 1 DISPLAY "XT1  " DST-UX
+           COMPUTE DST-C2 = SRC-U + 0
+           MOVE DST-C2 TO DST-U DISPLAY "FLT  " DST-UX
+           COMPUTE DST-4 ROUNDED = SRC-UV + 0 DISPLAY "RND  " DST-4
+           MOVE 1234 TO DST-4
+           COMPUTE DST-4 = SRC-U + 0
+              ON SIZE ERROR DISPLAY "SIZE"
+           END-COMPUTE
+           DISPLAY "SZ4  " DST-4
+           MOVE "0000000}02" TO IDXX
+           DISPLAY "REF  " STR (IDX:1)
+      *    -x: digits by half-byte, sign of the last byte reversed
+           MOVE "12}45" TO SRC-X
+           COMPUTE DST-S = - SRC-U      DISPLAY "NEG  " DST-SX
+           COMPUTE DST-S = -1 * SRC-U   DISPLAY "NEG1 " DST-SX
+           SUBTRACT SRC-U FROM 0 GIVING DST-S
+           DISPLAY "NEGS " DST-SX
+           DIVIDE -1 INTO SRC-S GIVING DST-S
+           DISPLAY "NEGD " DST-SX
+           COMPUTE DST-S = SRC-U * -2   DISPLAY "NEG2 " DST-SX
+           COMPUTE DST-S = - (- SRC-U)  DISPLAY "NEGN " DST-SX
+           COMPUTE DST-U = - SRC-U      DISPLAY "NEGU " DST-UX
+           COMPUTE DST-L = - SRC-U      DISPLAY "NEGL " DST-LX
+           COMPUTE DST-7 = - SRC-U      DISPLAY "NEG7 " DST-7X
+           COMPUTE DST-S4 = - SRC-U     DISPLAY "NEG4 " DST-S4X
+           COMPUTE DST-D = - SRC-U      DISPLAY "NEGV " DST-DX
+           COMPUTE DST-S = - SRC-UV     DISPLAY "NEGW " DST-SX
+           COMPUTE DST-S DST-U = - SRC-S
+           DISPLAY "NEGT " DST-SX " " DST-UX
+           MOVE SRC-X TO DST-SX
+           COMPUTE DST-S = DST-S * -1   DISPLAY "NEGI " DST-SX
+           MOVE "12}4u" TO SRC-X
+           COMPUTE DST-S = - SRC-S      DISPLAY "NEGM " DST-SX
+           MOVE "1234:" TO SRC-X
+           COMPUTE DST-S = - SRC-U      DISPLAY "NEGC " DST-SX
+           MOVE "1234M" TO SRC-X
+           COMPUTE DST-S = - SRC-U      DISPLAY "NEGX " DST-SX
+           MOVE "1234u" TO SRC-X
+           COMPUTE DST-S = - SRC-U      DISPLAY "NEGP " DST-SX
+           MOVE "12}45" TO SRC-X
+           MOVE 1111 TO DST-S4
+           COMPUTE DST-S4 = - SRC-S
+              ON SIZE ERROR DISPLAY "SIZE"
+           END-COMPUTE
+           DISPLAY "NEGE " DST-S4X
+           COMPUTE DST-S = - SRC-S
+              ON SIZE ERROR DISPLAY "SIZE"
+           END-COMPUTE
+           DISPLAY "NEGF " DST-SX
+      *    not as MF: 19+ digits
+           MOVE ALL "1" TO SRC-20
+           MOVE "}" TO SRC-20 (2:1)
+           COMPUTE ED = SRC-20S DISPLAY "20>E " ED
+           MOVE ALL "1" TO SRC-20
+           MOVE "}" TO SRC-20 (2:1)
+           COMPUTE ED = SRC-20S - 1 DISPLAY "20/2 " ED
+           MOVE ALL "1" TO SRC-20
+           MOVE "}" TO SRC-20 (3:1)
+           COMPUTE ED = SRC-20S - 1 DISPLAY "20/3 " ED
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE -fzoned-normalization=mf -fno-ec=data-incompatible prog.cob], [0], [],
+[prog.cob:96: warning: overlapping MOVE may produce unpredictable results
+prog.cob:117: warning: overlapping MOVE may produce unpredictable results
+])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[S>S  12}45
+S>B  +0000012045
+X>B  +0000012045
+L>B  +0000013345
+U>D  12}4500
+X>E  +12}45
+S>E  +12=45
+S>P  12045C
+L>B  -0000132345
+S>B  -0000012353
+S>U  1234=
+S>D  123530p
+S>A  1234=
+T>B  +0000013345
+T>B  -0000012345
+1L>B -0000000013
+-0>P 00000C
+X>Z  12=45
+X>F  12045.00
+L>A  12=45
+GIV  12}45
+CMP  12}45
+MUL  +0000024090
+EQ
+EQ
+ADD  +0000036135
+SELF 12045
+L>AE 12 =45
+GIV2 12}45
+MUL1 12}45
+S>4  2353
+X>FL -1234=
+U>L  12}45
+L>L  12}450
+T>T  012}45-
+CMPE +12045
+CMPU 0120
+-0>V 0
+U>P2 044C
+SELF1 z
+UV>FL -123
+ADDL       8.10
+ZPX  12}45
+OTX  12}45
+XD1  12}45
+XPZ  12}45
+SZE  12}45
+MULR 13345
+MULS 13345
+DIV1 12}45
+X40  1}111
+XT1  12}45
+FLT  12045
+RND  0120
+SIZE
+SZ4  1234
+REF  B
+NEG  12=4u
+NEG1 12=4u
+NEGS 12=4u
+NEGD 12=4u
+NEG2 2409p
+NEGN 12=45
+NEGU 12=45
+NEGL q2045
+NEG7 0012=4u
+NEG4 2=4u
+NEGV 12=450p
+NEGW 0012p
+NEGT 1204u 12045
+NEGI 12=4u
+NEGM 12=45
+NEGC 1234z
+NEGX 1234=
+NEGP 12345
+SIZE
+NEGE 1111
+NEGF 12=4u
+20>E  23111111111111111111
+20/2  23111111111111111110
+20/3  11011111111111111110
+], [])
+
+# overpunch of -fsign=EBCDIC
+
+AT_DATA([prog2.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog2.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 SRC-X    PIC X(5).
+       01 SRC-S    REDEFINES SRC-X PIC S9(5).
+       01 DST-B    PIC S9(9) COMP-5.
+       PROCEDURE DIVISION.
+           MOVE "1234J" TO SRC-X
+           MOVE SRC-S TO DST-B DISPLAY "J>B  " DST-B
+           MOVE "1234}" TO SRC-X
+           MOVE SRC-S TO DST-B DISPLAY "}>B  " DST-B
+           MOVE "1234{" TO SRC-X
+           MOVE SRC-S TO DST-B DISPLAY "{>B  " DST-B
+           MOVE "1234B" TO SRC-X
+           MOVE SRC-S TO DST-B DISPLAY "B>B  " DST-B
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE -fzoned-normalization=mf -fsign=EBCDIC -fno-ec=data-incompatible prog2.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog2], [0],
+[J>B  -0000012341
+}>B  -0000012340
+{>B  +0000012340
+B>B  +0000012342
+], [])
+
+AT_CLEANUP
+
+
+AT_SETUP([zoned-normalization: mf INSPECT])
+AT_KEYWORDS([invalid data])
+
+# results of Micro Focus Visual COBOL 11; ASCII only
+# a signed item (not trailing separate) is converted first
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 SRC-X    PIC X(5).
+       01 SRC-S    REDEFINES SRC-X PIC S9(5).
+       01 SRC-L    REDEFINES SRC-X PIC S9(5) SIGN LEADING.
+       01 SRC-1    PIC X.
+       01 SRC-1L   REDEFINES SRC-1 PIC S9 SIGN LEADING.
+       01 N        PIC 99.
+       PROCEDURE DIVISION.
+           MOVE "1:34}" TO SRC-X
+           INSPECT SRC-S REPLACING ALL "1" BY "9" DISPLAY "INSS " SRC-X
+           MOVE "1:34}" TO SRC-X
+           INSPECT SRC-L REPLACING ALL "Z" BY "9" DISPLAY "INSL " SRC-X
+      *    TALLYING: on a converted copy
+           MOVE "1 345" TO SRC-X MOVE 0 TO N
+           INSPECT SRC-S TALLYING N FOR ALL "0"
+           DISPLAY "INST " SRC-X " " N
+           MOVE "}" TO SRC-1
+           INSPECT SRC-1L CONVERTING "Z" TO "9" DISPLAY "INS1 " SRC-1
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE -fzoned-normalization=mf -fno-ec=data-incompatible prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[INSS 9035s
+INSL 20353
+INST 1 345 01
+INS1 s
+], [])
+
+AT_CLEANUP
+
+
+AT_SETUP([zoned-normalization: mf compares])
+AT_KEYWORDS([IF EVALUATE invalid data])
+
+# results of Micro Focus Visual COBOL 11; ASCII only
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 SRC-X    PIC X(5).
+       01 SRC-S    REDEFINES SRC-X PIC S9(5).
+       01 SRC-U    REDEFINES SRC-X PIC 9(5).
+       01 SRC-L    REDEFINES SRC-X PIC S9(5) SIGN LEADING.
+       01 SRC-UV   REDEFINES SRC-X PIC 9(3)V99.
+       01 SRC-T    PIC S9(5) SIGN TRAILING SEPARATE.
+       01 SRC-TX   REDEFINES SRC-T PIC X(6).
+       01 SRC-M    PIC S9(5) SIGN LEADING SEPARATE.
+       01 SRC-MX   REDEFINES SRC-M PIC X(6).
+       01 DST-S    PIC S9(5).
+       01 DST-U    PIC 9(5).
+       01 DST-UX   REDEFINES DST-U PIC X(5).
+       01 DST-7    PIC S9(7).
+       01 DST-7X   REDEFINES DST-7 PIC X(7).
+       01 BIG      PIC S9(20).
+       PROCEDURE DIVISION.
+      *    equality with a literal: stored bytes
+           MOVE "12}45" TO SRC-X
+           IF SRC-S = 12045 DISPLAY "EQ" ELSE DISPLAY "NE".
+           MOVE "00}00" TO SRC-X
+           IF SRC-S = ZERO DISPLAY "ZERO" ELSE DISPLAY "NOT ZERO".
+      *    unsigned: bytes against the literal
+           MOVE SPACES TO SRC-X
+           IF SRC-U = ZERO DISPLAY "UZ Y" ELSE DISPLAY "UZ N".
+           IF SRC-U NEGATIVE DISPLAY "UN Y" ELSE DISPLAY "UN N".
+      *    trailing sign: bytes, with literal or item
+           MOVE "001:3" TO SRC-X
+           IF SRC-S > 150 DISPLAY "SGT Y" ELSE DISPLAY "SGT N".
+           MOVE 150 TO DST-S
+           IF SRC-S > DST-S DISPLAY "SGTF Y" ELSE DISPLAY "SGTF N".
+      *    THRU: value
+           EVALUATE SRC-S
+           WHEN 100 THRU 110 DISPLAY "THRU Y"
+           WHEN OTHER DISPLAY "THRU N"
+           END-EVALUATE
+           MOVE "0012C" TO SRC-X
+           IF SRC-S < 1 DISPLAY "SLT Y" ELSE DISPLAY "SLT N".
+           MOVE "0000p" TO SRC-X
+           IF SRC-S = 0 DISPLAY "SZ Y" ELSE DISPLAY "SZ N".
+      *    leading sign: value, bytes for equality
+           MOVE "1:345" TO SRC-X
+           IF SRC-L > 20000 DISPLAY "LGT Y" ELSE DISPLAY "LGT N".
+           IF SRC-L = 20345 DISPLAY "LEQ Y" ELSE DISPLAY "LEQ N".
+      *    negative literal: bytes for equality
+           MOVE "0012u" TO SRC-X
+           IF SRC-S = -125 DISPLAY "NEQ Y" ELSE DISPLAY "NEQ N".
+           IF SRC-S < -100 DISPLAY "NLT Y" ELSE DISPLAY "NLT N".
+           IF 150 > SRC-S DISPLAY "LFT Y" ELSE DISPLAY "LFT N".
+           IF SRC-U > -5 DISPLAY "UNEG Y" ELSE DISPLAY "UNEG N".
+      *    literal with other decimals, or too large
+           MOVE "12045" TO SRC-X
+           IF SRC-S = 12045.5 DISPLAY "DEC Y" ELSE DISPLAY "DEC N".
+           IF SRC-UV = 120.45 DISPLAY "SCL Y" ELSE DISPLAY "SCL N".
+           IF SRC-UV = 120 DISPLAY "SC0 Y" ELSE DISPLAY "SC0 N".
+           IF SRC-UV < 1000 DISPLAY "BIG Y" ELSE DISPLAY "BIG N".
+      *    separate sign: bytes for equality, value otherwise
+           MOVE "12}45+" TO SRC-TX
+           IF SRC-T = 12045 DISPLAY "TEQ Y" ELSE DISPLAY "TEQ N".
+           IF SRC-T > 12000 DISPLAY "TGT Y" ELSE DISPLAY "TGT N".
+           MOVE "-12045" TO SRC-MX
+           IF SRC-M = -12045 DISPLAY "MEQ Y" ELSE DISPLAY "MEQ N".
+      *    items: unsigned bytes; trailing of other sizes or signs
+           MOVE "12 45" TO SRC-X
+           MOVE "12045" TO DST-UX
+           IF SRC-U < DST-U DISPLAY "UU Y" ELSE DISPLAY "UU N".
+           MOVE "1204E" TO SRC-X
+           MOVE "001204E" TO DST-7X
+           IF SRC-S = DST-7 DISPLAY "T7 Y" ELSE DISPLAY "T7 N".
+           MOVE "0001p" TO SRC-X
+           MOVE "0000001" TO DST-7X
+           IF SRC-S < DST-7 DISPLAY "SGN Y" ELSE DISPLAY "SGN N".
+           MOVE "00000" TO SRC-X
+           MOVE "000000p" TO DST-7X
+           IF SRC-S = DST-7 DISPLAY "Z0 Y" ELSE DISPLAY "Z0 N".
+           MOVE "1204E" TO SRC-X
+           MOVE "0012040" TO DST-7X
+           IF DST-7 > SRC-S DISPLAY "T7G Y" ELSE DISPLAY "T7G N".
+           MOVE "1204E" TO SRC-X
+           IF SRC-S > 12044.5 DISPLAY "GTD Y" ELSE DISPLAY "GTD N".
+           IF SRC-S < 12045.5 DISPLAY "LTD Y" ELSE DISPLAY "LTD N".
+           MOVE "1012040" TO DST-7X
+           IF DST-7 > SRC-S DISPLAY "LNG Y" ELSE DISPLAY "LNG N".
+           IF SRC-S < DST-7 DISPLAY "SHT Y" ELSE DISPLAY "SHT N".
+           MOVE "00000" TO SRC-X
+           MOVE "000001p" TO DST-7X
+           IF SRC-S > DST-7 DISPLAY "ZN Y" ELSE DISPLAY "ZN N".
+      *    more than 18 digits: value
+           MOVE 123 TO BIG
+           MOVE "00123" TO SRC-X
+           IF SRC-S = BIG DISPLAY "D20 Y" ELSE DISPLAY "D20 N".
+           IF BIG = SRC-S DISPLAY "D20R Y" ELSE DISPLAY "D20R N".
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE -fzoned-normalization=mf -fno-ec=data-incompatible prog.cob], [0], [],
+[prog.cob:30: warning: unsigned 'SRC-U' may not be LESS THAN ZERO
+prog.cob:54: warning: unsigned 'SRC-U' may always be GREATER THAN -5
+prog.cob:57: warning: literal '12045.5' has more decimals than 'SRC-S'
+prog.cob:57: warning: expression is always FALSE
+prog.cob:60: warning: literal '1000' has more digits than 'SRC-UV'
+prog.cob:60: warning: expression is always TRUE
+prog.cob:84: warning: literal '12044.5' has more decimals than 'SRC-S'
+prog.cob:85: warning: literal '12045.5' has more decimals than 'SRC-S'
+])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[NE
+NOT ZERO
+UZ N
+UN Y
+SGT Y
+SGTF Y
+THRU Y
+SLT Y
+SZ Y
+LGT Y
+LEQ N
+NEQ Y
+NLT Y
+LFT Y
+UNEG Y
+DEC N
+SCL Y
+SC0 N
+BIG Y
+TEQ N
+TGT Y
+MEQ Y
+UU Y
+T7 Y
+SGN Y
+Z0 Y
+T7G N
+GTD Y
+LTD Y
+LNG Y
+SHT Y
+ZN Y
+D20 Y
+D20R Y
+], [])
+
+AT_CLEANUP
+
+
+AT_SETUP([zoned-normalization: gcos])
+AT_KEYWORDS([MOVE INSPECT invalid data EBCDIC])
+
+# GCOS 7 rules on the EBCDIC bytes; ASCII only
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 SRC-10   PIC X(10).
+       01 SRC-X    PIC X(5).
+       01 SRC-S    REDEFINES SRC-X PIC S9(5).
+       01 SRC-U    REDEFINES SRC-X PIC 9(5).
+       01 SRC-T    PIC S9(5) SIGN TRAILING SEPARATE.
+       01 SRC-TX   REDEFINES SRC-T PIC X(6).
+       01 DST-S    PIC S9(5).
+       01 DST-SX   REDEFINES DST-S PIC X(5).
+       01 DST-E    PIC -(5)9.
+       01 DST-B    PIC S9(18) COMP-5.
+       01 SRC-LS   PIC S9(5) SIGN LEADING SEPARATE.
+       01 SRC-LSX  REDEFINES SRC-LS PIC X(6).
+       01 N        PIC 99.
+       PROCEDURE DIVISION.
+           MOVE "ABC456789}" TO SRC-10
+           MOVE SRC-10 TO DST-B  DISPLAY "X>B  " DST-B
+           MOVE "      -123" TO SRC-10
+           MOVE SRC-10 TO DST-B  DISPLAY "X>B  " DST-B
+           MOVE X"092D313233" TO SRC-X
+           MOVE SRC-X TO DST-B   DISPLAY "X>B  " DST-B
+           MOVE "12.34" TO SRC-X
+           MOVE SRC-X TO DST-B   DISPLAY "X>B  " DST-B
+           MOVE "ABCD}" TO SRC-X
+           MOVE SRC-X TO DST-E   DISPLAY "X>E  " DST-E
+           MOVE "1234J" TO SRC-X
+           MOVE SRC-S TO DST-B   DISPLAY "S>B  " DST-B
+           MOVE SRC-U TO DST-B   DISPLAY "U>B  " DST-B
+           MOVE "1234p" TO SRC-X
+           MOVE SRC-S TO DST-B   DISPLAY "S>B  " DST-B
+           MOVE "12-45" TO SRC-X
+           MOVE SRC-S TO DST-S   DISPLAY "S>S  " DST-SX
+           IF SRC-S = 12045 DISPLAY "EQ" ELSE DISPLAY "NE".
+           MOVE 12045 TO DST-S
+           IF SRC-S = DST-S DISPLAY "FEQ" ELSE DISPLAY "FNE".
+           MOVE "0000}" TO SRC-X
+           IF SRC-S = ZERO DISPLAY "ZERO" ELSE DISPLAY "NOT ZERO".
+           MOVE "12345-" TO SRC-TX
+           MOVE SRC-T TO DST-B   DISPLAY "T>B  " DST-B
+           MOVE "12345X" TO SRC-TX
+           MOVE SRC-T TO DST-B   DISPLAY "T>B  " DST-B
+      *    INSPECT: a signed item is converted first, its sign kept
+           MOVE "1 34J" TO SRC-X
+           INSPECT SRC-S REPLACING ALL "0" BY "9" DISPLAY "INSS " SRC-X
+           MOVE "0 00}" TO SRC-X
+           INSPECT SRC-S REPLACING ALL "1" BY "2" DISPLAY "INS0 " SRC-X
+           MOVE "1 345-" TO SRC-TX
+           INSPECT SRC-T REPLACING ALL "0" BY "7" DISPLAY "INST " SRC-TX
+           MOVE "-A 345" TO SRC-LSX
+           INSPECT SRC-LS CONVERTING "0" TO "8" DISPLAY "INSL " SRC-LSX
+           MOVE "1 345" TO SRC-X MOVE 0 TO N
+           INSPECT SRC-S TALLYING N FOR ALL "0"
+           DISPLAY "INSN " SRC-X " " N
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE -fzoned-normalization=gcos -fno-ec=data-incompatible prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[X>B  -00000000001234567890
+X>B  +00000000000000000123
+X>B  +00000000000000050123
+X>B  +00000000000000013134
+X>E  -12340
+S>B  -00000000000000012341
+U>B  +00000000000000012341
+S>B  -00000000000000012340
+S>S  12045
+EQ
+FEQ
+ZERO
+T>B  -00000000000000012345
+T>B  +00000000000000012345
+INSS 1934q
+INS0 0000p
+INST 17345-
+INSL -18345
+INSN 1 345 01
+], [])
+
+AT_CLEANUP

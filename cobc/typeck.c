@@ -7042,6 +7042,186 @@ cb_check_arithmetic (cb_tree vars, cb_tree x, const int only_numeric_allowed)
 	}
 }
 
+/* check for a numeric literal (or ZERO) of value 0, 1 or -1 */
+static int
+is_int_literal (cb_tree x, const int v)
+{
+	const struct cb_literal	*l;
+	cob_u32_t	i, int_len;
+	if (x == cb_zero) {
+		return v == 0;
+	}
+	if (!CB_NUMERIC_LITERAL_P (x)) {
+		return 0;
+	}
+	l = CB_LITERAL (x);
+	if (l->scale < 0 || (cob_u32_t)l->scale > l->size
+	 || (v == 1 && l->sign < 0) || (v == -1 && l->sign >= 0)) {
+		return 0;
+	}
+	int_len = l->size - l->scale;
+	for (i = 0; i < l->size; ++i) {
+		const int	expected = (v != 0 && i + 1 == int_len) ? '1' : '0';
+		if (l->data[i] != expected) {
+			return 0;
+		}
+	}
+	return v == 0 || int_len > 0;
+}
+
+/* zoned-normalization mf: x + 0, x - 0, x * 1, x / 1 is a MOVE of x;
+   with negations (0 - x, x * -1, x / -1) counted in *neg if not NULL */
+static cb_tree
+zoned_identity_operand (cb_tree x, int *neg)
+{
+	while (CB_BINARY_OP_P (x)) {
+		const struct cb_binary_op	*p = CB_BINARY_OP (x);
+		if (neg && p->op == '-' && is_int_literal (p->x, 0)) {
+			x = p->y;
+			++*neg;
+		} else if (neg && (p->op == '*' || p->op == '/')
+			&& is_int_literal (p->y, -1)) {
+			x = p->x;
+			++*neg;
+		} else if (neg && p->op == '*' && is_int_literal (p->x, -1)) {
+			x = p->y;
+			++*neg;
+		} else if ((p->op == '+' || p->op == '-') && is_int_literal (p->y, 0)) {
+			x = p->x;
+		} else if (p->op == '+' && is_int_literal (p->x, 0)) {
+			x = p->y;
+		} else if ((p->op == '*' || p->op == '/') && is_int_literal (p->y, 1)) {
+			x = p->x;
+		} else if (p->op == '*' && is_int_literal (p->x, 1)) {
+			x = p->y;
+		} else {
+			break;
+		}
+	}
+	if (CB_REF_OR_FIELD_P (x)
+	 && CB_TREE_CATEGORY (x) == CB_CATEGORY_NUMERIC
+	 && CB_FIELD_PTR (x)->usage == CB_USAGE_DISPLAY) {
+		return x;
+	}
+	return NULL;
+}
+
+/* zoned-normalization mf: GIVING / COMPUTE of x + 0, x * 1... is a MOVE of x
+   (no ROUNDED or SIZE ERROR that could matter) */
+static int
+zoned_arithmetic_as_move (cb_tree vars, cb_tree x)
+{
+	const cb_tree	src = zoned_identity_operand (x, NULL);
+	const struct cb_field	*sf;
+	const int	handler = current_statement->ex_handler
+		|| current_statement->not_ex_handler;
+	cb_tree		l;
+
+	if (!src) {
+		return 0;
+	}
+	sf = CB_FIELD_PTR (src);
+	for (l = vars; l; l = CB_CHAIN (l)) {
+		const cb_tree	round_opt = CB_PURPOSE (l);
+		const struct cb_field	*f = CB_FIELD_PTR (CB_VALUE (l));
+		if (!f->pic) {
+			return 0;
+		}
+		if (round_opt && CB_INTEGER_P (round_opt)
+		 && CB_INTEGER (round_opt)->val != 0
+		 && f->pic->scale < sf->pic->scale) {
+			return 0;
+		}
+		if (handler
+		 && (f->pic->scale < sf->pic->scale
+		  || f->pic->digits - f->pic->scale
+		   < sf->pic->digits - sf->pic->scale)) {
+			return 0;
+		}
+		/* not into edited, nor from unsigned into signed of another
+		   scale or into unsigned DISPLAY of a smaller scale */
+		if (CB_TREE_CATEGORY (CB_VALUE (l)) == CB_CATEGORY_NUMERIC_EDITED) {
+			return 0;
+		}
+		if (!sf->pic->have_sign
+		 && ((f->pic->have_sign && f->pic->scale != sf->pic->scale)
+		  || (!f->pic->have_sign && f->usage == CB_USAGE_DISPLAY
+		   && f->pic->scale < sf->pic->scale))) {
+			return 0;
+		}
+	}
+	for (l = vars; l; l = CB_CHAIN (l)) {
+		cb_emit (cb_build_move (src, CB_VALUE (l)));
+	}
+	return 1;
+}
+
+/* zoned-normalization mf: unsigned or trailing overpunch zoned item */
+static int
+zoned_trailing_or_unsigned (const struct cb_field *f)
+{
+	return f->usage == CB_USAGE_DISPLAY && f->pic && !f->flag_any_numeric
+	    && (!f->pic->have_sign
+	     || (!f->flag_sign_separate && !f->flag_sign_leading))
+	    && f->pic->scale >= 0 && f->pic->scale <= f->pic->digits;
+}
+
+/* zoned-normalization mf: GIVING / COMPUTE of -x, x * -1... into one
+   target, both unsigned or trailing overpunch, as MF does it */
+static int
+zoned_arithmetic_negate (cb_tree vars, cb_tree x)
+{
+#ifndef	COB_EBCDIC_MACHINE
+	int		neg = 0;
+	const cb_tree	src = zoned_identity_operand (x, &neg);
+	const struct cb_field	*sf, *f;
+
+	if (!src || neg == 0 || CB_CHAIN (vars) || cb_ebcdic_sign
+	 || CB_TREE_CATEGORY (CB_VALUE (vars)) != CB_CATEGORY_NUMERIC) {
+		return 0;
+	}
+	sf = CB_FIELD_PTR (src);
+	f = CB_FIELD_PTR (CB_VALUE (vars));
+	if (!zoned_trailing_or_unsigned (sf) || !zoned_trailing_or_unsigned (f)
+	 || f->pic->scale < sf->pic->scale) {
+		return 0;
+	}
+	/* SIZE ERROR phrase: only if the value fits */
+	if ((current_statement->ex_handler || current_statement->not_ex_handler)
+	 && f->pic->digits - f->pic->scale < sf->pic->digits - sf->pic->scale) {
+		return 0;
+	}
+	cb_emit (CB_BUILD_FUNCALL_3 ("cob_move_zoned_negate", src,
+		CB_VALUE (vars), cb_int (neg & 1)));
+	return 1;
+#else
+	(void)vars;
+	(void)x;
+	return 0;
+#endif
+}
+
+/* zoned-normalization mf: MULTIPLY 1 BY x, DIVIDE 1 INTO x do nothing */
+static int
+zoned_arithmetic_noop (cb_tree vars, cb_tree x)
+{
+	cb_tree		l;
+	if (!is_int_literal (x, 1)
+	 || current_statement->ex_handler
+	 || current_statement->not_ex_handler) {
+		return 0;
+	}
+	for (l = vars; l; l = CB_CHAIN (l)) {
+		const cb_tree	round_opt = CB_PURPOSE (l);
+		if (CB_FIELD_PTR (CB_VALUE (l))->usage != CB_USAGE_DISPLAY
+		 || (round_opt && CB_INTEGER_P (round_opt)
+		  && CB_INTEGER (round_opt)->val != 0)) {
+			return 0;
+		}
+	}
+	return 1;
+}
+
 void
 cb_emit_arithmetic (cb_tree vars, const int op, cb_tree val)
 {
@@ -7049,6 +7229,18 @@ cb_emit_arithmetic (cb_tree vars, const int op, cb_tree val)
 
 	if (cb_check_arithmetic (vars, x, op != '\0')) {
 		return;
+	}
+
+	if (cb_zoned_normalization == CB_ZONED_MF) {
+		if (op == 0) {
+			if (zoned_arithmetic_as_move (vars, x)
+			 || zoned_arithmetic_negate (vars, x)) {
+				return;
+			}
+		} else if ((op == '*' || op == '/')
+			&& zoned_arithmetic_noop (vars, x)) {
+			return;
+		}
 	}
 
 	if (!CB_BINARY_OP_P (x)
@@ -7676,6 +7868,43 @@ swap_condition_operands (struct cb_binary_op *p)
 	else if (p->op == ']') p->op = '[';
 }
 
+/* zoned-normalization mf: numeric DISPLAY item */
+static int
+zoned_mf_operand (cb_tree x)
+{
+	const struct cb_field	*f;
+	if (!CB_REF_OR_FIELD_P (x)
+	 || CB_TREE_CATEGORY (x) != CB_CATEGORY_NUMERIC) {
+		return 0;
+	}
+	f = CB_FIELD_PTR (x);
+	return f->usage == CB_USAGE_DISPLAY && f->pic && !f->flag_any_numeric;
+}
+
+/* zoned-normalization mf: compare of a numeric DISPLAY item with a literal,
+   ZERO or another one as MF does, NULL if not applicable */
+static cb_tree
+zoned_mf_cond (struct cb_binary_op *p)
+{
+	int	flags = 0;
+
+	/* note: a literal is already on the right */
+	if (!zoned_mf_operand (p->x)) {
+		return NULL;
+	}
+	if (CB_NUMERIC_LITERAL_P (p->y) || p->y == cb_zero) {
+		flags |= COB_CMP_ZONED_LITERAL;
+	} else if (!zoned_mf_operand (p->y)) {
+		return NULL;
+	}
+	if (p->op == '=' || p->op == '~') {
+		flags |= COB_CMP_ZONED_EQUAL;
+	}
+	return CB_BUILD_FUNCALL_3 ("cob_cmp_zoned_mf", p->x,
+		p->y == cb_zero ? cb_build_numeric_literal (0, "0", 0) : p->y,
+		cb_int (flags));
+}
+
 cb_tree
 cb_build_cond (cb_tree x)
 {
@@ -7760,7 +7989,14 @@ cb_build_cond (cb_tree x)
 			 && !(CB_CONST_P (p->y) || CB_LITERAL_P (p->y))) {
 				swap_condition_operands (p);
 			}
-			ret = cb_build_cond_default (p, p->x, p->y);
+			ret = NULL;
+			if (cb_zoned_normalization == CB_ZONED_MF
+			 && !p->flag_by_value) {
+				ret = zoned_mf_cond (p);
+			}
+			if (!ret) {
+				ret = cb_build_cond_default (p, p->x, p->y);
+			}
 			cb_next_binary_op_flag = p->flag;
 			ret = cb_build_binary_op (ret, p->op, p->y);
 			if (CB_VALID_TREE (ret)) {
@@ -10308,9 +10544,16 @@ evaluate_test (cb_tree s, cb_tree o)
 
 	/* x THRU y */
 	if (y) {
-		t = cb_build_binary_op (cb_build_binary_op (x, '[', s),
-					'&',
-					cb_build_binary_op (s, '[', y));
+		cb_tree	low = cb_build_binary_op (x, '[', s);
+		cb_tree	high = cb_build_binary_op (s, '[', y);
+		/* MF compares by value here */
+		if (CB_BINARY_OP_P (low)) {
+			CB_BINARY_OP (low)->flag_by_value = 1;
+		}
+		if (CB_BINARY_OP_P (high)) {
+			CB_BINARY_OP (high)->flag_by_value = 1;
+		}
+		t = cb_build_binary_op (low, '&', high);
 
 		return flag ? CB_BUILD_NEGATION (t) : t;
 	}
@@ -13069,7 +13312,12 @@ cb_build_move_field (cb_tree src, cb_tree dst)
 			 && src_f->pic->have_sign == dst_f->pic->have_sign
 			 && src_f->flag_binary_swap == dst_f->flag_binary_swap
 			 && src_f->flag_sign_leading == dst_f->flag_sign_leading
-			 && src_f->flag_sign_separate == dst_f->flag_sign_separate) {
+			 && src_f->flag_sign_separate == dst_f->flag_sign_separate
+			 && (src_f->usage != CB_USAGE_DISPLAY
+			  || cb_zoned_normalization == CB_ZONED_NONE
+			  || (cb_zoned_normalization == CB_ZONED_MF
+			   && !cb_check_overlapping ((struct cb_field *)src_f,
+					(struct cb_field *)dst_f, src, dst)))) {
 				return cb_build_move_copy (src, dst);
 			}
 			if (CB_TREE_CATEGORY (dst) == CB_CATEGORY_ALPHANUMERIC
