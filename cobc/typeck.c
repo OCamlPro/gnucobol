@@ -12000,8 +12000,10 @@ cb_check_overlapping (struct cb_field *src_f, struct cb_field *dst_f,
 		dst_off += cb_get_int (dr->offset) - 1;
 	}
 
+	/* note: the record area of a file always starts at the same position,
+	   so it can be checked even if its size is variable */
 	if (src_size == 0 || dst_size == 0
-	 || cb_field_variable_size (src_f)
+	 || (!src_f->flag_variable_record && cb_field_variable_size (src_f))
 	 || cb_field_variable_size (dst_f)) {
 		/* overlapping possible, would need more checks */
 		return 1;
