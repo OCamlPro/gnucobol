@@ -1,4 +1,19 @@
 
+2026-12-15  David Declerck <david.declerck@ocamlpro.com>
+
+	* config.def, cobc.h, config.c: new dialect option zoned-normalization
+	* codegen.c (output_module_init_function): set it in the module, with
+	  the EBCDIC table for gcos
+	* codegen.c (output_integer): no inline zoned read if not none
+	* typeck.c (cb_build_move_field): no byte copy of DISPLAY items for gcos,
+	  nor for possibly overlapping ones for mf
+	* typeck.c (cb_emit_arithmetic): MOVE for x + 0, x * 1... with mf,
+	  cob_move_zoned_negate for -x, x * -1..., nothing for MULTIPLY 1 BY x,
+	  unless EC-DATA-INCOMPATIBLE is checked or -fcorrect-numeric is set
+	* typeck.c (cb_build_cond): compare zoned items with cob_cmp_zoned_mf
+	  for mf, except for EVALUATE ... THRU
+	* tree.h (cb_binary_op): new flag_by_value
+
 2026-12-14  Simon Sobisch <simonsobisch@gnu.org>
 
 	* tree.c, tree.h, scanner.l (check_lit_length): externalize the function

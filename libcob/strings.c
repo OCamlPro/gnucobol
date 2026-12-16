@@ -64,6 +64,7 @@ struct cob_inspect_state {
 	cob_u32_t		      replacing;	/* marker about current operation being INSPECT REPLACING */
 	int			          sign;
 	cob_field			  var_copy;	/* use a copy to account for overwritten temporary field, see cob_inspect_init_common_intern */
+	unsigned char		  zoned_copy[COB_MAX_DIGITS + 1];	/* TALLYING with zoned-normalization */
 	enum inspect_type type;
 };
 
@@ -519,8 +520,33 @@ inspect_common (
    one-time cob_inspect_finish (copying the REPLACING characters back) */
 
 static COB_INLINE COB_A_INLINE void
-cob_inspect_init_common_intern (struct cob_inspect_state *st, cob_field *var)
+cob_inspect_init_common_intern (struct cob_inspect_state *st, cob_field *var,
+				const int changes)
 {
+	/* zoned-normalization: a signed item is converted first (mf: not
+	   trailing separate; gcos: keeping its sign),
+	   TALLYING works on a converted copy */
+	if (COB_MODULE_PTR
+	 && COB_MODULE_PTR->zoned_normalization != COB_ZONED_NONE
+	 && COB_FIELD_TYPE (var) == COB_TYPE_NUMERIC_DISPLAY
+	 && COB_FIELD_HAVE_SIGN (var)
+	 && (COB_MODULE_PTR->zoned_normalization == COB_ZONED_GCOS
+	  || !COB_FIELD_SIGN_SEPARATE (var) || COB_FIELD_SIGN_LEADING (var))
+	 && var->size <= sizeof (st->zoned_copy)) {
+		unsigned int	digit;
+		const int	neg = COB_MODULE_PTR->zoned_normalization == COB_ZONED_GCOS
+			&& cob_zoned_get_sign (var, &digit) < 0;
+		if (!changes) {
+			memcpy (st->zoned_copy, var->data, var->size);
+			st->var_copy = *var;
+			st->var_copy.data = st->zoned_copy;
+			var = &st->var_copy;
+		}
+		cob_decimal_move_zoned (var, var, 0);
+		if (neg) {
+			COB_PUT_SIGN (var, -1);
+		}
+	}
 	if (COB_FIELD_HAVE_SIGN (var) && !COB_FIELD_SIGN_SEPARATE(var)) {
 		/* it is allowed to TRANSFORM / INSPECT a numeric display signed element;
 		   if it isn't stored separately we need to "remove" it here and add it back
@@ -545,7 +571,7 @@ cob_inspect_init_common_intern (struct cob_inspect_state *st, cob_field *var)
 static void
 cob_inspect_init_intern (struct cob_inspect_state *st, cob_field *var, const cob_u32_t replacing)
 {
-	cob_inspect_init_common_intern (st, var);
+	cob_inspect_init_common_intern (st, var, replacing);
 	st->replacing = replacing;
 
 	if (st->size > st->mark_size) {
@@ -583,7 +609,7 @@ cob_inspect_init (cob_field *var, const cob_u32_t replacing)
 static void
 cob_inspect_init_converting_intern (struct cob_inspect_state *st, cob_field *var)
 {
-	cob_inspect_init_common_intern (st, var);
+	cob_inspect_init_common_intern (st, var, 1);
 	st->replacing = 0;	/* only set for pre 3.2 compat because of cob_inspect_finish */
 }
 void

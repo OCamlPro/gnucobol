@@ -1,4 +1,8 @@
 
+2026-12-15  David Declerck <david.declerck@ocamlpro.com>
+
+	* general: added zoned-normalization, mf in mf-strict, gcos in gcos-strict
+
 2026-11-17  Simon Sobisch <simonsobisch@gnu.org>
 
 	* runtime.cfg: document new "unsafe" runtime file handling (disabling

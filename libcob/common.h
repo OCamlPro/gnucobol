@@ -1173,6 +1173,13 @@ enum cob_statement {
 };
 #undef COB_STATEMENT
 
+/* Reading of invalid zoned data (zoned-normalization) */
+enum cob_zoned_normalization {
+	COB_ZONED_NONE = 0,	/* de-edit */
+	COB_ZONED_MF,		/* MF rules on the stored bytes */
+	COB_ZONED_GCOS		/* GCOS rules on the EBCDIC bytes */
+};
+
 
 #define COB_JSON_CJSON			1
 #define COB_JSON_JSON_C			2
@@ -1410,6 +1417,11 @@ typedef struct __cob_module {
 	const char		*section_name;		/* name of current active section */
 	const char		*paragraph_name;		/* name of current active pagagraph */
 	enum cob_statement	statement;		/* statement currently executed */
+
+	const unsigned char	*zoned_table;		/* ASCII to EBCDIC table (-febcdic-table),
+							   set only for zoned-normalization gcos */
+	enum cob_zoned_normalization	zoned_normalization;	/* Reading of invalid
+								   zoned data */
 
 } cob_module;
 
@@ -2010,6 +2022,10 @@ COB_EXPIMP int	cob_check_linkage_size	(const char *,
 
 /* Comparison functions */
 COB_EXPIMP int	cob_numeric_cmp		(cob_field *, cob_field *);
+COB_EXPIMP int	cob_cmp_zoned_mf	(cob_field *, cob_field *, const int);
+/* flags of cob_cmp_zoned_mf */
+#define COB_CMP_ZONED_LITERAL	0x01	/* second operand is a literal or ZERO */
+#define COB_CMP_ZONED_EQUAL	0x02	/* relation "=" or "NOT =" */
 COB_EXPIMP int	cob_bcd_cmp		(cob_field *, cob_field *);
 COB_EXPIMP int	cob_numeric_display_cmp		(cob_field *, cob_field *);
 COB_EXPIMP int	cob_numeric_display_cmp_zero	(cob_field *);
@@ -2054,6 +2070,7 @@ COB_EXPIMP const char *COB_ZEROES_ALPHABETIC;	/* PIC X/A/U ZEROES */
 /*******************************/
 
 COB_EXPIMP void		cob_move	(cob_field *, cob_field *);
+COB_EXPIMP void		cob_move_zoned_negate	(cob_field *, cob_field *, const int);
 COB_EXPIMP void		cob_move_ibm	(void *, void *, const int);
 COB_EXPIMP void		cob_init_table	(void *, const size_t, const size_t);
 COB_EXPIMP void		cob_set_int	(cob_field *, const int);
