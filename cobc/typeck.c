@@ -7042,18 +7042,88 @@ cb_check_arithmetic (cb_tree vars, cb_tree x, const int only_numeric_allowed)
 	}
 }
 
+/* get the codes of the size exceptions which may be raised
+   when evaluating the expression x */
+static int
+get_size_codes (cb_tree x)
+{
+	int	codes = 0;
+
+	if (!x) {
+		return 0;
+	}
+	if (CB_LIST_P (x)) {
+		for (; x; x = CB_CHAIN (x)) {
+			codes |= get_size_codes (CB_VALUE (x));
+		}
+		return codes;
+	}
+	if (CB_REFERENCE_P (x)) {
+		const struct cb_reference	*r = CB_REFERENCE (x);
+		return get_size_codes (r->subs)
+		     | get_size_codes (r->offset)
+		     | get_size_codes (r->length);
+	}
+	if (CB_INTRINSIC_P (x)) {
+		/* some functions use cob_decimal_div / cob_decimal_pow */
+		return CB_EXCEPTION_CODE (COB_EC_SIZE_ZERO_DIVIDE)
+		     | CB_EXCEPTION_CODE (COB_EC_SIZE_EXPONENTIATION);
+	}
+	if (CB_BINARY_OP_P (x)) {
+		const struct cb_binary_op	*p = CB_BINARY_OP (x);
+		if (p->op == '/') {
+			codes = CB_EXCEPTION_CODE (COB_EC_SIZE_ZERO_DIVIDE);
+		} else if (p->op == '^') {
+			codes = CB_EXCEPTION_CODE (COB_EC_SIZE_EXPONENTIATION);
+		}
+		return codes | get_size_codes (p->x) | get_size_codes (p->y);
+	}
+	return 0;
+}
+
+/* EC-SIZE-TRUNCATION is only raised with ROUNDED MODE IS PROHIBITED */
+static int
+get_rounded_size_code (cb_tree round_opt)
+{
+	if (CB_INTEGER (round_opt)->val & COB_STORE_PROHIBITED) {
+		return CB_EXCEPTION_CODE (COB_EC_SIZE_TRUNCATION);
+	}
+	return 0;
+}
+
+/* keep the size exceptions the current statement can't raise,
+   so we don't generate a check for them */
+static void
+set_unused_size_codes (const int codes)
+{
+	current_statement->ec_size_unused = ~codes
+		& (CB_EXCEPTION_CODE (COB_EC_SIZE_ZERO_DIVIDE)
+		 | CB_EXCEPTION_CODE (COB_EC_SIZE_EXPONENTIATION)
+		 | CB_EXCEPTION_CODE (COB_EC_SIZE_TRUNCATION));
+}
+
 void
 cb_emit_arithmetic (cb_tree vars, const int op, cb_tree val)
 {
 	cb_tree	x = cb_check_numeric_value (val);
+	cb_tree	l;
+	int	codes;
 
 	if (cb_check_arithmetic (vars, x, op != '\0')) {
 		return;
 	}
 
+	codes = get_size_codes (x) | get_size_codes (vars);
+	if (op == '/') {
+		codes |= CB_EXCEPTION_CODE (COB_EC_SIZE_ZERO_DIVIDE);
+	}
+	for (l = vars; l; l = CB_CHAIN (l)) {
+		codes |= get_rounded_size_code (CB_PURPOSE (l));
+	}
+	set_unused_size_codes (codes);
+
 	if (!CB_BINARY_OP_P (x)
 	 && (op == '+' || op == '-' || op == '*' || op == '/')) {
-		cb_tree l;
 		cb_emit_incompat_data_checks (x);
 		for (l = vars; l; l = CB_CHAIN (l)) {
 			const cb_tree	target = CB_VALUE (l);
@@ -8169,6 +8239,10 @@ cb_emit_corresponding (cb_tree (*func) (cb_tree f1, cb_tree f2, cb_tree f3),
 	if (cb_validate_one (x2)) {
 		return;
 	}
+
+	set_unused_size_codes (get_size_codes (x1)
+		| get_size_codes (x2)
+		| get_rounded_size_code (opt));
 
 	if (!emit_corresponding (func, x1, x2, opt)) {
 		cb_warning_x (cb_warn_corresponding, x2, _("no CORRESPONDING items found"));
@@ -10261,6 +10335,13 @@ cb_emit_divide (cb_tree dividend, cb_tree divisor, cb_tree quotient,
 	 || remainder_field == cb_error_node) {
 		return;
 	}
+
+	set_unused_size_codes (CB_EXCEPTION_CODE (COB_EC_SIZE_ZERO_DIVIDE)
+		| get_size_codes (dividend)
+		| get_size_codes (divisor)
+		| get_size_codes (quotient_field)
+		| get_size_codes (remainder_field)
+		| get_rounded_size_code (CB_PURPOSE (quotient)));
 
 	cb_emit (CB_BUILD_FUNCALL_4 ("cob_div_quotient", dividend, divisor,
 		quotient_field, build_store_option (quotient_field, CB_PURPOSE (quotient))));

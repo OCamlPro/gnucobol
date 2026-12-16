@@ -1546,6 +1546,7 @@ struct cb_statement {
 	cb_tree			debug_nodups;		/* Field DEBUG dups */
 	struct cb_attr_struct	*attr_ptr;		/* Attributes */
 	enum cb_handler_type	handler_type;		/* Handler type */
+	int			ec_size_unused;		/* EC-SIZE codes not raised */
 	unsigned int		flag_no_based	: 1;	/* Check BASED */
 	unsigned int		flag_in_debug	: 1;	/* In DEBUGGING */
 	unsigned int		flag_callback	: 1;	/* DEBUG Callback */

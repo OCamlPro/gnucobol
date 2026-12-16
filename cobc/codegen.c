@@ -8991,8 +8991,10 @@ output_ec_condition_for_handler (const enum cb_handler_type handler_type)
 	}
 }
 
+/* output the check for the enabled size exceptions,
+   without the ones the statement can't raise */
 static void
-output_ec_size_handler (void)
+output_ec_size_handler (const struct cb_statement *stmt)
 {
 	int ec_checked = 0;
 	if (CB_EXCEPTION_ENABLE (COB_EC_SIZE_ADDRESS)) {
@@ -9016,13 +9018,14 @@ output_ec_size_handler (void)
 	if (CB_EXCEPTION_ENABLE (COB_EC_SIZE_ZERO_DIVIDE)) {
 		ec_checked |= CB_EXCEPTION_CODE (COB_EC_SIZE_ZERO_DIVIDE);
 	}
+	ec_checked &= 0x00FF & ~stmt->ec_size_unused;
 	if (ec_checked) {
 		output_line (
 			"if (((cob_glob_ptr->cob_exception_code & 0x%04x) == 0x%04x)",
 			CB_EXCEPTION_CODE (COB_EC_SIZE),
 			CB_EXCEPTION_CODE (COB_EC_SIZE));
 		output_line (" && ((cob_glob_ptr->cob_exception_code & 0x%04x) != 0)",
-			ec_checked & 0x00FF);
+			ec_checked);
 		output_line ( " && (cob_glob_ptr->cob_got_exception > 0))");
 		output_line ("\t" "cob_fatal_error (COB_FERROR_FATAL_EC);");
 	}
@@ -9497,7 +9500,7 @@ output_stmt (cb_tree x)
 		if (p->handler_type == SIZE_ERROR_HANDLER
 		 && p->ex_handler == NULL
 		 && p->not_ex_handler == NULL) {
-			output_ec_size_handler ();
+			output_ec_size_handler (p);
 		}
 
 		break;
