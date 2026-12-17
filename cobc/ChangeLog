@@ -1,4 +1,10 @@
 
+2026-12-18  David Declerck <david.declerck@ocamlpro.com>
+
+	* codegen.c (deduce_initialize_type, output_initialize_to_value):
+	  with EBCDIC sign, VALUE ZERO and INITIALIZE of a signed DISPLAY
+	  item store a positive zero
+
 2026-12-14  Simon Sobisch <simonsobisch@gnu.org>
 
 	* tree.c, tree.h, scanner.l (check_lit_length): externalize the function

@@ -171,6 +171,62 @@ AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [{ABCDEFGHI}JKLMNOPQR])
 AT_CLEANUP
 
 
+AT_SETUP([DISPLAY: Sign EBCDIC, VALUE ZERO and INITIALIZE])
+AT_KEYWORDS([display initialize])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION   DIVISION.
+       PROGRAM-ID.      prog.
+       DATA             DIVISION.
+       WORKING-STORAGE  SECTION.
+       01 G-VAL.
+         02 V1          PIC S9(4)     VALUE ZERO.
+         02 V2          PIC S9(4)     SIGN LEADING VALUE ZERO.
+         02 V3          PIC S9(2)V99  VALUE ZERO.
+         02 V4          PIC S9(4)     SIGN TRAILING SEPARATE VALUE ZERO.
+         02 V5          PIC 9(4)      VALUE ZERO.
+       01 G-INI.
+         02 I1          PIC S9(4)     VALUE 1.
+         02 I2          PIC S9(4)     SIGN LEADING VALUE 1.
+         02 I3          PIC S9(2)V99  VALUE 1.
+         02 I4          PIC S9(4)     SIGN TRAILING SEPARATE VALUE 1.
+         02 I5          PIC 9(4)      VALUE 1.
+       01 G-GRP.
+         02 J1          PIC S9(4)     VALUE 1.
+         02 J2          PIC S9(4)     SIGN LEADING VALUE 1.
+         02 J3          PIC S9(2)V99  VALUE 1.
+         02 J4          PIC S9(4)     SIGN TRAILING SEPARATE VALUE 1.
+         02 J5          PIC 9(4)      VALUE 1.
+       01 G-ZERO        VALUE ZERO.
+         02 Z1          PIC S9(4).
+       PROCEDURE        DIVISION.
+           INITIALIZE I1 I2 I3 I4 I5
+           INITIALIZE G-GRP
+           DISPLAY G-VAL
+           DISPLAY G-INI
+           DISPLAY G-GRP
+           DISPLAY G-ZERO
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE -fsign=ebcdic prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[000{{000000{0000+0000
+000{{000000{0000+0000
+000{{000000{0000+0000
+0000
+])
+AT_CHECK([$COMPILE -fsign=ascii prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[0000000000000000+0000
+0000000000000000+0000
+0000000000000000+0000
+0000
+])
+
+AT_CLEANUP
+
+
 AT_SETUP([DISPLAY: unsigned])
 AT_KEYWORDS([display])
 
