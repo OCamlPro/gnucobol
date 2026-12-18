@@ -1,4 +1,12 @@
 
+2026-12-18  David Declerck <david.declerck@ocamlpro.com>
+
+	* coblocal.h (COB_SIGN_SAVE, COB_SIGN_RESTORE): new macros
+	* move.c, numeric.c, common.c, strings.c: keep the sign byte of
+	  a DISPLAY field that is only read (MOVE, compare, INSPECT...)
+	* reportio.c (control_copy): save and restore CONTROL fields
+	  by byte copy
+
 2026-12-15  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
 
 	* numeric.c: (cob_add_bcd) fixed omission of COB_STORE_NEAR_EVEN

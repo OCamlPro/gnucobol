@@ -171,6 +171,112 @@ AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [{ABCDEFGHI}JKLMNOPQR])
 AT_CLEANUP
 
 
+AT_SETUP([DISPLAY: sign byte kept when only read])
+AT_KEYWORDS([display sign ebcdic move inspect])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION   DIVISION.
+       PROGRAM-ID.      prog.
+       DATA             DIVISION.
+       WORKING-STORAGE  SECTION.
+       >>IF LEAD DEFINED
+       01  S            PIC S9(4) SIGN LEADING.
+       >>ELSE
+       01  S            PIC S9(4).
+       >>END-IF
+       01  SX REDEFINES S PIC X(4).
+       01  C            PIC X(4).
+       01  W            PIC X(12).
+       01  NB           PIC S9(4) COMP-5 VALUE 0.
+       01  T            PIC S9(4) COMP-5.
+       01  U            PIC 9(4).
+       01  D            PIC S9(6).
+       01  X            PIC X(4).
+       01  XE           PIC X(4)BX.
+       01  E            PIC -9999.
+       01  Z            PIC 9(5) BLANK WHEN ZERO.
+       01  P            PIC S9(4) COMP-3.
+       01  B            PIC S9(4) COMP-5.
+       PROCEDURE        DIVISION.
+      *>   sign byte (last, or first with LEAD): digit, x00, xFF
+           MOVE "0014" TO C
+           PERFORM ALL-TESTS
+           MOVE X"30303100" TO C
+           PERFORM ALL-TESTS
+           MOVE LOW-VALUES TO C
+           PERFORM ALL-TESTS
+           MOVE X"FF303100" TO C
+           PERFORM ALL-TESTS
+      *>   a changed sign byte still gets its sign
+           MOVE -1234 TO S
+           INSPECT S REPLACING ALL "4" BY "5"
+           IF S NOT = -1235
+              ADD 1 TO NB
+              DISPLAY "BUG REPLACING " S
+           END-IF
+           IF NB = 0
+              DISPLAY "OK"
+           END-IF
+           MOVE 0 TO RETURN-CODE
+           STOP RUN.
+       ALL-TESTS.
+           MOVE C TO SX MOVE S TO U
+           MOVE "MOVE 9(4)" TO W PERFORM CHK
+           MOVE C TO SX MOVE S TO X
+           MOVE "MOVE X(4)" TO W PERFORM CHK
+           MOVE C TO SX MOVE S TO XE
+           MOVE "MOVE X(4)BX" TO W PERFORM CHK
+           MOVE C TO SX MOVE S TO E
+           MOVE "MOVE -9999" TO W PERFORM CHK
+           MOVE C TO SX MOVE S TO Z
+           MOVE "MOVE BWZ" TO W PERFORM CHK
+           MOVE C TO SX MOVE S TO P
+           MOVE "MOVE COMP-3" TO W PERFORM CHK
+           MOVE C TO SX MOVE S TO B
+           MOVE "MOVE COMP-5" TO W PERFORM CHK
+           MOVE C TO SX MOVE S TO RETURN-CODE
+           MOVE "RETURN-CODE" TO W PERFORM CHK
+           MOVE C TO SX PERFORM S TIMES CONTINUE END-PERFORM
+           MOVE "PERFORM" TO W PERFORM CHK
+           MOVE C TO SX
+           COMPUTE D = S + 1 ON SIZE ERROR CONTINUE END-COMPUTE
+           MOVE "COMPUTE" TO W PERFORM CHK
+           MOVE C TO SX IF S = U CONTINUE END-IF
+           MOVE "IF = 9(4)" TO W PERFORM CHK
+           MOVE C TO SX IF S = SPACE CONTINUE END-IF
+           MOVE "IF = SPACE" TO W PERFORM CHK
+           MOVE C TO SX IF S = "0012" CONTINUE END-IF
+           MOVE "IF = literal" TO W PERFORM CHK
+           MOVE C TO SX IF X = S CONTINUE END-IF
+           MOVE "IF X(4) =" TO W PERFORM CHK
+           MOVE C TO SX INSPECT S TALLYING T FOR ALL "9"
+           MOVE "TALLYING" TO W PERFORM CHK
+           MOVE C TO SX INSPECT S CONVERTING "9" TO "8"
+           MOVE "CONVERTING" TO W PERFORM CHK.
+       CHK.
+           IF SX NOT = C
+              ADD 1 TO NB
+              DISPLAY "BUG " W " " FUNCTION HEX-OF (C) " -> "
+                      FUNCTION HEX-OF (SX)
+           END-IF.
+])
+
+AT_CHECK([$COMPILE -fno-ec=DATA-INCOMPATIBLE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [OK
+], [])
+AT_CHECK([$COMPILE -fno-ec=DATA-INCOMPATIBLE -fsign=EBCDIC prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [OK
+], [])
+AT_CHECK([$COMPILE -fno-ec=DATA-INCOMPATIBLE -DLEAD prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [OK
+], [])
+AT_CHECK([$COMPILE -fno-ec=DATA-INCOMPATIBLE -DLEAD -fsign=EBCDIC prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [OK
+], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([DISPLAY: unsigned])
 AT_KEYWORDS([display])
 

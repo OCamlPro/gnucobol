@@ -134,6 +134,15 @@ cob_field_dup (cob_field *f, int incr)
 }
 
 /*
+ * Copy a CONTROL field to/from its saved value, data unchanged
+ */
+static void
+control_copy (const cob_field *src, cob_field *dst)
+{
+	memcpy (dst->data, src->data, src->size < dst->size ? src->size : dst->size);
+}
+
+/*
  * Free a field created by cob_field_dup
  */
 static void
@@ -1661,7 +1670,7 @@ PrintFirstHeading:
 					report_line_and(r,rr->ref_line,COB_REPORT_CONTROL_HEADING);
 				}
 			}
-			cob_move (rc->f,rc->val);	/* Save current field data */
+			control_copy (rc->f, rc->val);	/* Save current field data */
 			rc->data_change = FALSE;
 		}
 		DEBUG_LOG("rw",("Finished First GENERATE\n"));
@@ -1698,8 +1707,8 @@ PrintFirstHeading:
 				(void)cob_field_to_string (rc->f, wrk, sizeof(wrk)-1, CCM_NONE);
 				DEBUG_LOG("rw",("'%s'\n",wrk));
 #endif
-				cob_move(rc->f, rc->sf);	/* Save new CONTROL value */
-				cob_move(rc->val,rc->f);	/* Prev value for FOOTING */
+				control_copy (rc->f, rc->sf);	/* Save new CONTROL value */
+				control_copy (rc->val, rc->f);	/* Prev value for FOOTING */
 				if(rc->sequence > maxctl)
 					maxctl = rc->sequence;
 
@@ -1713,8 +1722,8 @@ PrintFirstHeading:
 					rp->data_change = TRUE;
 					DEBUG_LOG("rw",(" Control Break %s order %d also ...\n",
 							rp->name,rp->sequence));
-					cob_move(rp->f, rp->sf); /* Save CONTROL value */
-					cob_move(rp->val,rp->f); /* Prev value for FOOTING */
+					control_copy (rp->f, rp->sf); /* Save CONTROL value */
+					control_copy (rp->val, rp->f); /* Prev value for FOOTING */
 				}
 			}
 		}
@@ -1756,7 +1765,7 @@ PrintFooting:
 						}
 					}
 				}
-				cob_move(rc->sf,rc->f);	/* Put new CONTROL value back */
+				control_copy (rc->sf, rc->f);	/* Put new CONTROL value back */
 			}
 		}
 		if(r->foot_next_page) {
@@ -1792,7 +1801,7 @@ PrintHeading:
 						rr->ref_line->suppress = FALSE;
 					}
 				}
-				cob_move (rc->f,rc->val);	/* Save current field data */
+				control_copy (rc->f, rc->val);	/* Save current field data */
 			}
 			rc->data_change = FALSE;
 		}
