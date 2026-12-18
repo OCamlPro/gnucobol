@@ -1,4 +1,9 @@
 
+2026-12-18  David Declerck <david.declerck@ocamlpro.com>
+
+	* general: add normalize-negative-zero, enabled for mf-strict,
+	  ibm-strict, mvs-strict, bs2000-strict, gcos-strict, realia-strict
+
 2026-11-17  Simon Sobisch <simonsobisch@gnu.org>
 
 	* runtime.cfg: document new "unsafe" runtime file handling (disabling
