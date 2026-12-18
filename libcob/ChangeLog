@@ -1,4 +1,17 @@
 
+2026-12-18  David Declerck <david.declerck@ocamlpro.com>
+
+	* coblocal.h (cob_read_sign, COB_READ_SIGN, COB_UNSIGNED_BYTE),
+	  common.c (cob_decode_sign): get the sign of a DISPLAY field
+	  without changing it; removed COB_GET_SIGN, COB_GET_SIGN_ADJUST
+	  and COB_PUT_SIGN_ADJUSTED
+	* move.c, numeric.c, common.c: use it where a field is only
+	  read (MOVE, compare, arithmetic...)
+	* strings.c: INSPECT reads the sign byte as its digit and only
+	  changes it if that digit is replaced or converted
+	* reportio.c (control_copy): save and restore CONTROL fields
+	  by byte copy
+
 2026-12-10  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
 
 	* screenio.c changed PARM structures to use cob_u16_t instead

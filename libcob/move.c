@@ -384,13 +384,36 @@ error:
 static void
 cob_move_display_to_display (cob_field *f1, cob_field *f2)
 {
-	const int	sign = COB_GET_SIGN (f1);
+	const unsigned char	*sign_pos;
+	unsigned char	sign_byte;
+	const int	sign = COB_READ_SIGN (f1, &sign_pos, &sign_byte);
 
 	store_common_region (f2, COB_FIELD_DATA (f1), COB_FIELD_SIZE (f1),
 			     COB_FIELD_SCALE (f1), 0);
+	if (unlikely (sign_pos != NULL)) {
+		/* the sign byte was stored as is, store its digit instead;
+		   note: 'f1' has no separate sign here */
+		const int	pos = (int)(sign_pos - f1->data)
+			- ((int)f1->size - COB_FIELD_SCALE (f1))
+			+ ((int)COB_FIELD_SIZE (f2) - COB_FIELD_SCALE (f2));
+		if (pos >= 0 && pos < (int)COB_FIELD_SIZE (f2)) {
+			COB_FIELD_DATA (f2)[pos] = sign_byte;
+		}
+	}
 
-	COB_PUT_SIGN (f1, sign);
 	COB_PUT_SIGN (f2, sign);
+}
+
+/* copy source data, its sign byte being read as 'sign_byte' */
+static void
+copy_unsigned (unsigned char *dst, const unsigned char *src, const size_t size,
+	       const unsigned char *sign_pos, const unsigned char sign_byte)
+{
+	memmove (dst, src, size);
+	if (unlikely (sign_pos != NULL)
+	 && sign_pos >= src && sign_pos < src + size) {
+		dst[sign_pos - src] = sign_byte;
+	}
 }
 
 static void
@@ -400,12 +423,13 @@ cob_move_display_to_alphanum (cob_field *f1, cob_field *f2)
 	unsigned char	*data2 = f2->data;
 	const size_t		size1 = COB_FIELD_SIZE (f1);
 	size_t		size2 = f2->size;
-	/* note: can't use the "adjust" variant here as we don't convert to digit;
-	   CHECKME for using a buffer instead of original data or intermediate_move */
-	const int		sign = COB_GET_SIGN (f1);
+	/* note: can't use the "adjust" variant here as we don't convert to digit */
+	const unsigned char	*sign_pos;
+	unsigned char	sign_byte;
 	int		diff;
 	int		zero_size;
 
+	(void)COB_READ_SIGN (f1, &sign_pos, &sign_byte);
 	if (unlikely (COB_FIELD_SCALE (f1) < 0)) {
 		/* Scaling */
 		zero_size = (int)-COB_FIELD_SCALE (f1);
@@ -428,14 +452,15 @@ cob_move_display_to_alphanum (cob_field *f1, cob_field *f2)
 				data2 += diff;
 				size2 -= diff;
 			}
-			memmove (data2, data1 + size1 - size2, size2);
+			copy_unsigned (data2, data1 + size1 - size2, size2,
+				       sign_pos, sign_byte);
 		}
 	} else {
 		diff = (int)(size2 - size1);
 		if (diff < 0) {
-			memmove (data2, data1, size2);
+			copy_unsigned (data2, data1, size2, sign_pos, sign_byte);
 		} else {
-			memmove (data2, data1, size1);
+			copy_unsigned (data2, data1, size1, sign_pos, sign_byte);
 			if (zero_size) {
 				/* Implied 0 ('P's) */
 				zero_size = cob_min_int (zero_size, diff);
@@ -449,8 +474,6 @@ cob_move_display_to_alphanum (cob_field *f1, cob_field *f2)
 			}
 		}
 	}
-
-	COB_PUT_SIGN (f1, sign);
 }
 
 static void
@@ -535,7 +558,9 @@ cob_move_display_to_packed (cob_field *f1, cob_field *f2)
 	/*                                                          */
 	/************************************************************/
 
-	const int	sign = COB_GET_SIGN_ADJUST (f1);
+	const unsigned char	*sign_pos;
+	unsigned char	sign_byte;
+	const int	sign = COB_READ_SIGN_ADJUST (f1, &sign_pos, &sign_byte);
 	const short	scale1 = COB_FIELD_SCALE (f1);
 	const short	scale2 = COB_FIELD_SCALE (f2);
 	const int	target_no_sign_nibble = COB_FIELD_NO_SIGN_NIBBLE (f2);
@@ -658,7 +683,19 @@ cob_move_display_to_packed (cob_field *f1, cob_field *f2)
 		*q = (unsigned char) ((*p << 4) & 0xF0);
 	}
 
-	COB_PUT_SIGN_ADJUSTED (f1, sign);
+	if (unlikely (sign_pos != NULL)) {
+		/* the sign byte was stored as is, store its digit instead */
+		const int	pos = (int)(sign_pos - COB_FIELD_DATA (f1))
+				    - f1_offset + f2_offset;
+		if (pos >= 0 && pos < (int)f2_digits) {
+			q = f2->data + (pos >> 1);
+			if (pos & 1) {
+				*q = (*q & 0xF0) | COB_D2I (sign_byte);
+			} else {
+				*q = (*q & 0x0F) | (unsigned char)(COB_D2I (sign_byte) << 4);
+			}
+		}
+	}
 
 	if (COB_FIELD_DIGITS(f2) < f2_digits) {
 		*(f2->data) &= 0x0f;
@@ -864,10 +901,13 @@ cob_move_binary_to_binary (cob_field *f1, cob_field *f2)
 static void
 cob_move_display_to_binary (cob_field *f1, cob_field *f2)
 {
+	const unsigned char	*sign_pos;
+	unsigned char	sign_byte;
 	const unsigned char	*data1 = COB_FIELD_DATA (f1);
 	const size_t		size1 = COB_FIELD_SIZE (f1);
 	const size_t	size = size1 - COB_FIELD_SCALE (f1) + COB_FIELD_SCALE (f2);
 	cob_u64_t		val = 0;
+	cob_u64_t		sign_fix = 0;
 	size_t		i;
 	int			sign;
 	unsigned short target_digits;
@@ -910,7 +950,13 @@ cob_move_display_to_binary (cob_field *f1, cob_field *f2)
 	}
 
 	/* Get value */
-	sign = COB_GET_SIGN_ADJUST (f1);
+	sign = COB_READ_SIGN_ADJUST (f1, &sign_pos, &sign_byte);
+	if (unlikely (sign_pos != NULL)
+	 && sign_pos >= data1 + i && sign_pos < data1 + size) {
+		/* the sign byte is added as is below: difference to its digit */
+		sign_fix = (cob_u64_t)(COB_D2I (sign_byte) - COB_D2I (*sign_pos))
+			 * cob_exp10_ll[data1 + size - 1 - sign_pos];
+	}
 	for ( ; i < size; ++i) {
 		if (i < size1) {
 			val = val * 10 + COB_D2I (data1[i]);
@@ -918,6 +964,7 @@ cob_move_display_to_binary (cob_field *f1, cob_field *f2)
 			val *= 10;
 		}
 	}
+	val += sign_fix;
 
 	if (COB_FIELD_HAVE_SIGN (f2)) {
 		cob_s64_t	val2;
@@ -930,8 +977,6 @@ cob_move_display_to_binary (cob_field *f1, cob_field *f2)
 	} else {
 		cob_binary_mset_uint64 (f2, val);
 	}
-
-	COB_PUT_SIGN_ADJUSTED (f1, sign);
 }
 
 static void
@@ -1013,7 +1058,9 @@ optimized_move_display_to_edited (cob_field *f1, cob_field *f2)
 	const cob_pic_symbol	*p;
 	unsigned char		*src_last = src + f1->size - 1;
 	unsigned char		*dst_end = f2->data + f2->size;
-	const int		sign = COB_GET_SIGN (f1);
+	const unsigned char	*sign_pos;
+	unsigned char	sign_byte;
+	const int		sign = COB_READ_SIGN (f1, &sign_pos, &sign_byte);
 
 	unsigned char	*prev_float_char = NULL;
 	unsigned char	*sign_position   = NULL;
@@ -1091,12 +1138,10 @@ optimized_move_display_to_edited (cob_field *f1, cob_field *f2)
 		unsigned char *check = src;
 		unsigned char *check_end = COB_FIELD_HAVE_SIGN (f1) && COB_FIELD_SIGN_SEPARATE (f1) && !COB_FIELD_SIGN_LEADING (f1) ? src_last - 1 : src_last;
 		for (; (check <= check_end) ; check++) {
-			if (COB_D2I (*check) != 0) break;
+			if (COB_D2I (COB_UNSIGNED_BYTE (check, sign_pos, sign_byte)) != 0) break;
 		}
 		if (check > check_end) {
 			memset (dst, ' ', f2->size);
-			/* Restore the source sign */
-			COB_PUT_SIGN (f1, sign);
 			return;
 		}
 	}
@@ -1125,7 +1170,7 @@ optimized_move_display_to_edited (cob_field *f1, cob_field *f2)
 
 			case '9':
 				suppress_zero = 0;
-				src_num = COB_D2I (*src);
+				src_num = COB_D2I (COB_UNSIGNED_BYTE (src, sign_pos, sign_byte));
 				*dst = COB_I2D (src_num);
 				if (src_num != 0) {
 					is_zero = 0;
@@ -1135,7 +1180,7 @@ optimized_move_display_to_edited (cob_field *f1, cob_field *f2)
 				break;
 
 			case 'Z':
-				src_num = COB_D2I (*src);
+				src_num = COB_D2I (COB_UNSIGNED_BYTE (src, sign_pos, sign_byte));
 				*dst = COB_I2D (src_num);
 				pad = ' ';
 				if (src_num != 0) {
@@ -1150,7 +1195,7 @@ optimized_move_display_to_edited (cob_field *f1, cob_field *f2)
 				break;
 
 			case '*':
-				src_num = COB_D2I (*src);
+				src_num = COB_D2I (COB_UNSIGNED_BYTE (src, sign_pos, sign_byte));
 				*dst = COB_I2D (src_num);
 				have_check_protect = 1;
 				if (src_num != 0) {
@@ -1178,7 +1223,7 @@ optimized_move_display_to_edited (cob_field *f1, cob_field *f2)
 					dst++;
 					break;
 				} else {
-					src_num = COB_D2I (*src);
+					src_num = COB_D2I (COB_UNSIGNED_BYTE (src, sign_pos, sign_byte));
 					if (src_num == 0 && suppress_zero && !have_decimal_point) {
 						*prev_float_char = ' ';
 						prev_float_char = dst;
@@ -1295,7 +1340,7 @@ optimized_move_display_to_edited (cob_field *f1, cob_field *f2)
 						dst++;
 						break;
 				} else {
-					src_num = COB_D2I (*src);
+					src_num = COB_D2I (COB_UNSIGNED_BYTE (src, sign_pos, sign_byte));
 					if ((src_num == 0) && (suppress_zero) && (!have_decimal_point)) {
 						*prev_float_char = ' ';
 						prev_float_char = dst;
@@ -1321,9 +1366,6 @@ optimized_move_display_to_edited (cob_field *f1, cob_field *f2)
 #ifndef NDEBUG
 	loop_end:
 #endif
-
-	/* Restore the source sign */
-	COB_PUT_SIGN (f1, sign);
 
 	/************************************************************/
 	/*  after the edited string is built from the mask          */
@@ -1452,10 +1494,11 @@ cob_move_alphanum_to_edited (cob_field *f1, cob_field *f2)
 	unsigned char	*dst = f2->data;
 	unsigned char	*src = COB_FIELD_DATA (f1);
 	const unsigned char	*max = src + COB_FIELD_SIZE (f1);
-	/* note: can't use the "adjust" variant here as we don't convert to digit;
-	   CHECKME for using a buffer instead of original data or intermediate_move */
-	const int	sign = COB_GET_SIGN (f1);
+	/* note: can't use the "adjust" variant here as we don't convert to digit */
+	const unsigned char	*sign_pos;
+	unsigned char	sign_byte;
 
+	(void)COB_READ_SIGN (f1, &sign_pos, &sign_byte);
 	for (p = COB_FIELD_PIC (f2); p->symbol; ++p) {
 		const unsigned char	c = p->symbol;
 		int 	n = p->times_repeated;
@@ -1464,7 +1507,12 @@ cob_move_alphanum_to_edited (cob_field *f1, cob_field *f2)
 			case 'A':
 			case 'X':
 			case '9':
-				*dst++ = (src < max) ? *src++ : ' ';
+				if (src < max) {
+					*dst++ = COB_UNSIGNED_BYTE (src, sign_pos, sign_byte);
+					src++;
+				} else {
+					*dst++ = ' ';
+				}
 				break;
 			case '0':
 			case '/':
@@ -1478,8 +1526,6 @@ cob_move_alphanum_to_edited (cob_field *f1, cob_field *f2)
 			}
 		}
 	}
-
-	COB_PUT_SIGN (f1, sign);
 }
 
 /* MOVE dispatcher */
@@ -2280,14 +2326,16 @@ cob_display_get_int (cob_field *f)
 {
 	const short	scale = COB_FIELD_SCALE (f);
 	const unsigned char	*data = COB_FIELD_DATA (f);
-	const int		sign = COB_GET_SIGN_ADJUST (f);
+	const unsigned char	*sign_pos;
+	unsigned char	sign_byte;
+	const int		sign = COB_READ_SIGN_ADJUST (f, &sign_pos, &sign_byte);
 	size_t		size = COB_FIELD_SIZE (f);
 	size_t		i;
 	int		val = 0;
 
 	/* Skip leading zeros (and zero-like-data like space/low-value) */
 	for (i = 0; i < size; ++i) {
-		if (COB_D2I (data[i]) != 0) {
+		if (COB_D2I (COB_UNSIGNED_BYTE (data + i, sign_pos, sign_byte)) != 0) {
 			break;
 		}
 	}
@@ -2295,20 +2343,21 @@ cob_display_get_int (cob_field *f)
 	/* Get value */
 	if (scale < 0) {
 		for (; i < size; ++i) {
-			val = val * 10 + COB_D2I (data[i]);
+			val = val * 10
+			    + COB_D2I (COB_UNSIGNED_BYTE (data + i, sign_pos, sign_byte));
 		}
 		val *= cob_exp10[-scale];
 	} else {
 		size -= scale;
 		for (; i < size; ++i) {
-			val = val * 10 + COB_D2I (data[i]);
+			val = val * 10
+			    + COB_D2I (COB_UNSIGNED_BYTE (data + i, sign_pos, sign_byte));
 		}
 	}
 	if (sign < 0) {
 		val = -val;
 	}
 
-	COB_PUT_SIGN_ADJUSTED (f, sign);
 	return val;
 }
 
@@ -2317,14 +2366,16 @@ display_get_long_long (cob_field *f)
 {
 	const short	scale = COB_FIELD_SCALE (f);
 	const unsigned char	*data = COB_FIELD_DATA (f);
-	const int		sign = COB_GET_SIGN_ADJUST (f);
+	const unsigned char	*sign_pos;
+	unsigned char	sign_byte;
+	const int		sign = COB_READ_SIGN_ADJUST (f, &sign_pos, &sign_byte);
 	size_t		size = COB_FIELD_SIZE (f);
 	size_t		i;
 	cob_s64_t	val = 0;
 
 	/* Skip leading zeros (and zero-like-data like space/low-value) */
 	for (i = 0; i < size; ++i) {
-		if (COB_D2I (data[i]) != 0) {
+		if (COB_D2I (COB_UNSIGNED_BYTE (data + i, sign_pos, sign_byte)) != 0) {
 			break;
 		}
 	}
@@ -2332,20 +2383,21 @@ display_get_long_long (cob_field *f)
 	/* Get value */
 	if (scale < 0) {
 		for (; i < size; ++i) {
-			val = val * 10 + COB_D2I (data[i]);
+			val = val * 10
+			    + COB_D2I (COB_UNSIGNED_BYTE (data + i, sign_pos, sign_byte));
 		}
 		val *= cob_exp10_ll[-scale];
 	} else {
 		size -= scale;
 		for (; i < size; ++i) {
-			val = val * 10 + COB_D2I (data[i]);
+			val = val * 10
+			    + COB_D2I (COB_UNSIGNED_BYTE (data + i, sign_pos, sign_byte));
 		}
 	}
 	if (sign < 0) {
 		val = -val;
 	}
 
-	COB_PUT_SIGN_ADJUSTED (f, sign);
 	return val;
 }
 

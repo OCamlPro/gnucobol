@@ -2300,8 +2300,25 @@ cob_cmp_all (cob_field *f1, cob_field *f2)
 	const size_t		size2 = f2->size;
 	/* CHECKME: What should be returned if f1 is negative? */
 	/* CHECKME: Do we ever get here with f2 being numeric? */
-	const int	sign = COB_GET_SIGN_ADJUST (f1);
+	const unsigned char	*sign_pos;
+	unsigned char	sign_byte;
 	int ret = 0;
+
+	(void)COB_READ_SIGN_ADJUST (f1, &sign_pos, &sign_byte);
+	if (unlikely (sign_pos != NULL)) {
+		/* sign byte to be read as 'sign_byte': compare each byte */
+		size_t	i;
+		for (i = 0; i < size1; i++) {
+			const unsigned char	c1
+				= COB_UNSIGNED_BYTE (data1 + i, sign_pos, sign_byte);
+			const unsigned char	c2 = data2[i % size2];
+			ret = col ? col[c1] - col[c2] : c1 - c2;
+			if (ret != 0) {
+				break;
+			}
+		}
+		return ret;
+	}
 
 	/* check without collation */
 	if (col == NULL) {
@@ -2346,7 +2363,6 @@ cob_cmp_all (cob_field *f1, cob_field *f2)
 		}
 	}
 
-	COB_PUT_SIGN_ADJUSTED (f1, sign);
 	return ret;
 }
 
@@ -2395,6 +2411,28 @@ cob_cmp_strings (
 
 	}
 
+	return 0;
+}
+
+/* as cob_cmp_strings, the byte at 'sign_pos' of 'data1' being read
+   as 'sign_byte' */
+static int
+cmp_strings_unsigned (const unsigned char *data1, const unsigned char *data2,
+	const size_t size1, const size_t size2, const unsigned char *col,
+	const unsigned char *sign_pos, const unsigned char sign_byte)
+{
+	const size_t	max = (size1 > size2) ? size1 : size2;
+	size_t	i;
+
+	for (i = 0; i < max; i++) {
+		const unsigned char	c1 = i < size1
+			? COB_UNSIGNED_BYTE (data1 + i, sign_pos, sign_byte) : ' ';
+		const unsigned char	c2 = i < size2 ? data2[i] : ' ';
+		const int	ret = col ? col[c1] - col[c2] : c1 - c2;
+		if (ret != 0) {
+			return ret;
+		}
+	}
 	return 0;
 }
 
@@ -4149,6 +4187,40 @@ locate_sign (cob_field *f)
 	return f->data + f->size - 1;
 }
 
+/* get sign from the sign byte at 'p' of a DISPLAY field, removing it there;
+   see cob_real_get_sign */
+int
+cob_decode_sign (unsigned char *p, const int adjust_ebcdic)
+{
+	if (IS_VALID_DIGIT_DATA (*p)) {
+		return 1;
+	}
+	if (*p == ' ') {
+#if	0	/* RXWRXW - Space sign */
+		*p = '0';
+#endif
+		return 1;
+	}
+	if (adjust_ebcdic) {
+#ifdef	COB_EBCDIC_MACHINE
+		if (COB_MODULE_PTR->ebcdic_sign) {
+			return cob_get_sign_ebcdic (p);
+		}
+		return cob_get_sign_ascii (p) < 0 ? -2 : 2;
+#else
+		if (COB_MODULE_PTR->ebcdic_sign) {
+			return cob_get_sign_ebcdic (p) < 0 ? -2 : 2;
+		}
+		return ((*p & 0xF0) == 0x70) ? -1 : 1;
+#endif
+	} else {
+		if (COB_MODULE_PTR->ebcdic_sign) {
+			return cob_get_sign_ebcdic (p);
+		}
+		return cob_get_sign_ascii (p);
+	}
+}
+
 /* get sign from DISPLAY/PACKED field 'f';
 
    if 'adjust_ebcdic' is set then original DISPLAY data is "unpunched"
@@ -4167,38 +4239,10 @@ cob_real_get_sign (cob_field *f, const int adjust_ebcdic)
 	switch (COB_FIELD_TYPE (f)) {
 	case COB_TYPE_NUMERIC_DISPLAY:
 		p = locate_sign (f);
-
-		/* Get sign */
 		if (unlikely (COB_FIELD_SIGN_SEPARATE (f))) {
 			return (*p == '-') ? -1 : 1;
 		}
-		if (IS_VALID_DIGIT_DATA (*p)) {
-			return 1;
-		}
-		if (*p == ' ') {
-#if	0	/* RXWRXW - Space sign */
-			*p = '0';
-#endif
-			return 1;
-		}
-		if (adjust_ebcdic) {
-#ifdef	COB_EBCDIC_MACHINE
-			if (COB_MODULE_PTR->ebcdic_sign) {
-				return cob_get_sign_ebcdic (p);
-			}
-			return cob_get_sign_ascii (p) < 0 ? -2 : 2;
-#else
-			if (COB_MODULE_PTR->ebcdic_sign) {
-				return cob_get_sign_ebcdic (p) < 0 ? -2 : 2;
-			}
-			return ((*p & 0xF0) == 0x70) ? -1 : 1;
-#endif
-		} else {
-			if (COB_MODULE_PTR->ebcdic_sign) {
-				return cob_get_sign_ebcdic (p);
-			}
-			return cob_get_sign_ascii (p);
-		}
+		return cob_decode_sign (p, adjust_ebcdic);
 	case COB_TYPE_NUMERIC_PACKED:
 		if (COB_FIELD_NO_SIGN_NIBBLE (f)) {
 			return 1;
@@ -4364,10 +4408,17 @@ cob_cmp (cob_field *f1, cob_field *f2)
 			/* Note: if field is numeric then it is always
 			   USAGE DISPLAY here */
 			if (f1 != &field) {
-				const int	sign = COB_GET_SIGN (f1);
-				int		ret = cob_cmp_alnum (f1, f2);
-				COB_PUT_SIGN (f1, sign);
-				return ret;
+				const unsigned char	*sign_pos;
+				unsigned char	sign_byte;
+				(void)COB_READ_SIGN (f1, &sign_pos, &sign_byte);
+				if (sign_pos != NULL) {
+					return cmp_strings_unsigned (
+						COB_FIELD_DATA (f1), COB_FIELD_DATA (f2),
+						COB_FIELD_SIZE (f1), COB_FIELD_SIZE (f2),
+						COB_MODULE_PTR->collating_sequence,
+						sign_pos, sign_byte);
+				}
+				return cob_cmp_alnum (f1, f2);
 			} else {
 				/* we operate on a buffer already, just go on */
 				(void)cob_real_get_sign (f1, 0);
@@ -4379,10 +4430,17 @@ cob_cmp (cob_field *f1, cob_field *f2)
 			/* Note: if field is numeric then it is always
 			   USAGE DISPLAY here */
 			if (f2 != &field) {
-				const int	sign = COB_GET_SIGN (f2);
-				int		ret = cob_cmp_alnum (f1, f2);
-				COB_PUT_SIGN (f2, sign);
-				return ret;
+				const unsigned char	*sign_pos;
+				unsigned char	sign_byte;
+				(void)COB_READ_SIGN (f2, &sign_pos, &sign_byte);
+				if (sign_pos != NULL) {
+					return -cmp_strings_unsigned (
+						COB_FIELD_DATA (f2), COB_FIELD_DATA (f1),
+						COB_FIELD_SIZE (f2), COB_FIELD_SIZE (f1),
+						COB_MODULE_PTR->collating_sequence,
+						sign_pos, sign_byte);
+				}
+				return cob_cmp_alnum (f1, f2);
 			} else {
 				/* we operate on a buffer already, just go on */
 				(void)cob_real_get_sign (f2, 0);
