@@ -4363,13 +4363,20 @@ cob_numeric_display_cmp_zero (cob_field *f)
 {
 	unsigned char *ptr = f->data;
 	unsigned char *ptr_end = ptr + f->size;
+	int sign = 1;
+
+	if (COB_FIELD_HAVE_SIGN (f)) {
+		/* the sign is in the first digit with SIGN LEADING,
+		   in the last one otherwise */
+		const unsigned char p_sign
+			= (COB_FIELD_SIGN_LEADING (f) ? *ptr : *(ptr_end - 1)) & 0xF0;
+		if (p_sign == 0x70 || p_sign == 0xD0 || p_sign == 0xB0) {
+			sign = -1;
+		}
+	}
 
 	do {
-		const unsigned char p = COB_D2I (*ptr);
-		if (p != 0) {
-			const unsigned char p_sign = *(ptr_end - 1) & 0xF0;
-			int sign = p_sign == 0x70 || p_sign == 0xD0 || p_sign == 0xB0
-			         ? -1 : 1;
+		if (COB_D2I (*ptr) != 0) {
 			return sign;
 		}
 		ptr++;
