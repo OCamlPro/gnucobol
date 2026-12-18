@@ -63,6 +63,8 @@ struct cob_inspect_state {
 	size_t			      size;
 	cob_u32_t		      replacing;	/* marker about current operation being INSPECT REPLACING */
 	int			          sign;
+	unsigned char		  sign_byte;	/* sign byte as found, put back if unchanged */
+	unsigned char		  sign_digit;	/* its digit, once the sign is removed */
 	cob_field			  var_copy;	/* use a copy to account for overwritten temporary field, see cob_inspect_init_common_intern */
 	enum inspect_type type;
 };
@@ -518,6 +520,24 @@ inspect_common (
 	cob_inspect_leading/cob_inspect_trailing/cob_inspect_first
    one-time cob_inspect_finish (copying the REPLACING characters back) */
 
+static COB_INLINE COB_A_INLINE unsigned char *
+inspect_sign_ptr (cob_field *var)
+{
+	return COB_FIELD_SIGN_LEADING (var) ? var->data : var->data + var->size - 1;
+}
+
+/* add the sign back; a sign byte left unchanged is put back as found */
+static void
+inspect_put_sign (struct cob_inspect_state *st)
+{
+	unsigned char	*p = inspect_sign_ptr (st->var);
+	if (*p == st->sign_digit) {
+		*p = st->sign_byte;
+	} else {
+		cob_real_put_sign (st->var, st->sign);
+	}
+}
+
 static COB_INLINE COB_A_INLINE void
 cob_inspect_init_common_intern (struct cob_inspect_state *st, cob_field *var)
 {
@@ -530,7 +550,9 @@ cob_inspect_init_common_intern (struct cob_inspect_state *st, cob_field *var)
                    different cob_inspect_* functions */
 		st->var_copy = *var;
 		st->var = &st->var_copy;
+		st->sign_byte = *inspect_sign_ptr (var);
 		st->sign = cob_real_get_sign (var, 0);
+		st->sign_digit = *inspect_sign_ptr (var);
 	} else {
 		st->var = NULL;
 	}
@@ -851,7 +873,7 @@ end:
 	if (st->var) {
 		/* FIXME: needs test cases for all "goto end" cases above,
 		   ideally with a SIGN SEPARATE variable */
-		cob_real_put_sign (st->var, st->sign);
+		inspect_put_sign (st);
 	}
 }
 void
@@ -884,7 +906,7 @@ cob_inspect_translating_intern (struct cob_inspect_state *st, const unsigned cha
 	}
 
 	if (st->var) {
-		cob_real_put_sign (st->var, st->sign);
+		inspect_put_sign (st);
 	}
 }
 void
@@ -919,7 +941,7 @@ cob_inspect_finish_intern (struct cob_inspect_state *st)
 	}
 
 	if (st->var) {
-		cob_real_put_sign (st->var, st->sign);
+		inspect_put_sign (st);
 	}
 }
 void

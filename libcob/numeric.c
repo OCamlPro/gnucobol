@@ -1527,18 +1527,21 @@ cob_decimal_set_display (cob_decimal *d, cob_field *f)
 
 	register unsigned char	*data = COB_FIELD_DATA (f);
 	register unsigned int	size = (unsigned int) COB_FIELD_SIZE (f);
+	COB_SIGN_SAVE (f, sign_ptr);
 	const int	sign = COB_GET_SIGN_ADJUST (f);
 
 	/* TODO: document special cases here */
 	if (unlikely (*data == 255)) {
 		cob_pow_10 (d->value, size);
 		d->scale = COB_FIELD_SCALE (f);
+		COB_SIGN_RESTORE (f, sign_ptr);
 		return;
 	}
 	if (unlikely (*data == 0)) {
 		cob_pow_10 (d->value, size);
 		mpz_neg (d->value, d->value);
 		d->scale = COB_FIELD_SCALE (f);
+		COB_SIGN_RESTORE (f, sign_ptr);
 		return;
 	}
 
@@ -1621,7 +1624,7 @@ cob_decimal_set_display (cob_decimal *d, cob_field *f)
 	}
 	d->scale = COB_FIELD_SCALE (f);
 
-	COB_PUT_SIGN_ADJUSTED (f, sign);
+	COB_SIGN_RESTORE (f, sign_ptr);
 }
 
 /* store value from decimal into field of type numeric DISPLAY */
@@ -4217,6 +4220,8 @@ cob_numeric_display_cmp (cob_field *f1, cob_field *f2)
 	unsigned char	*ptr_f1 = COB_FIELD_DATA (f1);
 	unsigned char	*ptr_f2 = COB_FIELD_DATA (f2);
 
+	COB_SIGN_SAVE (f1, sign_ptr1);
+	COB_SIGN_SAVE (f2, sign_ptr2);
 	const int	orig_sign1 = COB_GET_SIGN_ADJUST (f1);
 	const int	orig_sign2 = COB_GET_SIGN_ADJUST (f2);
 
@@ -4340,8 +4345,8 @@ cob_numeric_display_cmp (cob_field *f1, cob_field *f2)
 	ret = 0;
 
 over:
-	COB_PUT_SIGN_ADJUSTED (f1, orig_sign1);
-	COB_PUT_SIGN_ADJUSTED (f2, orig_sign2);
+	COB_SIGN_RESTORE (f1, sign_ptr1);
+	COB_SIGN_RESTORE (f2, sign_ptr2);
 	return ret;
 }
 # else

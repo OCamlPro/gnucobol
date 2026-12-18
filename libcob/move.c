@@ -384,12 +384,13 @@ error:
 static void
 cob_move_display_to_display (cob_field *f1, cob_field *f2)
 {
+	COB_SIGN_SAVE (f1, sign_ptr);
 	const int	sign = COB_GET_SIGN (f1);
 
 	store_common_region (f2, COB_FIELD_DATA (f1), COB_FIELD_SIZE (f1),
 			     COB_FIELD_SCALE (f1), 0);
 
-	COB_PUT_SIGN (f1, sign);
+	COB_SIGN_RESTORE (f1, sign_ptr);
 	COB_PUT_SIGN (f2, sign);
 }
 
@@ -402,10 +403,11 @@ cob_move_display_to_alphanum (cob_field *f1, cob_field *f2)
 	size_t		size2 = f2->size;
 	/* note: can't use the "adjust" variant here as we don't convert to digit;
 	   CHECKME for using a buffer instead of original data or intermediate_move */
-	const int		sign = COB_GET_SIGN (f1);
+	COB_SIGN_SAVE (f1, sign_ptr);
 	int		diff;
 	int		zero_size;
 
+	(void)COB_GET_SIGN (f1);
 	if (unlikely (COB_FIELD_SCALE (f1) < 0)) {
 		/* Scaling */
 		zero_size = (int)-COB_FIELD_SCALE (f1);
@@ -450,7 +452,7 @@ cob_move_display_to_alphanum (cob_field *f1, cob_field *f2)
 		}
 	}
 
-	COB_PUT_SIGN (f1, sign);
+	COB_SIGN_RESTORE (f1, sign_ptr);
 }
 
 static void
@@ -535,6 +537,7 @@ cob_move_display_to_packed (cob_field *f1, cob_field *f2)
 	/*                                                          */
 	/************************************************************/
 
+	COB_SIGN_SAVE (f1, sign_ptr);
 	const int	sign = COB_GET_SIGN_ADJUST (f1);
 	const short	scale1 = COB_FIELD_SCALE (f1);
 	const short	scale2 = COB_FIELD_SCALE (f2);
@@ -658,7 +661,7 @@ cob_move_display_to_packed (cob_field *f1, cob_field *f2)
 		*q = (unsigned char) ((*p << 4) & 0xF0);
 	}
 
-	COB_PUT_SIGN_ADJUSTED (f1, sign);
+	COB_SIGN_RESTORE (f1, sign_ptr);
 
 	if (COB_FIELD_DIGITS(f2) < f2_digits) {
 		*(f2->data) &= 0x0f;
@@ -864,6 +867,7 @@ cob_move_binary_to_binary (cob_field *f1, cob_field *f2)
 static void
 cob_move_display_to_binary (cob_field *f1, cob_field *f2)
 {
+	COB_SIGN_SAVE (f1, sign_ptr);
 	const unsigned char	*data1 = COB_FIELD_DATA (f1);
 	const size_t		size1 = COB_FIELD_SIZE (f1);
 	const size_t	size = size1 - COB_FIELD_SCALE (f1) + COB_FIELD_SCALE (f2);
@@ -931,7 +935,7 @@ cob_move_display_to_binary (cob_field *f1, cob_field *f2)
 		cob_binary_mset_uint64 (f2, val);
 	}
 
-	COB_PUT_SIGN_ADJUSTED (f1, sign);
+	COB_SIGN_RESTORE (f1, sign_ptr);
 }
 
 static void
@@ -1013,6 +1017,7 @@ optimized_move_display_to_edited (cob_field *f1, cob_field *f2)
 	const cob_pic_symbol	*p;
 	unsigned char		*src_last = src + f1->size - 1;
 	unsigned char		*dst_end = f2->data + f2->size;
+	COB_SIGN_SAVE (f1, sign_ptr);
 	const int		sign = COB_GET_SIGN (f1);
 
 	unsigned char	*prev_float_char = NULL;
@@ -1095,8 +1100,7 @@ optimized_move_display_to_edited (cob_field *f1, cob_field *f2)
 		}
 		if (check > check_end) {
 			memset (dst, ' ', f2->size);
-			/* Restore the source sign */
-			COB_PUT_SIGN (f1, sign);
+			COB_SIGN_RESTORE (f1, sign_ptr);
 			return;
 		}
 	}
@@ -1322,8 +1326,7 @@ optimized_move_display_to_edited (cob_field *f1, cob_field *f2)
 	loop_end:
 #endif
 
-	/* Restore the source sign */
-	COB_PUT_SIGN (f1, sign);
+	COB_SIGN_RESTORE (f1, sign_ptr);
 
 	/************************************************************/
 	/*  after the edited string is built from the mask          */
@@ -1454,8 +1457,9 @@ cob_move_alphanum_to_edited (cob_field *f1, cob_field *f2)
 	const unsigned char	*max = src + COB_FIELD_SIZE (f1);
 	/* note: can't use the "adjust" variant here as we don't convert to digit;
 	   CHECKME for using a buffer instead of original data or intermediate_move */
-	const int	sign = COB_GET_SIGN (f1);
+	COB_SIGN_SAVE (f1, sign_ptr);
 
+	(void)COB_GET_SIGN (f1);
 	for (p = COB_FIELD_PIC (f2); p->symbol; ++p) {
 		const unsigned char	c = p->symbol;
 		int 	n = p->times_repeated;
@@ -1479,7 +1483,7 @@ cob_move_alphanum_to_edited (cob_field *f1, cob_field *f2)
 		}
 	}
 
-	COB_PUT_SIGN (f1, sign);
+	COB_SIGN_RESTORE (f1, sign_ptr);
 }
 
 /* MOVE dispatcher */
@@ -2280,6 +2284,7 @@ cob_display_get_int (cob_field *f)
 {
 	const short	scale = COB_FIELD_SCALE (f);
 	const unsigned char	*data = COB_FIELD_DATA (f);
+	COB_SIGN_SAVE (f, sign_ptr);
 	const int		sign = COB_GET_SIGN_ADJUST (f);
 	size_t		size = COB_FIELD_SIZE (f);
 	size_t		i;
@@ -2308,7 +2313,7 @@ cob_display_get_int (cob_field *f)
 		val = -val;
 	}
 
-	COB_PUT_SIGN_ADJUSTED (f, sign);
+	COB_SIGN_RESTORE (f, sign_ptr);
 	return val;
 }
 
@@ -2317,6 +2322,7 @@ display_get_long_long (cob_field *f)
 {
 	const short	scale = COB_FIELD_SCALE (f);
 	const unsigned char	*data = COB_FIELD_DATA (f);
+	COB_SIGN_SAVE (f, sign_ptr);
 	const int		sign = COB_GET_SIGN_ADJUST (f);
 	size_t		size = COB_FIELD_SIZE (f);
 	size_t		i;
@@ -2345,7 +2351,7 @@ display_get_long_long (cob_field *f)
 		val = -val;
 	}
 
-	COB_PUT_SIGN_ADJUSTED (f, sign);
+	COB_SIGN_RESTORE (f, sign_ptr);
 	return val;
 }
 
