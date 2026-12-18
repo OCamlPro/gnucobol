@@ -201,7 +201,8 @@ NEWS - user visible changes				-*- outline -*-
 ** New dialect option normalize-negative-zero: a negative numeric literal
    that is zero (also once truncated to the receiving item) is stored as
    positive zero by VALUE and MOVE, as other compilers do; enabled for the
-   mf, ibm, mvs and bs2000 dialects (the default keeps the negative zero)
+   mf, ibm, mvs, bs2000, gcos and realia dialects (the default keeps the
+   negative zero)
 
 ** New option --gentable to build EBCDIC/ASCII translation tables,
    for use with -febcdic-table

@@ -11438,6 +11438,35 @@ is_floating_point_usage (const enum cb_usage usage)
 		|| usage == CB_USAGE_FP_DEC128;
 }
 
+/* check if a numeric literal is zero once truncated to the
+   digits of a DISPLAY or PACKED-DECIMAL item */
+static int
+literal_is_zero_in_field (const struct cb_literal *l, const struct cb_field *f)
+{
+	int	low = INT_MIN;
+	int	high = INT_MAX;
+	int	i;
+
+	if (f->pic->scale >= 0
+	 && f->pic->scale <= (int)f->pic->digits
+	 && (f->usage == CB_USAGE_PACKED
+	  || f->usage == CB_USAGE_COMP_6
+	  || f->usage == CB_USAGE_DISPLAY)) {
+		/* lowest and highest power of ten stored in the item */
+		low = -f->pic->scale;
+		high = (int)f->pic->digits - f->pic->scale - 1;
+	}
+	for (i = 0; i < (int)l->size; i++) {
+		const int	power = (int)l->size - 1 - i - l->scale;
+		if (l->data[i] != '0'
+		 && power >= low
+		 && power <= high) {
+			return 0;
+		}
+	}
+	return 1;
+}
+
 int
 validate_move (cb_tree src, cb_tree dst, const unsigned int is_value, int *move_zero)
 {
@@ -11647,6 +11676,14 @@ validate_move (cb_tree src, cb_tree dst, const unsigned int is_value, int *move_
 					   by optimized zero-move */
 					*move_zero = 1;
 					break;
+				}
+				if (cb_normalize_negative_zero
+				 && l->sign < 0
+				 && CB_TREE_CATEGORY (dst) == CB_CATEGORY_NUMERIC
+				 && literal_is_zero_in_field (l, fdst)) {
+					/* negative zero (also once truncated): zero-move,
+					   further checks still apply */
+					*move_zero = 1;
 				}
 				if (pic->scale < 0) {
 					/* Check for PIC 9(n)P(m) */
@@ -12724,36 +12761,6 @@ cob_put_sign_ebcdic (unsigned char *p, const int sign)
 	}
 }
 
-/* check if a numeric literal is zero, also once truncated to the
-   digits of a DISPLAY (not SIGN SEPARATE) or PACKED-DECIMAL item */
-static int
-literal_is_zero_in_field (const struct cb_literal *l, const struct cb_field *f)
-{
-	int	low = INT_MIN;
-	int	high = INT_MAX;
-	int	i;
-
-	if (f->pic
-	 && f->pic->scale >= 0
-	 && f->pic->scale <= (int)f->pic->digits
-	 && (f->usage == CB_USAGE_PACKED
-	  || f->usage == CB_USAGE_COMP_6
-	  || (f->usage == CB_USAGE_DISPLAY && !f->flag_sign_separate))) {
-		/* lowest and highest power of ten stored in the item */
-		low = -f->pic->scale;
-		high = (int)f->pic->digits - f->pic->scale - 1;
-	}
-	for (i = 0; i < (int)l->size; i++) {
-		const int	power = (int)l->size - 1 - i - l->scale;
-		if (l->data[i] != '0'
-		 && power >= low
-		 && power <= high) {
-			return 0;
-		}
-	}
-	return 1;
-}
-
 static cb_tree
 cb_build_move_literal (cb_tree src, cb_tree dst)
 {
@@ -12812,15 +12819,6 @@ cb_build_move_literal (cb_tree src, cb_tree dst)
 	if (cat == CB_CATEGORY_NUMERIC_EDITED
 	 || cat == CB_CATEGORY_FLOATING_EDITED) {
 		return CB_BUILD_FUNCALL_2 ("cob_move", src, dst);
-	}
-
-	/* negative literal that is zero: stored as positive zero */
-	if (cb_normalize_negative_zero
-	 && cat == CB_CATEGORY_NUMERIC
-	 && CB_TREE_CATEGORY (src) == CB_CATEGORY_NUMERIC
-	 && l->sign < 0
-	 && literal_is_zero_in_field (l, f)) {
-		return cb_build_move_zero (dst);
 	}
 
 	if ((  cat == CB_CATEGORY_NUMERIC

@@ -1,10 +1,9 @@
 
 2026-12-18  David Declerck <david.declerck@ocamlpro.com>
 
-	* config.def, typeck.c (cb_build_move_literal): new dialect option
+	* config.def, typeck.c (validate_move): new dialect option
 	  normalize-negative-zero, a negative literal that is zero is stored
 	  as positive zero
-
 	* codegen.c (deduce_initialize_type, output_initialize_to_value):
 	  with EBCDIC sign, VALUE ZERO and INITIALIZE of a signed DISPLAY
 	  item store a positive zero

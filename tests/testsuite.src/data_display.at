@@ -252,13 +252,14 @@ AT_DATA([prog.cob], [
          02 T1          PIC S99.
          02 T2          PIC S99       SIGN LEADING.
          02 T3          PIC S99.
+         02 T4          PIC S99       SIGN TRAILING SEPARATE.
        01 G-PCK.
          02 P1          PIC S9(4)     COMP-3 VALUE -0.
          02 P2          PIC S99       COMP-3.
          02 P3          PIC S99       COMP-3.
        PROCEDURE        DIVISION.
            MOVE -0   TO M1 M2 M3 M4 M5
-           MOVE -100 TO T1 T2 P2
+           MOVE -100 TO T1 T2 T4 P2
            MOVE -0.4 TO T3 P3
            DISPLAY G-VAL
            DISPLAY G-MOV
@@ -267,26 +268,27 @@ AT_DATA([prog.cob], [
            STOP RUN.
 ])
 
-AT_CHECK([$COMPILE -w -fnormalize-negative-zero -fsign=ascii prog.cob], [0], [], [])
+# -Wno-truncate: the truncated literals raise warnings
+AT_CHECK([$COMPILE -Wno-truncate -fnormalize-negative-zero -fsign=ascii prog.cob], [0], [], [])
 AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
 [0000000000000000++0000
 0000000000000000++0000
-000000
+00000000+
 00000C000C000C
 ])
-AT_CHECK([$COMPILE -w -fnormalize-negative-zero -fsign=ebcdic prog.cob], [0], [], [])
+AT_CHECK([$COMPILE -Wno-truncate -fnormalize-negative-zero -fsign=ebcdic prog.cob], [0], [], [])
 AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
 [000{{000000{0000++0000
 000{{000000{0000++0000
-0{{00{
+0{{00{00+
 00000C000C000C
 ])
 # default: negative zero is kept
-AT_CHECK([$COMPILE -w -fno-normalize-negative-zero -fsign=ascii prog.cob], [0], [], [])
+AT_CHECK([$COMPILE -Wno-truncate -fno-normalize-negative-zero -fsign=ascii prog.cob], [0], [], [])
 AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
 [000pp000000p0000--0000
 000pp000000p0000--0000
-0pp00p
+0pp00p00-
 00000C000D000D
 ])
 
