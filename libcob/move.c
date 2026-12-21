@@ -975,6 +975,9 @@ cob_move_binary_to_display (cob_field *f1, cob_field *f2)
 /* create numeric edited field, note: non-display fields
    get "unpacked" first via indirect_move, then be edited
    from display using this function */
+/* set to copy the source bytes instead of their digits (zoned-normalization mf) */
+static int	edit_raw_digits = 0;
+
 static void
 optimized_move_display_to_edited (cob_field *f1, cob_field *f2)
 {
@@ -1126,7 +1129,7 @@ optimized_move_display_to_edited (cob_field *f1, cob_field *f2)
 			case '9':
 				suppress_zero = 0;
 				src_num = COB_D2I (*src);
-				*dst = COB_I2D (src_num);
+				*dst = edit_raw_digits ? *src : COB_I2D (src_num);
 				if (src_num != 0) {
 					is_zero = 0;
 				}
@@ -1136,7 +1139,7 @@ optimized_move_display_to_edited (cob_field *f1, cob_field *f2)
 
 			case 'Z':
 				src_num = COB_D2I (*src);
-				*dst = COB_I2D (src_num);
+				*dst = edit_raw_digits ? *src : COB_I2D (src_num);
 				pad = ' ';
 				if (src_num != 0) {
 					is_zero = suppress_zero = 0;
@@ -1151,7 +1154,7 @@ optimized_move_display_to_edited (cob_field *f1, cob_field *f2)
 
 			case '*':
 				src_num = COB_D2I (*src);
-				*dst = COB_I2D (src_num);
+				*dst = edit_raw_digits ? *src : COB_I2D (src_num);
 				have_check_protect = 1;
 				if (src_num != 0) {
 					is_zero = suppress_zero = 0;
@@ -1188,7 +1191,7 @@ optimized_move_display_to_edited (cob_field *f1, cob_field *f2)
 						src++;
 						break;
 					} else {
-						*dst = COB_I2D (src_num);
+						*dst = edit_raw_digits ? *src : COB_I2D (src_num);
 						if (src_num != 0) {
 							is_zero = 0;
 							suppress_zero = 0;
@@ -1304,7 +1307,7 @@ optimized_move_display_to_edited (cob_field *f1, cob_field *f2)
 						src++;
 						break;
 					} else {
-						*dst = COB_I2D (src_num);
+						*dst = edit_raw_digits ? *src : COB_I2D (src_num);
 						if (src_num != 0) {
 							is_zero = 0;
 							suppress_zero = 0;
@@ -1551,6 +1554,17 @@ indirect_move (void (*func) (cob_field *src, cob_field *dst),
 	}
 }
 
+/* figurative constants are not zoned data: no zoned-normalization */
+static void
+move_all_unnormalized (cob_field *src, cob_field *dst)
+{
+	const enum cob_zoned_normalization	mode
+		= COB_MODULE_PTR->zoned_normalization;
+	COB_MODULE_PTR->zoned_normalization = COB_ZONED_NONE;
+	cob_move (src, dst);
+	COB_MODULE_PTR->zoned_normalization = mode;
+}
+
 static void
 cob_move_all (cob_field *src, cob_field *dst)
 {
@@ -1577,7 +1591,7 @@ cob_move_all (cob_field *src, cob_field *dst)
 		digcount = dst->size;
 	} else if (likely (src->size == 1)) {
 		memset (all_numeric_data, src->data[0], COB_MAX_DIGITS);
-		cob_move ((cob_field *)&all_numeric_field, dst);
+		move_all_unnormalized ((cob_field *)&all_numeric_field, dst);
 		return;
 	} else {
 		temp.attr = &all_numeric_display_attr;
@@ -1598,7 +1612,7 @@ cob_move_all (cob_field *src, cob_field *dst)
 		}
 	}
 
-	cob_move (&temp, dst);
+	move_all_unnormalized (&temp, dst);
 	cob_free (p);
 }
 
@@ -1640,6 +1654,297 @@ cob_init_table (void *tbl, const size_t len, const size_t occ)
 	}
 }
 
+/* zoned-normalization mf / gcos */
+
+/* digits of zoned data, each one as 0x30 | half-byte (EBCDIC: 0xF0 | half-byte) */
+static void
+zoned_digits_by_half_byte (cob_field *f, const enum cob_zoned_kind kind,
+			   unsigned char *buff)
+{
+	const unsigned char	*data = COB_FIELD_DATA (f);
+	const size_t	size = COB_FIELD_SIZE (f);
+	size_t		i;
+	for (i = 0; i < size; ++i) {
+		buff[i] = COB_I2D (COB_D2I (data[i]));
+	}
+	if ((kind == COB_ZONED_KIND_TRAILING || kind == COB_ZONED_KIND_LEADING)
+	 && size > 0) {
+		const size_t	pos = kind == COB_ZONED_KIND_LEADING ? 0 : size - 1;
+		unsigned int	digit = COB_D2I (data[pos]);
+		(void)cob_zoned_get_sign (f, &digit);
+		buff[pos] = COB_I2D (digit);
+	}
+}
+
+/* edited picture without '9' (all digits may be suppressed) */
+static int
+edit_pic_without_nine (const cob_field *f)
+{
+	const cob_pic_symbol	*p;
+	for (p = COB_FIELD_PIC (f); p && p->symbol; ++p) {
+		if (p->symbol == '9') {
+			return 0;
+		}
+	}
+	return 1;
+}
+
+/* MF: zoned source and target with the sign at the same place
+   (byte copy); unsigned to leading at the same scale */
+static int
+zoned_same_sign_place (cob_field *src, cob_field *dst,
+		       const enum cob_zoned_kind src_kind,
+		       const enum cob_zoned_kind dst_kind)
+{
+	const int	src_scale = COB_FIELD_SCALE (src);
+	const int	dst_scale = COB_FIELD_SCALE (dst);
+	const int	src_digits = COB_FIELD_DIGITS (src);
+	const int	dst_digits = COB_FIELD_DIGITS (dst);
+
+	if (src_kind <= COB_ZONED_KIND_UNSIGNED) {
+		return dst_kind == COB_ZONED_KIND_LEADING
+		    && (src_kind == COB_ZONED_KIND_ALNUM ? 0 : src_scale) == dst_scale;
+	}
+	if (src_kind != dst_kind
+	 || src_scale < 0 || src_scale > src_digits
+	 || dst_scale < 0 || dst_scale > dst_digits) {
+		return 0;
+	}
+	if (src_kind == COB_ZONED_KIND_LEADING
+	 || (src_kind == COB_ZONED_KIND_SEPARATE
+	  && COB_FIELD_SIGN_LEADING (src) && COB_FIELD_SIGN_LEADING (dst))) {
+		/* same integer digits */
+		return src_digits - src_scale == dst_digits - dst_scale;
+	}
+	if (src_kind == COB_ZONED_KIND_SEPARATE
+	 && !COB_FIELD_SIGN_LEADING (src) && !COB_FIELD_SIGN_LEADING (dst)) {
+		return src_scale == dst_scale && dst_digits >= src_digits;
+	}
+	return 0;
+}
+
+/* temporary field for an edited target, as in indirect_move */
+#define ZONED_EDIT_TEMP(field,attr,buff,dst) \
+	if (COB_FIELD_HAVE_SIGN (dst)) { \
+		COB_ATTR_INIT (COB_TYPE_NUMERIC_DISPLAY, COB_FIELD_DIGITS (dst), \
+			COB_FIELD_SCALE (dst), \
+			COB_FLAG_HAVE_SIGN | COB_FLAG_SIGN_SEPARATE, NULL); \
+		COB_FIELD_INIT (COB_FIELD_DIGITS (dst) + 1, buff, &attr); \
+	} else { \
+		COB_ATTR_INIT (COB_TYPE_NUMERIC_DISPLAY, COB_FIELD_DIGITS (dst), \
+			COB_FIELD_SCALE (dst), 0, NULL); \
+		COB_FIELD_INIT (COB_FIELD_DIGITS (dst), buff, &attr); \
+	}
+
+/* MOVE from zoned data (numeric DISPLAY, or alphanumeric to numeric);
+   returns 0 if not handled here */
+static int
+cob_move_zoned (cob_field *src, cob_field *dst, const int opt)
+{
+	const int	mf = COB_MODULE_PTR->zoned_normalization == COB_ZONED_MF;
+	const int	dst_type = COB_FIELD_TYPE (dst);
+	const enum cob_zoned_kind	src_kind = cob_zoned_kind (src);
+	const unsigned char	*src_data;
+	size_t		src_size;
+	int		src_scale;
+	cob_field	field;
+	cob_field_attr	attr;
+	unsigned char	buff[COB_MAX_DIGITS + 1] = { 0 };
+
+	if (COB_FIELD_TYPE (src) != COB_TYPE_NUMERIC_DISPLAY) {
+		if (COB_FIELD_TYPE (src) != COB_TYPE_ALPHANUMERIC
+		 || (!COB_FIELD_IS_NUMERIC (dst)
+		  && dst_type != COB_TYPE_NUMERIC_EDITED)) {
+			return 0;
+		}
+		src_data = src->data;
+		src_size = src->size;
+		src_scale = 0;
+		if (src_size > COB_MAX_DIGITS) {
+			/* only the last digits go into the target */
+			src_data += src_size - COB_MAX_DIGITS;
+			src_size = COB_MAX_DIGITS;
+		}
+	} else {
+		if (COB_FIELD_SIZE (src) > COB_MAX_DIGITS) {
+			return 0;
+		}
+		src_data = COB_FIELD_DATA (src);
+		src_size = COB_FIELD_SIZE (src);
+		src_scale = COB_FIELD_SCALE (src);
+	}
+
+	/* NUMERIC-EDITED */
+	if (dst_type == COB_TYPE_NUMERIC_EDITED) {
+		ZONED_EDIT_TEMP (field, attr, buff, dst)
+		/* MF, same scale (or smaller for unsigned): bytes inserted as is,
+		   or as 0x30 | half-byte (signed source, or picture that may
+		   blank the field) */
+		if (mf && src_kind <= COB_ZONED_KIND_TRAILING
+		 && (src_scale == COB_FIELD_SCALE (dst)
+		  || (src_kind <= COB_ZONED_KIND_UNSIGNED
+		   && src_scale > COB_FIELD_SCALE (dst)))) {
+			int	sign = 1;
+			if (src_kind == COB_ZONED_KIND_TRAILING
+			 || COB_FIELD_BLANK_ZERO (dst)
+			 || edit_pic_without_nine (dst)) {
+				unsigned char	digits[COB_MAX_DIGITS];
+				unsigned int	digit = 0;
+				if (src_kind == COB_ZONED_KIND_ALNUM) {
+					size_t	i;
+					for (i = 0; i < src_size; ++i) {
+						digits[i] = COB_I2D (COB_D2I (src_data[i]));
+					}
+				} else {
+					zoned_digits_by_half_byte (src, src_kind, digits);
+				}
+				store_common_region (&field, digits, src_size, src_scale, 1);
+				if (src_kind == COB_ZONED_KIND_TRAILING) {
+					sign = cob_zoned_get_sign (src, &digit);
+				} else {
+					/* sign of the last byte that is moved,
+					   as if trailing */
+					const size_t	dropped = (size_t)
+						(src_scale - COB_FIELD_SCALE (dst));
+					if (dropped < src_size) {
+						cob_field	f2;
+						cob_field_attr	a2;
+						COB_ATTR_INIT_A (a2, COB_TYPE_NUMERIC_DISPLAY,
+							(unsigned short)(src_size - dropped), 0,
+							COB_FLAG_HAVE_SIGN, NULL);
+						f2.size = src_size - dropped;
+						f2.data = (unsigned char *)src_data;
+						f2.attr = &a2;
+						sign = cob_zoned_get_sign (&f2, &digit);
+					}
+				}
+			} else {
+				store_common_region (&field, src_data, src_size, src_scale, 1);
+			}
+			if (COB_FIELD_HAVE_SIGN (&field)) {
+				COB_PUT_SIGN (&field, sign);
+			}
+			edit_raw_digits = 1;
+			optimized_move_display_to_edited (&field, dst);
+			edit_raw_digits = 0;
+		} else {
+			cob_decimal_move_zoned (src, &field, 0);
+			optimized_move_display_to_edited (&field, dst);
+		}
+		return 1;
+	}
+
+	/* not numeric: MF converts the digits of a signed source */
+	if (!COB_FIELD_IS_NUMERIC (dst)) {
+		if (mf && src_kind >= COB_ZONED_KIND_TRAILING
+		 && (dst_type == COB_TYPE_ALPHANUMERIC
+		  || dst_type == COB_TYPE_ALPHANUMERIC_EDITED)) {
+			zoned_digits_by_half_byte (src, src_kind, buff);
+			COB_ATTR_INIT (COB_TYPE_NUMERIC_DISPLAY, COB_FIELD_DIGITS (src),
+				src_scale, 0, NULL);
+			COB_FIELD_INIT (src_size, buff, &attr);
+			if (dst_type == COB_TYPE_ALPHANUMERIC) {
+				cob_move_display_to_alphanum (&field, dst);
+			} else {
+				cob_move (&field, dst);
+			}
+			return 1;
+		}
+		return 0;
+	}
+
+	/* MF: byte copy into DISPLAY when the stored form allows it,
+	   but not into the same storage */
+	if (mf && dst_type == COB_TYPE_NUMERIC_DISPLAY
+	 && (dst->data + dst->size <= src->data
+	  || src->data + src->size <= dst->data)) {
+		const enum cob_zoned_kind	dst_kind = cob_zoned_kind (dst);
+		const int	same_scale = src_scale == COB_FIELD_SCALE (dst);
+		if (zoned_same_sign_place (src, dst, src_kind, dst_kind)) {
+			store_common_region (dst, src_data, src_size, src_scale, 1);
+			if (dst_kind == COB_ZONED_KIND_SEPARATE) {
+				*(COB_FIELD_SIGN_LEADING (dst) ? dst->data
+					: dst->data + dst->size - 1)
+					= *(COB_FIELD_SIGN_LEADING (src) ? src->data
+					: src->data + src->size - 1);
+			}
+			return 1;
+		}
+		if (src_kind <= COB_ZONED_KIND_TRAILING
+		 && (dst_kind == COB_ZONED_KIND_UNSIGNED
+		  || dst_kind == COB_ZONED_KIND_TRAILING)) {
+			unsigned char	*last = dst->data + dst->size - 1;
+			if (src_kind == COB_ZONED_KIND_TRAILING) {
+				if (same_scale
+				 && (dst_kind == COB_ZONED_KIND_TRAILING
+				  || COB_FIELD_DIGITS (dst) >= COB_FIELD_DIGITS (src))) {
+					store_common_region (dst, src_data, src_size, src_scale, 1);
+					if (dst_kind == COB_ZONED_KIND_UNSIGNED) {
+#ifdef	COB_EBCDIC_MACHINE
+						*last = 0xF0 | (*last & 0x0F);
+#else
+						*last &= 0x3F;
+#endif
+					}
+					return 1;
+				}
+			} else {
+#ifdef	COB_EBCDIC_MACHINE
+				if (dst_kind == COB_ZONED_KIND_UNSIGNED || same_scale) {
+					store_common_region (dst, src_data, src_size, src_scale, 1);
+					if (src_kind == COB_ZONED_KIND_UNSIGNED
+					 && dst_kind == COB_ZONED_KIND_TRAILING) {
+						*last &= 0xCF;
+					}
+					return 1;
+				}
+#else
+				store_common_region (dst, src_data, src_size, src_scale, 1);
+				return 1;
+#endif
+			}
+		}
+	}
+
+	/* value */
+	cob_decimal_move_zoned (src, dst, opt);
+	return 1;
+}
+
+/* zoned-normalization mf: MOVE of -x (if negate) or --x, between
+   unsigned or trailing overpunch items, target scale not smaller:
+   digits by half-byte, sign of the last byte reversed if negate */
+void
+cob_move_zoned_negate (cob_field *src, cob_field *dst, const int negate)
+{
+	unsigned char	buff[COB_MAX_DIGITS];
+	const size_t	size = src->size;
+	size_t		i;
+	int		neg;
+
+	if (size == 0 || size > COB_MAX_DIGITS) {
+		return;
+	}
+#ifdef	COB_EBCDIC_MACHINE
+	{
+		unsigned int	digit;
+		neg = cob_zoned_get_sign (src, &digit) < 0;
+	}
+#else
+	neg = (src->data[size - 1] & 0x40) != 0;
+#endif
+	if (negate) {
+		neg = !neg;
+	}
+	for (i = 0; i < size; ++i) {
+		buff[i] = COB_I2D (COB_D2I (src->data[i]));
+	}
+	store_common_region (dst, buff, size, COB_FIELD_SCALE (src), 1);
+	if (COB_FIELD_HAVE_SIGN (dst)) {
+		COB_PUT_SIGN (dst, neg ? -1 : 1);
+	}
+}
+
 void
 cob_move (cob_field *src, cob_field *dst)
 {
@@ -1647,7 +1952,12 @@ cob_move (cob_field *src, cob_field *dst)
 	cob_field	temp;
 	unsigned char	data[2];
 
-	if (src == dst) {
+	if (src == dst
+	 && (COB_FIELD_TYPE (src) != COB_TYPE_NUMERIC_DISPLAY
+	  || !COB_MODULE_PTR
+	  || COB_MODULE_PTR->zoned_normalization == COB_ZONED_NONE
+	  || (COB_MODULE_PTR->zoned_normalization == COB_ZONED_MF
+	   && src->size == 1))) {
 		return;
 	}
 	if (dst->size == 0) {
@@ -1682,6 +1992,12 @@ cob_move (cob_field *src, cob_field *dst)
 		 && !COB_FIELD_REAL_BINARY (dst)) {
 			opt = COB_STORE_TRUNC_ON_OVERFLOW;
 		}
+	}
+
+	if (unlikely (COB_MODULE_PTR
+	 && COB_MODULE_PTR->zoned_normalization != COB_ZONED_NONE)
+	 && cob_move_zoned (src, dst, opt)) {
+		return;
 	}
 
 	/* Elementary move */
@@ -2361,6 +2677,15 @@ cob_set_int (cob_field *f, const int n)
 int
 cob_get_int (cob_field *f)
 {
+	if (unlikely (COB_FIELD_TYPE (f) == COB_TYPE_NUMERIC_DISPLAY
+	 && COB_MODULE_PTR
+	 && COB_MODULE_PTR->zoned_normalization != COB_ZONED_NONE)) {
+		cob_field	field;
+		int	val;
+		COB_FIELD_INIT (sizeof (int), (unsigned char *)&val, &const_bin_attr);
+		cob_move (f, &field);
+		return val;
+	}
 	switch (COB_FIELD_TYPE (f)) {
 	case COB_TYPE_NUMERIC_DISPLAY:
 		return cob_display_get_int (f);
@@ -2403,6 +2728,15 @@ cob_set_llint (cob_field *f, const cob_s64_t n)
 cob_s64_t
 cob_get_llint (cob_field *f)
 {
+	if (unlikely (COB_FIELD_TYPE (f) == COB_TYPE_NUMERIC_DISPLAY
+	 && COB_MODULE_PTR
+	 && COB_MODULE_PTR->zoned_normalization != COB_ZONED_NONE)) {
+		cob_field	field;
+		cob_s64_t	val;
+		COB_FIELD_INIT (sizeof (cob_s64_t), (unsigned char *)&val, &const_binll_attr);
+		cob_move (f, &field);
+		return val;
+	}
 	switch (COB_FIELD_TYPE (f)) {
 	case COB_TYPE_NUMERIC_DISPLAY:
 		return display_get_long_long (f);
