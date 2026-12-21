@@ -63,6 +63,10 @@ struct cob_inspect_state {
 	size_t			      size;
 	cob_u32_t		      replacing;	/* marker about current operation being INSPECT REPLACING */
 	int			          sign;
+	unsigned char		  *sign_ptr;	/* sign byte of var (if not NULL) */
+	unsigned char		  sign_byte;	/* sign byte as found */
+	unsigned char		  sign_digit;	/* its digit, without the sign */
+	const unsigned char	  *sign_pos;	/* sign byte if to be read as sign_digit */
 	cob_field			  var_copy;	/* use a copy to account for overwritten temporary field, see cob_inspect_init_common_intern */
 	enum inspect_type type;
 };
@@ -219,8 +223,26 @@ setup_repdata (struct cob_inspect_state *st)
 	}
 }
 
+/* memcmp of inspected data, the byte at 'sign_pos' (if not NULL) being
+   read as st->sign_digit */
+static COB_INLINE COB_A_INLINE int
+inspect_memcmp (const struct cob_inspect_state *st, const unsigned char *sign_pos,
+		const unsigned char *p, const unsigned char *data, const size_t len)
+{
+	if (sign_pos != NULL
+	 && (size_t)(sign_pos - p) < len) {
+		const size_t	pos = sign_pos - p;
+		return st->sign_digit != data[pos]
+		    || memcmp (p, data, pos) != 0
+		    || memcmp (p + pos + 1, data + pos + 1, len - pos - 1) != 0;
+	}
+	return memcmp (p, data, len);
+}
+
+/* note: inlined with 'sign_pos' as NULL for the common case */
 static COB_INLINE COB_A_INLINE unsigned char *
-inspect_find_data (struct cob_inspect_state *st, const cob_field *str)
+inspect_find_data_sign (struct cob_inspect_state *st, const cob_field *str,
+			const unsigned char *sign_pos)
 {
 	const unsigned char *data = str->data;
 	const size_t	len = str->size;
@@ -233,12 +255,21 @@ inspect_find_data (struct cob_inspect_state *st, const cob_field *str)
 	}
 
 	while (p != end_p) {
-		if (memcmp (p, data, len) == 0) {
+		if (inspect_memcmp (st, sign_pos, p, data, len) == 0) {
 			return p;
 		}
 		p++;
 	}
 	return NULL;
+}
+
+static COB_INLINE COB_A_INLINE unsigned char *
+inspect_find_data (struct cob_inspect_state *st, const cob_field *str)
+{
+	if (unlikely (st->sign_pos != NULL)) {
+		return inspect_find_data_sign (st, str, st->sign_pos);
+	}
+	return inspect_find_data_sign (st, str, NULL);
 }
 
 static COB_INLINE COB_A_INLINE void
@@ -288,13 +319,15 @@ is_marked (struct cob_inspect_state *st, size_t pos, size_t length)
 	return 0;
 }
 
-static void
+/* note: inlined with 'sign_pos' as NULL for the common case */
+static COB_INLINE COB_A_INLINE void
 inspect_common_no_replace (
 	struct cob_inspect_state *st,
 	cob_field *f1,
 	cob_field *f2,
 	const size_t pos,
-	const size_t len
+	const size_t len,
+	const unsigned char *sign_pos
 )
 {
 	register size_t		i;
@@ -305,7 +338,7 @@ inspect_common_no_replace (
 		size_t	first_marker = 0;
 		for (i = i_max; ; --i) {
 			/* Find matching substring */
-			if (memcmp (i + st->start, f2->data, f2->size) == 0) {
+			if (inspect_memcmp (st, sign_pos, i + st->start, f2->data, f2->size) == 0) {
 				/* when not marked yet: count, mark and skip handled positions */
 				if (!is_marked (st, pos + i, f2->size)) {
 					n++;
@@ -328,7 +361,7 @@ inspect_common_no_replace (
 		size_t	last_marker = 0;
 		for (i = 0; i < i_max; ++i) {
 			/* Find matching substring */
-			if (memcmp (i + st->start, f2->data, f2->size) == 0) {
+			if (inspect_memcmp (st, sign_pos, i + st->start, f2->data, f2->size) == 0) {
 				/* when not marked yet: count, skip handled positions and set mark pos */
 				if (!is_marked (st, pos + i, f2->size)) {
 					n++;
@@ -349,7 +382,7 @@ inspect_common_no_replace (
 		const size_t	i_max = len - f2->size + 1;
 		for (i = 0; i < i_max; ++i) {
 			/* Find matching substring */
-			if (memcmp (i + st->start, f2->data, f2->size) == 0) {
+			if (inspect_memcmp (st, sign_pos, i + st->start, f2->data, f2->size) == 0) {
 				const size_t checked_pos = pos + i;
 				/* when not marked yet: count, mark and skip handled positions */
 				if (!is_marked (st, checked_pos, f2->size)) {
@@ -394,13 +427,15 @@ do_mark (
 	return 1;
 }
 
-static void
+/* note: inlined with 'sign_pos' as NULL for the common case */
+static COB_INLINE COB_A_INLINE void
 inspect_common_replacing (
 	struct cob_inspect_state *st,
 	cob_field *f1,
 	cob_field *f2,
 	const size_t pos,
-	const size_t len
+	const size_t len,
+	const unsigned char *sign_pos
 )
 {
 	register size_t		i;
@@ -409,7 +444,7 @@ inspect_common_replacing (
 		const size_t	i_max = len - f2->size; /* no + 1 here */
 		for (i = i_max; ; --i) {
 			/* Find matching substring */
-			if (memcmp (i + st->start, f2->data, f2->size) == 0) {
+			if (inspect_memcmp (st, sign_pos, i + st->start, f2->data, f2->size) == 0) {
 				/* when not marked yet: count, mark and skip handled positions */
 				if (do_mark (st, pos + i, f2->size, f1->data)) {
 					i -= f2->size - 1;
@@ -425,7 +460,7 @@ inspect_common_replacing (
 		const size_t	i_max = len - f2->size + 1;
 		for (i = 0; i < i_max; ++i) {
 			/* Find matching substring */
-			if (memcmp (i + st->start, f2->data, f2->size) == 0) {
+			if (inspect_memcmp (st, sign_pos, i + st->start, f2->data, f2->size) == 0) {
 				/* when not marked yet: count, mark and skip handled positions */
 				if (do_mark (st, pos + i, f2->size, f1->data)) {
 					i += f2->size - 1;
@@ -440,7 +475,7 @@ inspect_common_replacing (
 		const size_t	i_max = len - f2->size + 1;
 		for (i = 0; i < i_max; ++i) {
 			/* Find matching substring */
-			if (memcmp (i + st->start, f2->data, f2->size) == 0) {
+			if (inspect_memcmp (st, sign_pos, i + st->start, f2->data, f2->size) == 0) {
 				/* when not marked yet: count, mark and skip handled positions */
 				if (do_mark (st, pos + i, f2->size, f1->data)) {
 					if (st->type == INSPECT_FIRST) {
@@ -486,7 +521,11 @@ inspect_common (
 		if (f2->size > len) {
 			return;
 		}
-		inspect_common_no_replace (st, f1, f2, pos, len);
+		if (unlikely (st->sign_pos != NULL)) {
+			inspect_common_no_replace (st, f1, f2, pos, len, st->sign_pos);
+		} else {
+			inspect_common_no_replace (st, f1, f2, pos, len, NULL);
+		}
 	} else {
 		if (f1->size != f2->size) {
 			if (COB_FIELD_TYPE (f1) == COB_TYPE_ALPHANUMERIC_ALL) {
@@ -500,7 +539,11 @@ inspect_common (
 		if (f2->size > len) {
 			return;
 		}
-		inspect_common_replacing (st, f1, f2, pos, len);
+		if (unlikely (st->sign_pos != NULL)) {
+			inspect_common_replacing (st, f1, f2, pos, len, st->sign_pos);
+		} else {
+			inspect_common_replacing (st, f1, f2, pos, len, NULL);
+		}
 	}
 }
 
@@ -518,19 +561,95 @@ inspect_common (
 	cob_inspect_leading/cob_inspect_trailing/cob_inspect_first
    one-time cob_inspect_finish (copying the REPLACING characters back) */
 
+static COB_INLINE COB_A_INLINE unsigned char *
+inspect_sign_ptr (cob_field *var)
+{
+	return COB_FIELD_SIGN_LEADING (var) ? var->data : var->data + var->size - 1;
+}
+
+/* convert inspected data with a table; a sign byte is converted as its digit
+   and only changed (with the sign added back) if that digit changes */
+static COB_INLINE COB_A_INLINE void
+inspect_convert (struct cob_inspect_state *st, unsigned char *p,
+		 unsigned char *end, const unsigned char *conv_tab)
+{
+	cob_field	*var = st->var;
+
+	if (unlikely (var != NULL)) {
+		/* note: state read once, before any other access */
+		unsigned char	*sign_p = st->sign_ptr;
+		const unsigned char	digit = st->sign_digit;
+		const int	sign = st->sign;
+		if (sign_p >= p && sign_p < end) {
+			const unsigned char	c = conv_tab[digit];
+			while (p < sign_p) {
+				*p = conv_tab[*p];
+				p++;
+			}
+			p++;
+			if (c != digit) {
+				*sign_p = c;
+				cob_real_put_sign (var, sign);
+			}
+		}
+	}
+	while (p < end) {
+		*p = conv_tab[*p];
+		p++;
+	}
+}
+
+/* get the sign of 'var' without changing it: returns the sign, the digit
+   of the sign byte and if that digit differs from the byte;
+   note: not inlined and without the state to keep the callers small */
+#define INSPECT_SIGN_NEGATIVE	0x100
+#define INSPECT_SIGN_DECODED	0x200
+static COB_NOINLINE unsigned int
+inspect_read_sign (cob_field *var)
+{
+	unsigned char	digit = *inspect_sign_ptr (var);
+	int		sign;
+
+	if (COB_FIELD_TYPE (var) == COB_TYPE_NUMERIC_DISPLAY) {
+		const unsigned char	sign_byte = digit;
+		if (digit >= '0' && digit <= '9') {
+			return digit;
+		}
+		/* remove the sign from a copy of the sign byte */
+		sign = cob_decode_sign (&digit, 0);
+		return digit
+		     | (sign < 0 ? INSPECT_SIGN_NEGATIVE : 0)
+		     | (digit != sign_byte ? INSPECT_SIGN_DECODED : 0);
+	}
+	/* does not change the field */
+	sign = cob_real_get_sign (var, 0);
+	return digit | (sign < 0 ? INSPECT_SIGN_NEGATIVE : 0);
+}
+
 static COB_INLINE COB_A_INLINE void
 cob_inspect_init_common_intern (struct cob_inspect_state *st, cob_field *var)
 {
+	st->sign_pos = NULL;
 	if (COB_FIELD_HAVE_SIGN (var) && !COB_FIELD_SIGN_SEPARATE(var)) {
 		/* it is allowed to TRANSFORM / INSPECT a numeric display signed element;
-		   if it isn't stored separately we need to "remove" it here and add it back
-		   in inspect_finish; note: we only handle NUMERIC DISPLAY here */
+		   if it isn't stored separately its sign byte is read as its digit and
+		   left as is unless that digit is changed, then the sign is added back;
+		   note: we only handle NUMERIC DISPLAY here */
 		/* var may be a temporary field (created from refmod or indexing),
 		   which might be overwritten between subsequent calls to the
                    different cob_inspect_* functions */
 		st->var_copy = *var;
 		st->var = &st->var_copy;
-		st->sign = cob_real_get_sign (var, 0);
+		{
+			const unsigned int	sign_info = inspect_read_sign (var);
+			st->sign_ptr = inspect_sign_ptr (var);
+			st->sign_byte = *st->sign_ptr;
+			st->sign_digit = (unsigned char)sign_info;
+			st->sign = (sign_info & INSPECT_SIGN_NEGATIVE) ? -1 : 1;
+			if (sign_info & INSPECT_SIGN_DECODED) {
+				st->sign_pos = st->sign_ptr;
+			}
+		}
 	} else {
 		st->var = NULL;
 	}
@@ -817,10 +936,7 @@ cob_inspect_converting_intern (
 			}
 		}
 		/* iterate over target converting with full table */
-		while (cur_data < cur_data_end) {
-			*cur_data = conv_tab[*cur_data];
-			cur_data++;
-		}
+		inspect_convert (st, cur_data, cur_data_end, conv_tab);
 #else
 		const size_t	conv_len = f1->size;
 		const unsigned char *conv_to = f2->data;
@@ -846,13 +962,8 @@ cob_inspect_converting_intern (
 	}
 
 end:
-	/* note: copied here for 3.2+ as cob_inspect_finish is not generated
-	         for TRANSFORM/INSPECT CONVERTING any more */
-	if (st->var) {
-		/* FIXME: needs test cases for all "goto end" cases above,
-		   ideally with a SIGN SEPARATE variable */
-		cob_real_put_sign (st->var, st->sign);
-	}
+	/* note: the sign is handled along with the conversion */
+	return;
 }
 void
 cob_inspect_converting (const cob_field *f1, const cob_field *f2)
@@ -877,14 +988,7 @@ cob_inspect_translating_intern (struct cob_inspect_state *st, const unsigned cha
 		unsigned char * const cur_data_end = cur_data + len;
 		
 		/* iterate over target converting with full table */
-		while (cur_data < cur_data_end) {
-			*cur_data = conv_table[*cur_data];
-			cur_data++;
-		}
-	}
-
-	if (st->var) {
-		cob_real_put_sign (st->var, st->sign);
+		inspect_convert (st, cur_data, cur_data_end, conv_table);
 	}
 }
 void
@@ -909,6 +1013,18 @@ cob_inspect_finish_intern (struct cob_inspect_state *st)
 				st->data[i] = st->repdata[i];
 			}
 		}
+		if (st->var != NULL) {
+			/* sign byte replaced: add the sign back, or put the byte
+			   back as found if its digit is unchanged */
+			unsigned char	*p = st->sign_ptr;
+			if (st->mark[p - st->data] != 0) {
+				if (*p == st->sign_digit) {
+					*p = st->sign_byte;
+				} else {
+					cob_real_put_sign (st->var, st->sign);
+				}
+			}
+		}
 #if 0	/* drop data copy because of security issues
 		[may only be done upon request]; if not active and
 		that contains sensitive data do an INSPECT against a field
@@ -916,10 +1032,6 @@ cob_inspect_finish_intern (struct cob_inspect_state *st)
 		memset (st->repdata + st->mark_min, 0,
 		        st->mark_max - st->mark_min + 1);
 #endif
-	}
-
-	if (st->var) {
-		cob_real_put_sign (st->var, st->sign);
 	}
 }
 void

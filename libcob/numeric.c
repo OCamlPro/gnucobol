@@ -1527,15 +1527,19 @@ cob_decimal_set_display (cob_decimal *d, cob_field *f)
 
 	register unsigned char	*data = COB_FIELD_DATA (f);
 	register unsigned int	size = (unsigned int) COB_FIELD_SIZE (f);
-	const int	sign = COB_GET_SIGN_ADJUST (f);
+	const unsigned char	*sign_pos;
+	unsigned char	sign_byte;
+	const int	sign = COB_READ_SIGN_ADJUST (f, &sign_pos, &sign_byte);
 
 	/* TODO: document special cases here */
-	if (unlikely (*data == 255)) {
+	if (unlikely (*data == 255)
+	 && data != sign_pos) {
 		cob_pow_10 (d->value, size);
 		d->scale = COB_FIELD_SCALE (f);
 		return;
 	}
-	if (unlikely (*data == 0)) {
+	if (unlikely (*data == 0)
+	 && data != sign_pos) {
 		cob_pow_10 (d->value, size);
 		mpz_neg (d->value, d->value);
 		d->scale = COB_FIELD_SCALE (f);
@@ -1544,9 +1548,15 @@ cob_decimal_set_display (cob_decimal *d, cob_field *f)
 
 	/* Skip leading zeros (also invalid space/low-value
 	   and valid positive/negative zero overpunch) */
-	while (size > 1 && (COB_D2I (*data) == 0)) {
+	while (size > 1
+	    && COB_D2I (COB_UNSIGNED_BYTE (data, sign_pos, sign_byte)) == 0) {
 		size--;
 		data++;
+	}
+	if (unlikely (sign_pos != NULL)
+	 && sign_pos < data) {
+		/* was a leading zero */
+		sign_pos = NULL;
 	}
 
 	/* Set value */
@@ -1560,6 +1570,16 @@ cob_decimal_set_display (cob_decimal *d, cob_field *f)
 			n = n * 10
 			  + COB_D2I (*data);
 			data++;
+		}
+		if (unlikely (sign_pos != NULL)) {
+			/* the sign byte was added as is: replace by its digit */
+			cob_uli_t	weight = 1;
+			const unsigned char	*p;
+			for (p = sign_pos + 1; p < data; p++) {
+				weight *= 10;
+			}
+			n += weight * COB_D2I (sign_byte);
+			n -= weight * COB_D2I (*sign_pos);
 		}
 		mpz_set_ui (d->value, n);
 
@@ -1581,13 +1601,19 @@ cob_decimal_set_display (cob_decimal *d, cob_field *f)
 				*pp++ = COB_I2D (COB_D2I (*data++));
 			}
 			*pp = 0;
+			if (unlikely (sign_pos != NULL)) {
+				/* the sign byte was stored as is */
+				*(end - (data - sign_pos)) = COB_I2D (COB_D2I (sign_byte));
+			}
 		} else {
 			/* bigger fields _must_ be _internal_ so there's no need to handle
 			   invalid data via COB_D2I + COB_I2D and we can copy as-is */
 			memcpy (buff, data, size);
 			/* still we may need to unpunch the sign, which in this internal
 			   case will always be at the last digit */
-			if (sign == -1) {
+			if (unlikely (sign_pos != NULL)) {
+				buff[sign_pos - data] = (char)sign_byte;
+			} else if (sign == -1) {
 			 	char *p = buff + size - 1;
 			 	*p = COB_I2D (COB_D2I (*p));
 			}
@@ -1606,7 +1632,9 @@ cob_decimal_set_display (cob_decimal *d, cob_field *f)
 		memcpy (buff, data, size);
 		/* still we may need to unpunch the sign, which in this internal
 		   case will always be at the last digit */
-		if (sign == -1) {
+		if (unlikely (sign_pos != NULL)) {
+			buff[sign_pos - data] = (char)sign_byte;
+		} else if (sign == -1) {
 		 	char *p = buff + size - 1;
 		 	*p = COB_I2D (COB_D2I (*p));
 		}
@@ -1620,8 +1648,6 @@ cob_decimal_set_display (cob_decimal *d, cob_field *f)
 		mpz_neg (d->value, d->value);
 	}
 	d->scale = COB_FIELD_SCALE (f);
-
-	COB_PUT_SIGN_ADJUSTED (f, sign);
 }
 
 /* store value from decimal into field of type numeric DISPLAY */
@@ -3665,7 +3691,7 @@ cob_display_add_int (cob_field *f, int n, const int opt)
 			return 0;
 		}
 	}
-	sign = COB_GET_SIGN_ADJUST (f);
+	sign = COB_FIELD_HAVE_SIGN (f) ? cob_real_get_sign (f, 0) : 0;
 
 	if (n > 0) {
 		/* Add n to the field */
@@ -3697,7 +3723,7 @@ cob_display_add_int (cob_field *f, int n, const int opt)
 		}
 	}
 
-	COB_PUT_SIGN_ADJUSTED (f, sign);
+	COB_PUT_SIGN (f, sign);
 	return 0;
 }
 #endif	/* Buggy */
@@ -4157,10 +4183,33 @@ cob_bcd_cmp (cob_field *f1, cob_field *f2)
 #endif
 
 #ifndef NO_DISPLAY_COMPARE
+/* sign byte of a field that is only read, see COB_READ_SIGN */
+struct sign_read {
+	const unsigned char	*pos;
+	unsigned char		byte;
+};
+
 static COB_INLINE COB_A_INLINE int
-compare_data (unsigned char *ptr1, unsigned char *ptr2, int len)
+compare_data (unsigned char *ptr1, unsigned char *ptr2, int len,
+	      const struct sign_read *s1, const struct sign_read *s2)
 {
 	unsigned char *ptr_end = ptr1 + len;
+
+	if (unlikely (s1->pos != NULL || s2->pos != NULL)) {
+		/* sign bytes to be read as their digit */
+		do {
+			const unsigned char p1
+				= COB_D2I (COB_UNSIGNED_BYTE (ptr1, s1->pos, s1->byte));
+			const unsigned char p2
+				= COB_D2I (COB_UNSIGNED_BYTE (ptr2, s2->pos, s2->byte));
+			if (p1 != p2) {
+				return p1 > p2 ? 1 : -1;
+			}
+			ptr1++;
+			ptr2++;
+		} while (ptr1 != ptr_end);
+		return 0;
+	}
 
 	do {
 		const unsigned char p1 = COB_D2I (*ptr1);
@@ -4179,9 +4228,20 @@ compare_data (unsigned char *ptr1, unsigned char *ptr2, int len)
 }
 
 static int
-check_all_zero (unsigned char *ptr, int len)
+check_all_zero (unsigned char *ptr, int len, const struct sign_read *s)
 {
 	unsigned char *ptr_end = ptr + len;
+
+	if (unlikely (s->pos != NULL)
+	 && s->pos >= ptr && s->pos < ptr_end) {
+		/* sign byte to be read as its digit */
+		do {
+			if (COB_D2I (COB_UNSIGNED_BYTE (ptr, s->pos, s->byte)) != 0) {
+				return 0;
+			}
+		} while (++ptr != ptr_end);
+		return 1;
+	}
 
 	do {
 		if (COB_D2I (*ptr++) != 0) {
@@ -4217,15 +4277,16 @@ cob_numeric_display_cmp (cob_field *f1, cob_field *f2)
 	unsigned char	*ptr_f1 = COB_FIELD_DATA (f1);
 	unsigned char	*ptr_f2 = COB_FIELD_DATA (f2);
 
-	const int	orig_sign1 = COB_GET_SIGN_ADJUST (f1);
-	const int	orig_sign2 = COB_GET_SIGN_ADJUST (f2);
+	struct sign_read	s1, s2;
+	const int	orig_sign1 = COB_READ_SIGN_ADJUST (f1, &s1.pos, &s1.byte);
+	const int	orig_sign2 = COB_READ_SIGN_ADJUST (f2, &s2.pos, &s2.byte);
 
 	int ret;
 
 	const int	sign1 = orig_sign1 >= 0 ? 1 :
-		check_all_zero (ptr_f1, size1) ? 1 : - 1;
+		check_all_zero (ptr_f1, size1, &s1) ? 1 : - 1;
 	const int	sign2 = orig_sign2 >= 0 ? 1 :
-		check_all_zero (ptr_f2, size2) ? 1 : -1;
+		check_all_zero (ptr_f2, size2, &s2) ? 1 : -1;
 
 	if (sign1 != sign2) {
 		ret = sign1;
@@ -4264,14 +4325,14 @@ cob_numeric_display_cmp (cob_field *f1, cob_field *f2)
 
 	if (f1_strt_offset > f2_strt_offset) {
 		if (f2_strt_offset > f1_end_offset) {
-			if (!check_all_zero (ptr_f1, (f1_strt_offset - f2_strt_offset))) {
+			if (!check_all_zero (ptr_f1, (f1_strt_offset - f2_strt_offset), &s1)) {
 				ret = sign1;
 				goto over;
 			}
 			ptr_f1 += (f1_strt_offset - f2_strt_offset);
 			f1_strt_offset -= (f1_strt_offset - f2_strt_offset);
 		} else {
-			if (!check_all_zero (ptr_f1, (f1_strt_offset - f1_end_offset))) {
+			if (!check_all_zero (ptr_f1, (f1_strt_offset - f1_end_offset), &s1)) {
 				ret = sign1;
 				goto over;
 			}
@@ -4280,14 +4341,14 @@ cob_numeric_display_cmp (cob_field *f1, cob_field *f2)
 		}
 	} else if (f2_strt_offset > f1_strt_offset) {
 		if (f1_strt_offset > f2_end_offset) {
-			if (!check_all_zero (ptr_f2, (f2_strt_offset - f1_strt_offset))) {
+			if (!check_all_zero (ptr_f2, (f2_strt_offset - f1_strt_offset), &s2)) {
 				ret = -sign1;
 				goto over;
 			}
 			ptr_f2 += (f2_strt_offset - f1_strt_offset);
 			f2_strt_offset -= (f2_strt_offset - f1_strt_offset);
 		} else {
-			if (!check_all_zero (ptr_f2, (f2_strt_offset - f2_end_offset))) {
+			if (!check_all_zero (ptr_f2, (f2_strt_offset - f2_end_offset), &s2)) {
 				ret = -sign1;
 				goto over;
 			}
@@ -4307,7 +4368,7 @@ cob_numeric_display_cmp (cob_field *f1, cob_field *f2)
 		len = (f1_end_offset > f2_end_offset) ? (f1_strt_offset - f1_end_offset)
 			: (f2_strt_offset - f2_end_offset);
 		if (len > 0) {
-			compare_result = compare_data (ptr_f1, ptr_f2, len);
+			compare_result = compare_data (ptr_f1, ptr_f2, len, &s1, &s2);
 			if (compare_result) {
 				ret = sign1 * compare_result;
 				goto over;
@@ -4327,12 +4388,12 @@ cob_numeric_display_cmp (cob_field *f1, cob_field *f2)
 	/************************************************************/
 
 	if (f1_end_offset < f2_end_offset) {
-		if (!check_all_zero (ptr_f1, (f1_strt_offset - f1_end_offset))) {
+		if (!check_all_zero (ptr_f1, (f1_strt_offset - f1_end_offset), &s1)) {
 			ret = sign1;
 			goto over;
 		}
 	} else if (f2_end_offset < f1_end_offset) {
-		if (!check_all_zero (ptr_f2, (f2_strt_offset - f2_end_offset))) {
+		if (!check_all_zero (ptr_f2, (f2_strt_offset - f2_end_offset), &s2)) {
 			ret = -sign1;
 			goto over;
 		}
@@ -4340,8 +4401,6 @@ cob_numeric_display_cmp (cob_field *f1, cob_field *f2)
 	ret = 0;
 
 over:
-	COB_PUT_SIGN_ADJUSTED (f1, orig_sign1);
-	COB_PUT_SIGN_ADJUSTED (f2, orig_sign2);
 	return ret;
 }
 # else

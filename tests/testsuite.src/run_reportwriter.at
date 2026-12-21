@@ -9627,3 +9627,57 @@ BEFORE FINAL - SHOULD DISPLAY
 
 AT_CLEANUP
 
+
+
+AT_SETUP([CONTROL with invalid sign byte])
+AT_KEYWORDS([report sign])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT REPF ASSIGN TO "rep.txt"
+                  ORGANIZATION LINE SEQUENTIAL.
+       DATA DIVISION.
+       FILE SECTION.
+       FD  REPF REPORT IS R1.
+       WORKING-STORAGE SECTION.
+       01  S            PIC S9(4).
+       01  SX REDEFINES S PIC X(4).
+       01  NF           PIC 9 VALUE 0.
+       REPORT SECTION.
+       RD  R1 CONTROL IS S PAGE LIMIT 60.
+       01  DET TYPE DETAIL LINE PLUS 1.
+           05 COLUMN 1 PIC X VALUE "D".
+       01  FOOT TYPE CONTROL FOOTING S LINE PLUS 1.
+           05 COLUMN 1 PIC X VALUE "F".
+       PROCEDURE DIVISION.
+       DECLARATIVES.
+       D1 SECTION.
+           USE BEFORE REPORTING FOOT.
+           ADD 1 TO NF.
+       END DECLARATIVES.
+       M1 SECTION.
+           MOVE "001D" TO SX
+           OPEN OUTPUT REPF
+           INITIATE R1
+      *    no control break, S kept
+           GENERATE DET
+           GENERATE DET
+           TERMINATE R1
+           CLOSE REPF
+           IF NF = 1 AND SX = "001D"
+              DISPLAY "OK"
+           ELSE
+              DISPLAY "footings=" NF " S=" SX
+           END-IF
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [OK
+], [])
+
+AT_CLEANUP

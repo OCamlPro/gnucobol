@@ -219,15 +219,20 @@ Note: also defined together with __clang__ in both frontends:
 #define COB_ATTR_INIT(u,v,x,y,z) \
 	COB_ATTR_INIT_A(attr,u,v,x,y,z)
 
-#define COB_GET_SIGN(f)		\
-	(COB_FIELD_HAVE_SIGN (f) ? cob_real_get_sign (f, 0) : 0)
-#define COB_GET_SIGN_ADJUST(f)		\
-	(COB_FIELD_HAVE_SIGN (f) ? cob_real_get_sign (f, 1) : 0)
 #define COB_PUT_SIGN(f,s)	\
 	do { if (COB_FIELD_HAVE_SIGN (f)) cob_real_put_sign (f, s); } ONCE_COB
-#define COB_PUT_SIGN_ADJUSTED(f,s)	\
-	do { if (s == -2 || s == 2) { if (s == 2) cob_real_put_sign (f, 1); \
-	     else cob_real_put_sign (f, -1); }} ONCE_COB
+/* get the sign of a field, which is left unchanged: if its sign byte reads
+   differently without the sign, 'sign_pos' is set to that byte and
+   'sign_byte' to what must be read instead of it, otherwise 'sign_pos'
+   is set to NULL; use the ADJUST variant if the bytes are only read
+   with COB_D2I */
+#define COB_READ_SIGN(f,sign_pos,sign_byte)	\
+	cob_read_sign (f, 0, COB_MODULE_PTR, sign_pos, sign_byte)
+#define COB_READ_SIGN_ADJUST(f,sign_pos,sign_byte)	\
+	cob_read_sign (f, 1, COB_MODULE_PTR, sign_pos, sign_byte)
+/* byte at 'p' of a field read with COB_READ_SIGN */
+#define COB_UNSIGNED_BYTE(p,sign_pos,sign_byte)	\
+	((p) == (sign_pos) ? (sign_byte) : *(p))
 
 #ifdef	COB_PARAM_CHECK
 #define	COB_CHK_PARMS(x,z)	\
@@ -519,6 +524,7 @@ COB_HIDDEN FILE		*cob_create_tmpfile	(const char *);
 COB_HIDDEN int		cob_check_numval_f	(const cob_field *);
 
 COB_HIDDEN int		cob_real_get_sign	(cob_field *, const int);
+COB_HIDDEN int		cob_decode_sign	(unsigned char *, const int);
 COB_HIDDEN void		cob_real_put_sign	(cob_field *, const int);
 
 #ifndef COB_WITHOUT_DECIMAL
@@ -620,6 +626,42 @@ COB_HIDDEN int		cob_runtime_warning_ss (const char *, const char *);
 DECLNORET COB_HIDDEN void	cob_hard_failure (void) COB_A_NORETURN;
 
 /* static inline of smaller helpers */
+
+/* get sign of a field that is only read, see COB_READ_SIGN */
+static COB_INLINE COB_A_INLINE int
+cob_read_sign (cob_field *f, const int adjust_ebcdic, const cob_module *module,
+	       const unsigned char **sign_pos, unsigned char *sign_byte)
+{
+	*sign_pos = NULL;
+	if (!COB_FIELD_HAVE_SIGN (f)) {
+		return 0;
+	}
+	if (COB_FIELD_TYPE (f) == COB_TYPE_NUMERIC_DISPLAY
+	 && !COB_FIELD_SIGN_SEPARATE (f)
+	 && f->size != 0) {
+		const unsigned char	*p = COB_FIELD_SIGN_LEADING (f)
+					   ? f->data : f->data + f->size - 1;
+		int	sign;
+		/* common cases, nothing to remove */
+		if ((*p >= '0' && *p <= '9') || *p == ' ') {
+			return 1;
+		}
+#ifndef	COB_EBCDIC_MACHINE
+		if (adjust_ebcdic && !module->ebcdic_sign) {
+			return ((*p & 0xF0) == 0x70) ? -1 : 1;
+		}
+#endif
+		/* remove the sign from a copy of the sign byte */
+		*sign_byte = *p;
+		sign = cob_decode_sign (sign_byte, adjust_ebcdic);
+		if (*sign_byte != *p) {
+			*sign_pos = p;
+		}
+		return sign;
+	}
+	/* other cases don't change the field */
+	return cob_real_get_sign (f, adjust_ebcdic);
+}
 
 static COB_INLINE COB_A_INLINE int
 cob_min_int (const int x, const int y)
