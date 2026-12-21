@@ -1,4 +1,10 @@
 
+2026-12-21  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
+
+	* screenio.c (cob_sys_window): guard the whole function body by
+	  WITH_PANELS, fixing the build without curses panels (and
+	  --without-curses), broken since COB_EXPERIMENTAL was removed
+
 2026-12-10  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
 
 	* screenio.c changed PARM structures to use cob_u16_t instead
