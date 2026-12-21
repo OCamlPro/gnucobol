@@ -5795,6 +5795,7 @@ sys_window_list (PLIST_FLD list, size_t amount)
 int
 cob_sys_window (unsigned char *mode_ext, unsigned char *fld)
 {
+#ifdef WITH_PANELS
 	const enum sys_win_mode mode = *mode_ext;
 	const cob_field		*f2 = cob_get_param_field (2, "CBL_GC_WINDOW");
 	PPARM_FLD		parm;
@@ -5805,14 +5806,12 @@ cob_sys_window (unsigned char *mode_ext, unsigned char *fld)
 	}
 
 	if (mode == SYS_WIN_LIST) {
-#ifdef WITH_PANELS
 		size_t amount = f2->size / sizeof (LIST_FLD);
 		if (!amount) return 44;
 
 		init_cob_screen_if_needed ();
 		sys_window_list ((PLIST_FLD)f2->data, amount);
 	return 0;
-#endif
 	} else if (f2->size == sizeof (PARM_FLD)) {
 		parm = (PPARM_FLD)f2->data;
 		if ( mode != SYS_WIN_NEW
@@ -5865,7 +5864,6 @@ cob_sys_window (unsigned char *mode_ext, unsigned char *fld)
 		return	-8;
 	}
 
-#ifdef WITH_PANELS
 	if (mywin == stdscr) {
 		getyx (stdscr, save_cursor_y, save_cursor_x);
 		stdscr_fore_color = fore_color;
@@ -5930,6 +5928,8 @@ cob_sys_window (unsigned char *mode_ext, unsigned char *fld)
 	}
 
 #else	/* WITH_PANELS */
+	COB_UNUSED (mode_ext);
+	COB_UNUSED (fld);
 	if (getenv ("COB_IS_RUNNING_IN_TESTMODE")) {
 		return 77;	/* let testsuite skip related tests */
 	}
