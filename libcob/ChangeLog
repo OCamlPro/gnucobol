@@ -1,6 +1,11 @@
 
 2026-12-10  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
 
+	* common.h moved window_ptr varible to end of cob_global
+	  structure as required
+
+2026-12-10  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
+
 	* screenio.c changed PARM structures to use cob_u16_t instead
 	  of short. (cob_screen_init): set the new window_ptr in
 	  cobglobptr. (cob_exit_screen): restored stdscr colors

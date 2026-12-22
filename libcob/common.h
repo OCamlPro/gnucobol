@@ -1707,13 +1707,13 @@ typedef struct __cob_global {
 	unsigned int		cob_stmt_exception;	/* Statement has 'On Exception' */
 
 	unsigned int		cob_debugging_mode;	/* activation of USE ON DEBUGGING code */
-	void			**window_ptr;
 
 	/* NOTE: The following fields should be reordered in GC 4, as they were added here to avoid
 	 * breaking already built GC 3 binaries. */
 	int			cob_exception_id;	/* current exception id, to use with internal
 							   exceptions table */
 	unsigned int		last_exception_fatal;	/* Last exception: is fatal */
+	void			**window_ptr;
 #if 0	/* consider addition for 4.x, possibly with getting rid of last_exception_line */
 	const char		*last_exception_source;	/* Last exception: Source */
 #endif
