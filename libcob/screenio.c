@@ -109,13 +109,6 @@
 /* Note: PDC will internally define NCURSES_MOUSE_VERSION with
    a recent version when PDC_NCMOUSE was defined;
    for older version define manually! */
-
-/* work around PDC portability issue returning OK (0) / ERR (-1)
-   instead of TRUE (1) and FALSE (0) */
-#if !(defined(PDC_BUILD) && (PDC_BUILD >= 4500))
-#define panel_hidden(x)   !panel_hidden(x)
-#endif
-
 #endif
 
 /* work around broken system headers or compile flags defining
@@ -179,15 +172,15 @@ static cob_settings		*cobsetptr;
 static const cob_field_attr	const_alpha_attr =
 				{COB_TYPE_ALPHANUMERIC, 0, 0, 0, NULL};
 static struct cob_inp_struct	*cob_base_inp;
-static size_t		totl_index;
-static size_t		cob_has_color;
+static size_t			totl_index;
+static size_t			cob_has_color;
 static int			global_return;
 static int			cob_current_y;
 static int			cob_current_x;
-static short		fore_color	/* "const" default foreground (pair 0 on init) */;
-static short		back_color	/* "const" default background (pair 0 on init) */;
-static short		stdscr_fore_color	/* "const" default foreground (pair 0 on init) */;
-static short		stdscr_back_color	/* "const" default background (pair 0 on init) */;
+static short			fore_color	/* "const" default foreground (pair 0 on init) */;
+static short			back_color	/* "const" default background (pair 0 on init) */;
+static short			stdscr_fore_color	/* "const" default foreground (pair 0 on init) */;
+static short			stdscr_back_color	/* "const" default background (pair 0 on init) */;
 static int			origin_y;
 static int			origin_x;
 static int			display_cursor_y;
@@ -198,20 +191,20 @@ static int			pending_accept;
 static int			got_sys_char;
 static int			save_cursor_x = 0;
 static int			save_cursor_y = 0;
-static WINDOW		*mywin;		/* current window in use by screenio */
+static WINDOW			*mywin;
 
 #ifdef WITH_PANELS
-#define MAX_PANELS				20
+#define MAX_PANELS		20
 
 enum sys_win_mode {
-	SYS_WIN_NEW			= 'N',
+	SYS_WIN_NEW		= 'N',
 	SYS_WIN_DELETE		= 'D',
 	SYS_WIN_ATTR_GET	= 'G',
 	SYS_WIN_ATTR_CHANGE	= 'S',
 	SYS_WIN_MOVE		= 'M',
 	SYS_WIN_SHOW		= 'V',
 	SYS_WIN_HIDE		= 'I',
-	SYS_WIN_TOP			= 'T',
+	SYS_WIN_TOP		= 'T',
 	SYS_WIN_BOTTOM		= 'B',
 	SYS_WIN_LIST		= 'L'
 };
@@ -222,43 +215,43 @@ enum sys_win_mode {
 
 typedef struct	__PARM_FLD
 	{
-		cob_u16_t		pan_number;
-		cob_u16_t		starty;
-		cob_u16_t		startx;
-		cob_u16_t		win_lines;
-		cob_u16_t		win_cols;
-		cob_u16_t		fg_color;
-		cob_u16_t		bg_color;
-		cob_u16_t 		flags;
+		short		pan_number;
+		short		starty;
+		short		startx;
+		short		win_lines;
+		short		win_cols;
+		short		fg_color;
+		short		bg_color;
+		short 		flags;
 	} PARM_FLD, 	*PPARM_FLD;
 
 typedef struct	__LIST_FLD
 	{
-		cob_u16_t		pan_position;
-		cob_u16_t 		pan_number;
-		cob_u16_t 		starty;
-		cob_u16_t 		startx;
-		cob_u16_t 		win_lines;
-		cob_u16_t 		win_cols;
-		cob_u16_t		input_fg_color;
-		cob_u16_t		input_bg_color;
-		cob_u16_t 		flags;
+		short		pan_position;
+		short 		pan_number;
+		short 		starty;
+		short 		startx;
+		short 		win_lines;
+		short 		win_cols;
+		short		input_fg_color;
+		short		input_bg_color;
+		short 		flags;
 	} LIST_FLD, 	*PLIST_FLD;
 
 typedef struct	__PANEL_ENTRY
 	{
 		PANEL		*pan;
 		WINDOW		*win;
-		cob_u16_t		starty;
-		cob_u16_t		startx;
-		cob_u16_t		win_lines;
-		cob_u16_t		win_cols;
-		cob_u16_t 		flags;
-		cob_u16_t		fg_color;
-		cob_u16_t		bg_color;
-		cob_u16_t		input_fg_color;
-		cob_u16_t		input_bg_color;
-		cob_u16_t		pan_number;
+		short		starty;
+		short		startx;
+		short		win_lines;
+		short		win_cols;
+		short 		flags;
+		short		fg_color;
+		short		bg_color;
+		short		input_fg_color;
+		short		input_bg_color;
+		short		pan_number;
 	} PANEL_ENTRY,		*PPANEL_ENTRY;
 
 	static PANEL_ENTRY	my_panels[MAX_PANELS] =
@@ -1203,7 +1196,6 @@ cob_screen_init (void)
 	mywin = stdscr;
 
 	cobglobptr->cob_screen_initialized = 1;
-	cobglobptr->window_ptr = (void **)&mywin;
 #ifdef	HAVE_USE_LEGACY_CODING
 	use_legacy_coding (2);
 #endif
@@ -4677,44 +4669,20 @@ cob_exit_screen (void)
 			          DISPLAY AT 1010 DISPLAY AT 0909 GOBACK
 					  results in first DISPLAY to be overwritten */
 			WINDOW		*savwin = mywin;
-			/* restore main window and its fg+bg color */
-			mywin = stdscr;
-			fore_color = stdscr_fore_color;
-			back_color = stdscr_back_color;
-			/* ensure current content is drawn; may not be the case for example
-			   if signal handler was executed before */
-			refresh ();	
+			mywin = stdscr;	/* consider also to restore fg+bg coilor + use reverse-video */
 			if (cobsetptr->cob_exit_msg[0] != 0) {
-				const size_t	msg_len = strlen(cobsetptr->cob_exit_msg);
-				cob_field	field;
-				cob_field_attr	attr;
-				int		cline = LINES - 2;	/* output at penultimate line */
-				int		ccolumn = 1 + (COLS - msg_len) / 2;	/* if one-liner: centered */
-				char	*lf_pos = strchr (cobsetptr->cob_exit_msg, '\n');
-				if (lf_pos || ccolumn < 0) {
-					do {
-						if (cline < 2) {
-							cline = 1;
-							break;
-						}
-						cline--;						
-						ccolumn += COLS;
-						lf_pos = strchr (lf_pos + 1, '\n');
-					} while (lf_pos || ccolumn < 1);
-					ccolumn = 0;
-				}
-				COB_FIELD_INIT (msg_len, (unsigned char *)cobsetptr->cob_exit_msg, &attr);
-				COB_ATTR_INIT (COB_TYPE_ALPHANUMERIC, 0, 0, 0, NULL);
-				field_display (&field, COB_SCREEN_REVERSE, cline, ccolumn,
-					NULL, NULL, NULL, NULL, NULL, NULL);
+				snprintf (exit_msg, COB_MINI_BUFF, "\n%s ", cobsetptr->cob_exit_msg);
+				cob_display_text (exit_msg);
+			} else {
+				cob_display_text (" ");
 			}
+			flags = COB_SCREEN_NO_ECHO;
 			if (COB_MOUSE_FLAGS & 1024) {
 				/* disable mouse movement to exit the following ACCEPT OMITTED */
 				COB_MOUSE_FLAGS &= ~1024;
 				cob_settings_screenio ();
 			}
-			field_accept_from_curpos (NULL, NULL, NULL, NULL,
-				NULL, NULL, NULL, COB_SCREEN_NO_ECHO);
+			field_accept_from_curpos (NULL, NULL, NULL, NULL, NULL, NULL, NULL, flags);
 			mywin = savwin;
 		}
 		cobglobptr->cob_screen_initialized = 0;
@@ -5055,7 +5023,6 @@ cob_sys_set_csr_pos (unsigned char *fld)
 	const cob_field *f = COB_MODULE_PTR->cob_procedure_params[0];
 	int	cline;
 	int	ccol;
-	int	retn;
 #endif
 
 	COB_CHK_PARMS (CBL_SET_CSR_POS, 1);
@@ -5065,35 +5032,19 @@ cob_sys_set_csr_pos (unsigned char *fld)
 	if (f && f->size == 4) {
 		/* group with sizes up to 64k (2 * 2 bytes)
 		   as used by Fujitsu (likely with a limit of
-		   254 which does _not_ apply to GnuCOBOL) 
-			Note Fujitsu make use of a compiler option
-			to set MLBON (Big Endian) or MLBOFF (Little
-			Endian)
-				So to accomodate this we need to check
-				the value of cline / ccol to see if
-				either of them is greater than 255 and
-				if so to swap them					*/
+		   254 which does _not_ apply to GnuCOBOL) */
 		cob_u16_t bline, bcol;
 		memcpy (&bline, f->data, 2);
 		memcpy (&bcol, f->data + 2, 2);
 		cline = bline;
 		ccol = bcol;
-		if (ccol > 255 || cline > 255) {
-			ccol	=	COB_BSWAP_16(ccol);
-			cline	=	COB_BSWAP_16(cline);
-		}
 	} else {
 		/* group with sizes up to 255 (2 * 1 bytes)
 		   as used by MicroFocus [including C wrappers!]) */
 		cline = fld[0];
 		ccol= fld[1];
 	}
-	retn = wmove (mywin, cline, ccol);
-	if (retn) {
-		return retn;
-	}
-	refresh_mywin (mywin);
-	return retn;
+	return wmove (mywin, cline, ccol);
 #else
 	COB_UNUSED (fld);
 	return 0;
@@ -5134,8 +5085,8 @@ cob_sys_set_scr_size (unsigned char *line, unsigned char *col)
 	return -1;
 #else
 	{
-		const int screen_row = (int)*line;
-		const int screen_col = (int)*col;
+		const int screen_row = (int)*cob_param_low_byte (0, line);
+		const int screen_col = (int)*cob_param_low_byte (1, col);
 		const int ret = resize_term (screen_row, screen_col);
 		if (ret != OK) {
 			return ret;
@@ -5351,16 +5302,16 @@ update_all_windows (void)
 		return;
 	}
 
-	update_panels();
+	update_panels ();
 
 	while (ptr_pan) {
 		WINDOW	*ptr_win = panel_window (ptr_pan);
-		wnoutrefresh(ptr_win);
-		ptr_pan = panel_below(ptr_pan);
+		wnoutrefresh (ptr_win);
+		ptr_pan = panel_below (ptr_pan);
 	}
 
 	refresh_mywin (mywin);
-	doupdate();
+	doupdate ();
 }
 
 /* NEW_WINDOW - create a new panel / window pair */
@@ -5378,7 +5329,7 @@ sys_window_new (PPARM_FLD parm)
 
 	/* find empty slot in panel array */
 
-	for(ptr_pan_entry = pan_first; ptr_pan_entry <= pan_last; ptr_pan_entry++) {
+	for (ptr_pan_entry = pan_first; ptr_pan_entry <= pan_last; ptr_pan_entry++) {
 		if (ptr_pan_entry->pan == NULL)
 			break;
 	}
@@ -5397,14 +5348,14 @@ sys_window_new (PPARM_FLD parm)
 	if (!ptr_win) {
 		return 22;
 	}
-
+	
 	#if 0 /* CHECKME, possibly doing manually ?!?e */
 	scrollok (ptr_win, (parm->flags & SYS_WIN_FLAG_NOSCROLL));
 	(parm->flags & SYS_WIN_FLAG_NOWRAP);	 /* TODO */
 	#endif
 
 
-	ptr_pan = new_panel(ptr_win);
+	ptr_pan = new_panel (ptr_win);
 	if (!ptr_pan) {
 		return 24;
 	}
@@ -5419,7 +5370,7 @@ sys_window_new (PPARM_FLD parm)
 	ptr_pan_entry->win_cols = parm->win_cols;
 	ptr_pan_entry->startx = parm->startx - 1;
 	ptr_pan_entry->starty = parm->starty - 1;
-	ptr_pan_entry->flags = 0;
+	ptr_pan_entry->flags = parm->flags;
 
 	if (set_panel_userptr (ptr_pan, ptr_pan_entry)) {
 		return 26;
@@ -5435,9 +5386,9 @@ sys_window_new (PPARM_FLD parm)
 	ptr_pan_entry->bg_color = bg_color;
 	ptr_pan_entry->input_fg_color = parm->fg_color;
 	ptr_pan_entry->input_bg_color = parm->bg_color;
-	color_pr = cob_get_color_pair(fg_color, bg_color);
-	wbkgd (mywin ,COLOR_PAIR(color_pr));
-	werase(mywin);
+	color_pr = cob_get_color_pair (fg_color, bg_color);
+	wbkgd (mywin ,COLOR_PAIR (color_pr));
+	werase (mywin);
 	fore_color = fg_color;
 	back_color = bg_color;
 	update_all_windows ();
@@ -5481,7 +5432,7 @@ sys_window_move (PPARM_FLD parm)
 	   needs to calculate this up-front */
 	wresize (mywin, parm->win_lines, parm->win_cols);
 #endif
-	ptr_pan_entry = (PPANEL_ENTRY)panel_userptr(ptr_pan);
+	ptr_pan_entry = (PPANEL_ENTRY)panel_userptr (ptr_pan);
 
 	parm->win_lines = ptr_pan_entry->win_lines;
 	parm->win_cols = ptr_pan_entry->win_cols;
@@ -5516,15 +5467,15 @@ sys_window_show (PPARM_FLD parm)
 		return 42;
 	}
 
-	if (show_panel(ptr_pan)) {
+	if (show_panel (ptr_pan)) {
 		return 30;
 	}
 
-	ptr_pan_entry->flags &= ~SYS_WIN_FLAG_HIDDEN;
+	ptr_pan_entry->flags = ~SYS_WIN_FLAG_HIDDEN;
 
 	ptr_pan = panel_below (NULL);
 	mywin = panel_window (ptr_pan);
-	ptr_pan_entry = (PPANEL_ENTRY)panel_userptr(ptr_pan);
+	ptr_pan_entry = (PPANEL_ENTRY)panel_userptr (ptr_pan);
 	fore_color = ptr_pan_entry->fg_color;
 	back_color = ptr_pan_entry->bg_color;
 
@@ -5557,11 +5508,11 @@ sys_window_hide (PPARM_FLD parm)
 		return 40;
 	}
 
-	if (hide_panel(ptr_pan)) {
+	if (hide_panel (ptr_pan)) {
 		return 32;
 	}
 
-	ptr_pan_entry->flags |= SYS_WIN_FLAG_HIDDEN;
+	ptr_pan_entry->flags &= SYS_WIN_FLAG_HIDDEN;
 
 	/*	note the following is needed in case the top panel
 		was hidden. then the next panel will be on top */
@@ -5570,12 +5521,12 @@ sys_window_hide (PPARM_FLD parm)
 
 	if (ptr_pan) {
 		mywin = panel_window (ptr_pan);
-		ptr_pan_entry = (PPANEL_ENTRY)panel_userptr(ptr_pan);
+		ptr_pan_entry = (PPANEL_ENTRY)panel_userptr (ptr_pan);
 		fore_color = ptr_pan_entry->fg_color;
 		back_color = ptr_pan_entry->bg_color;
 	} else {
 		mywin = stdscr;
-		move(save_cursor_y, save_cursor_x);
+		move (save_cursor_y, save_cursor_x);
 		fore_color = stdscr_fore_color;
 		back_color = stdscr_back_color;
 	}
@@ -5608,13 +5559,13 @@ sys_window_top (PPARM_FLD parm)
 		return 40;
 	}
 
-	if (top_panel(ptr_pan)) {
+	if (top_panel (ptr_pan)) {
 		return 34;
 	}
 
 	ptr_pan = panel_below (NULL);
 	mywin = panel_window (ptr_pan);
-	ptr_pan_entry = (PPANEL_ENTRY)panel_userptr(ptr_pan);
+	ptr_pan_entry = (PPANEL_ENTRY)panel_userptr (ptr_pan);
 	fore_color = ptr_pan_entry->fg_color;
 	back_color = ptr_pan_entry->bg_color;
 
@@ -5646,13 +5597,13 @@ sys_window_bottom (PPARM_FLD parm)
 		return 40;
 	}
 
-	if (bottom_panel(ptr_pan)) {
+	if (bottom_panel (ptr_pan)) {
 		return 35;
 	}
 
 	ptr_pan = panel_below (NULL);
 	mywin = panel_window (ptr_pan);
-	ptr_pan_entry = (PPANEL_ENTRY)panel_userptr(ptr_pan);
+	ptr_pan_entry = (PPANEL_ENTRY)panel_userptr (ptr_pan);
 	parm->pan_number = ptr_pan_entry->pan_number;
 	fore_color = ptr_pan_entry->fg_color;
 	back_color = ptr_pan_entry->bg_color;
@@ -5688,7 +5639,7 @@ sys_window_delete (PPARM_FLD parm)
 		return 38;
 	}
 
-	if (delwin(ptr_pan_entry->win)) {
+	if (delwin (ptr_pan_entry->win)) {
 		return 36;
 	}
 
@@ -5708,12 +5659,12 @@ sys_window_delete (PPARM_FLD parm)
 
 	if (ptr_pan) {
 		mywin = panel_window (ptr_pan);
-		ptr_pan_entry = (PPANEL_ENTRY)panel_userptr(ptr_pan);
+		ptr_pan_entry = (PPANEL_ENTRY)panel_userptr (ptr_pan);
 		fore_color = ptr_pan_entry->fg_color;
 		back_color = ptr_pan_entry->bg_color;
 	} else {
 		mywin = stdscr;
-		move(save_cursor_y, save_cursor_x);
+		move (save_cursor_y, save_cursor_x);
 		fore_color = stdscr_fore_color;
 		back_color = stdscr_back_color;
 	}
@@ -5736,54 +5687,50 @@ static void
 sys_window_list (PLIST_FLD list, size_t amount)
 {
 	PPANEL_ENTRY	ptr_pan_entry;
-	short			depth = 0;
+	PANEL			*ptr_pan;
+	int				depth, loop;
 
+	depth = 1;
 	memset (list, 0, amount * sizeof(LIST_FLD));
 
 	if (amount > MAX_PANELS) {
 		amount = MAX_PANELS;
 	}
 
-	/* go through the curses panel deck to add  all the active windows,
-	   starting at ceiling (top of deck) and work down */
-	{
-		PANEL			*ptr_pan = panel_below (NULL);
-
-		while (ptr_pan && depth < amount) {
-		ptr_pan_entry = (PPANEL_ENTRY)panel_userptr(ptr_pan);
-			list->pan_position = ++depth;
+	/* find the depth of all the active windows,
+	   starting at ceiling (top of deck) and work down... */
+	ptr_pan = panel_below (NULL);
+	while (ptr_pan && depth <= amount) {
+		ptr_pan_entry = (PPANEL_ENTRY)panel_userptr (ptr_pan);
+		list->pan_position = depth;
 		list->pan_number = ptr_pan_entry->pan_number;
-			list->win_lines = ptr_pan_entry->win_lines;
+		list->win_lines = ptr_pan_entry->win_lines;
 		list->win_cols = ptr_pan_entry->win_cols;
 		list->startx = ptr_pan_entry->startx + 1;
 		list->starty = ptr_pan_entry->starty + 1;
-			list->flags = ptr_pan_entry->flags;
+		list->flags = ptr_pan_entry->flags;
 		list->input_fg_color = ptr_pan_entry->input_fg_color;
 		list->input_bg_color = ptr_pan_entry->input_bg_color;
 		list++;
+		depth++;
 		ptr_pan = panel_below (ptr_pan);
 	}
-	}
 
-	/* go through our internal list to find all of the hidden windows,
-	   which are not in the panel deck */
-	{
-		depth = amount;
+	/* go through all of the hidden windows,
+	   which are not in the panel deck but only in our internal list */
 	ptr_pan_entry = &my_panels[0];
-		while (depth--) {
-			if (ptr_pan_entry->flags & SYS_WIN_FLAG_HIDDEN) {
+	for (loop = 0; loop < depth; loop++, ptr_pan_entry++) {
+		if (ptr_pan_entry->flags & SYS_WIN_FLAG_HIDDEN) {
 			list->pan_position = 0;
 			list->pan_number = ptr_pan_entry->pan_number;
-				list->win_lines = ptr_pan_entry->win_lines;
+			list->win_lines = ptr_pan_entry->win_lines;
 			list->win_cols = ptr_pan_entry->win_cols;
 			list->startx = ptr_pan_entry->startx + 1;
 			list->starty = ptr_pan_entry->starty + 1;
-				list->flags = ptr_pan_entry->flags;
+			list->flags = ptr_pan_entry->flags;
 			list->input_fg_color = ptr_pan_entry->input_fg_color;
 			list->input_bg_color = ptr_pan_entry->input_bg_color;
 			list++;
-		}
-			ptr_pan_entry++;
 		}
 	}
 }
@@ -5795,11 +5742,12 @@ sys_window_list (PLIST_FLD list, size_t amount)
 int
 cob_sys_window (unsigned char *mode_ext, unsigned char *fld)
 {
+#ifdef COB_EXPERIMENTAL
 	const enum sys_win_mode mode = *mode_ext;
 	const cob_field		*f2 = cob_get_param_field (2, "CBL_GC_WINDOW");
 	PPARM_FLD		parm;
 
-	COB_CHK_PARMS (CBL_GC_WINDOW, 2);
+	COB_CHK_PARMS (CBL_GC_NEW_WINDOW, 2);
 	if (!mode_ext || !fld) {
 		return	-8;
 	}
@@ -5811,7 +5759,7 @@ cob_sys_window (unsigned char *mode_ext, unsigned char *fld)
 
 		init_cob_screen_if_needed ();
 		sys_window_list ((PLIST_FLD)f2->data, amount);
-	return 0;
+		return 0;
 #endif
 	} else if (f2->size == sizeof (PARM_FLD)) {
 		parm = (PPARM_FLD)f2->data;
@@ -5830,13 +5778,13 @@ cob_sys_window (unsigned char *mode_ext, unsigned char *fld)
 					return 2;
 				if (parm->startx > COB_MAX_X_COORD)
 					return 4;
-				if (parm->starty + parm->win_lines - 1 > COB_MAX_Y_COORD)
+				if (parm->win_lines > COB_MAX_Y_COORD)
 					return 6;
-				if (parm->startx + parm->win_cols - 1 > COB_MAX_X_COORD)
+				if (parm->win_cols > COB_MAX_X_COORD)
 					return 7;
-				if (parm->bg_color > 15)
+				if (parm->bg_color < 0 || parm->bg_color > 15)
 					return 8;
-				if (parm->fg_color > 15)
+				if (parm->fg_color < 0 || parm->fg_color > 15)
 					return 9;
 				if (parm->fg_color == parm->bg_color)
 					return 11;
@@ -5846,10 +5794,6 @@ cob_sys_window (unsigned char *mode_ext, unsigned char *fld)
 					return 2;
 				if (parm->startx > COB_MAX_X_COORD)
 					return 4;
-				if (parm->starty + parm->win_lines - 1 > COB_MAX_Y_COORD)
-					return 6;
-				if (parm->startx + parm->win_cols - 1 > COB_MAX_X_COORD)
-					return 7;
 				break;
 			case SYS_WIN_ATTR_GET:
 			case SYS_WIN_DELETE:
@@ -5875,24 +5819,21 @@ cob_sys_window (unsigned char *mode_ext, unsigned char *fld)
 	if (mode == SYS_WIN_ATTR_CHANGE) {
 		PPANEL_ENTRY	ptr_pan_entry = &my_panels[parm->pan_number - 1];
 		int ret = 0;
-		if (!(parm->flags & SYS_WIN_FLAG_HIDDEN)
-		 && (ptr_pan_entry->flags & SYS_WIN_FLAG_HIDDEN)) {
-			ret = sys_window_show (parm);
-		}
 		/* TODO: add changing colors */
 		if (parm->win_lines != ptr_pan_entry->win_lines
 		 || parm->win_cols != ptr_pan_entry->win_cols
 		 || parm->startx   != ptr_pan_entry->startx + 1
 		 || parm->starty   != ptr_pan_entry->starty + 1) {
 			/* TODO: ensure that resizing works */
-			int local_ret = sys_window_move (parm);
-			if (ret == 0) ret = local_ret;
+			ret += sys_window_move (parm);
 		}
 		if (ptr_pan_entry->flags != parm->flags) {
-			if ((parm->flags & SYS_WIN_FLAG_HIDDEN)
-			 && !(ptr_pan_entry->flags & SYS_WIN_FLAG_HIDDEN)) {
-				int local_ret = sys_window_hide (parm);
-				if (ret == 0) ret = local_ret;
+			if ((ptr_pan_entry->flags & SYS_WIN_FLAG_HIDDEN) != (parm->flags & SYS_WIN_FLAG_HIDDEN)) {
+				if (parm->flags & SYS_WIN_FLAG_HIDDEN) {
+					ret += sys_window_hide (parm);
+				} else {
+					ret += sys_window_show (parm);
+				}
 			}
 			if ((ptr_pan_entry->flags & SYS_WIN_FLAG_NOSCROLL) != (parm->flags & SYS_WIN_FLAG_NOSCROLL)) {
 				/* TODO */
@@ -5903,7 +5844,6 @@ cob_sys_window (unsigned char *mode_ext, unsigned char *fld)
 		}
 		return ret;
 	}
-	
 	if (mode == SYS_WIN_ATTR_GET) {
 		PPANEL_ENTRY	ptr_pan_entry = &my_panels[parm->pan_number - 1];
 		/* CHECKME: is this enough? */
@@ -5934,6 +5874,26 @@ cob_sys_window (unsigned char *mode_ext, unsigned char *fld)
 		return 77;	/* let testsuite skip related tests */
 	}
 	return -1;
+#endif
+
+
+#else /* COB_EXPERIMENTAL */
+	COB_UNUSED (mode_ext);
+	COB_UNUSED (fld);
+#ifdef WITH_PANELS
+	COB_UNUSED (sys_window_new);
+	COB_UNUSED (sys_window_delete);
+	COB_UNUSED (sys_window_move);
+	COB_UNUSED (sys_window_hide);
+	COB_UNUSED (sys_window_show);
+	COB_UNUSED (sys_window_top);
+	COB_UNUSED (sys_window_bottom);
+	COB_UNUSED (sys_window_list);
+#endif
+	if (getenv ("COB_IS_RUNNING_IN_TESTMODE")) {
+		return 77;	/* let testsuite skip related tests */
+	}
+	return -2;
 #endif
 
 }
