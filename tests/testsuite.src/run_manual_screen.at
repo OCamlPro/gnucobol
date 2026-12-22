@@ -1,4 +1,4 @@
-## Copyright (C) 2014-2018,2020-2026 Free Software Foundation, Inc.
+## Copyright (C) 2014-2018,2020-2025 Free Software Foundation, Inc.
 ## Written by Edward Hart, Simon Sobisch, Chuck Haatvedt
 ##
 ## This file is part of GnuCOBOL.
@@ -3735,13 +3735,13 @@ AT_DATA([prog.cob], [
        01 SCREEN-SELECTION.
            02 colored-lines :FCOL: BLACK :BCOL: CYAN.
              03 LINE 06  COL 05 
-               VALUE 'TIMEOUT TEST - ENTER 4 CHARACTERS OF DATA'  &
-                   ' AND PAUSE UNTIL TIME CHANGES'.
+                 VALUE 'TIMEOUT TEST - ENTER 4 CHARACTERS OF DATA' &
+                       ' AND PAUSE UNTIL TIME CHANGES'.
              03 LINE 07  COL 05
-               VALUE ' THEN ENTER 4 MORE CHARACTERS OF DATA'      &
-                   ' AND PAUSE UNTIL TIME CHANGES'.
+                 VALUE 'THEN ENTER 4 MORE CHARACTERS OF DATA'      &
+                       ' AND PAUSE UNTIL TIME CHANGES'.
              03 LINE 08  COL 05
-               VALUE ' THEN AFTER THE TIME CHANGES '              &
+                 VALUE 'THEN AFTER THE TIME CHANGES'              &
                        ' ENTER A "Y" IN THE REPLY LINE IF THE DATA'.
              03 LINE 09  COL 05
                        'IS CORRECT.55'.
@@ -3854,21 +3854,15 @@ AT_DATA([prog.cob], [
        01  CNTR-COL                    USAGE BINARY-SHORT  VALUE +0.
 
        01  CURSOR-LOCN-BUFFER.
-           05 CURSOR-LINE          USAGE BINARY-CHAR UNSIGNED.
-           05 CURSOR-COLUMN        USAGE BINARY-CHAR UNSIGNED.
+           05 CURSOR-LINE              USAGE BINARY-CHAR UNSIGNED.
+           05 CURSOR-COLUMN            USAGE BINARY-CHAR UNSIGNED.
 
       D01  TMP.
       D    05  TMP-LINE                PIC 9(4)    COMP-5.
       D    05  TMP-COLUMN              PIC 9(4)    COMP-5.
 
-           COPY 'gcwindow'.
+       COPY 'gcwindow'.
            
-       01 WL-WINDOW-MAX            CONSTANT AS 20.
-       01 WL-WINDOW-LIST.
-           05  WL-WINDOW           TYPE   WL-WINDOW-ELEMENT-TYPE
-                                   OCCURS WL-WINDOW-MAX TIMES
-                                   INDEXED BY WL-INDEX.
-
        SCREEN SECTION.
        01 GNUCOBOL-COLOURS.
           05 LINE   1 COLUMN 1 VALUE "GNUCOBOL COLOURS".
@@ -4117,11 +4111,11 @@ AT_DATA([prog.cob], [
        1000-WINDOW-FUNCTION.
 
            CALL 'CBL_GC_WINDOW' USING WP-WINDOW-MODE WP-WINDOW-PARMS.
-               IF RETURN-CODE NOT EQUAL ZERO
-      D            DISPLAY 'RETURN CODE IS ==> ' RETURN-CODE
-      D                UPON SYSERR
-                   GOBACK
-               END-IF.
+           IF RETURN-CODE NOT EQUAL ZERO
+      D        DISPLAY 'RETURN CODE IS ==> ' RETURN-CODE
+      D            UPON SYSERR
+               GOBACK
+           END-IF.
 
 
        2000-WINDOW-CSR-POS.

@@ -1713,7 +1713,6 @@ typedef struct __cob_global {
 	int			cob_exception_id;	/* current exception id, to use with internal
 							   exceptions table */
 	unsigned int		last_exception_fatal;	/* Last exception: is fatal */
-	void			**window_ptr;
 #if 0	/* consider addition for 4.x, possibly with getting rid of last_exception_line */
 	const char		*last_exception_source;	/* Last exception: Source */
 #endif

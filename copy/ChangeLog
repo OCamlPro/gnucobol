@@ -1,9 +1,4 @@
 
-2026-12-10  Chuck Haatvedt <chuck.haatvedt@gmail.com>
-
-	* gcwindow.cpy, modified so that a compiler directive
-	  is not required to use any of the CBL_GC_WINDOW functions
-
 2024-09-30  Chuck Haatvedt <chuck.haatvedt@gmail.com>
 
 	* gcwindow.cpy, Makefile.am: new copy for CBL_GC_WINDOW functions
