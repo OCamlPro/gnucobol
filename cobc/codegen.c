@@ -4904,9 +4904,16 @@ deduce_initialize_type (struct cb_initialize *p, struct cb_field *f,
 		case CB_CATEGORY_FLOATING_EDITED:
 			return INITIALIZE_ONE;
 		default:
-			if (cb_tree_type (CB_TREE (f), f) == COB_TYPE_NUMERIC_PACKED) {
+			switch (cb_tree_type (CB_TREE (f), f)) {
+			case COB_TYPE_NUMERIC_PACKED:
 				return INITIALIZE_ONE;
-			} else {
+			case COB_TYPE_NUMERIC_DISPLAY:
+				/* EBCDIC sign: positive zero is not '0' */
+				if (cb_ebcdic_sign && f->pic && f->pic->have_sign) {
+					return INITIALIZE_ONE;
+				}
+				return INITIALIZE_DEFAULT;
+			default:
 				return INITIALIZE_DEFAULT;
 			}
 		}
@@ -5309,7 +5316,9 @@ output_initialize_to_value (struct cb_field *f, cb_tree x,
 			}
 			return;
 		} else if (value == cb_zero && f->usage == CB_USAGE_DISPLAY) {
-			if (!f->flag_sign_separate && !f->flag_blank_zero) {
+			/* note: with EBCDIC sign a signed zero is not '0' */
+			if (!f->flag_sign_separate && !f->flag_blank_zero
+			 && !(cb_ebcdic_sign && f->pic && f->pic->have_sign)) {
 				output_figurative (x, f, '0', init_occurs);
 			} else {
 				output_move (cb_zero, x);	/* CHECKME: what about init_occurs ?*/

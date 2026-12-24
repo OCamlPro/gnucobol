@@ -448,6 +448,7 @@ test.conf: missing definitions:
 	no definition of 'arithmetic-osvs'
 	no definition of 'constant-folding'
 	no definition of 'hostsign'
+	no definition of 'normalize-negative-zero'
 	no definition of 'program-name-redefinition'
 	no definition of 'accept-update'
 	no definition of 'accept-auto'

@@ -162,6 +162,9 @@ CB_CONFIG_BOOLEAN (cb_constant_folding, "constant-folding",
 CB_CONFIG_BOOLEAN (cb_host_sign, "hostsign",
 	_("allow hexadecimal value 'F' for NUMERIC test of signed PACKED DECIMAL field"))
 
+CB_CONFIG_BOOLEAN (cb_normalize_negative_zero, "normalize-negative-zero",
+	_("store a negative literal that is zero as positive zero"))
+
 CB_CONFIG_BOOLEAN (cb_program_name_redefinition, "program-name-redefinition",
 	_("program names don't lead to a reserved identifier"))
 
