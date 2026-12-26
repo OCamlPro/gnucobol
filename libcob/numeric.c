@@ -2795,12 +2795,21 @@ cob_move_bcd (cob_field *f1, cob_field *f2)
 
 
 	/************************************************************/
+	/*  Note that when the scale difference is so big that the  */
+	/*  fields have no digit position in common, then there is  */
+	/*  nothing to move and the result is zero.                 */
+	/************************************************************/
+
+	if ((size_t)(diff >> 1) >= (move_left ? fld2_size : fld1_size)) {
+		memset (fld2, 0, fld2_size);
+
+	/************************************************************/
 	/*  Note that when the scale difference is a multiple of 2  */
 	/*  then there is NO SHIFTING required. So we can move the  */
 	/*  sending field directly into the receiving field.        */
 	/************************************************************/
 
-	if (!(diff & 1)) {	 /* -> diff % 2 == 0 */
+	} else if (!(diff & 1)) {	 /* -> diff % 2 == 0 */
 		offset = diff >> 1;
 		memset (fld2, 0, fld2_size);
 		if (move_left) {
