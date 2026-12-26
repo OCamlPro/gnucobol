@@ -16642,6 +16642,58 @@ EXITING NESTED-PROGRAM-1-2
 AT_CLEANUP
 
 
+AT_SETUP([REWRITE of a LINE SEQUENTIAL record with spaces])
+AT_KEYWORDS([runfile])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT F ASSIGN "./testfile" ORGANIZATION LINE SEQUENTIAL
+                  FILE STATUS ST.
+       DATA DIVISION.
+       FILE SECTION.
+       FD F.
+       01 R PIC X(5).
+       WORKING-STORAGE SECTION.
+       01 ST PIC XX.
+       PROCEDURE DIVISION.
+           OPEN OUTPUT F.
+           MOVE "ONE"   TO R. WRITE R.
+           MOVE "TWO"   TO R. WRITE R.
+           MOVE "THREE" TO R. WRITE R.
+           CLOSE F.
+           OPEN I-O F.
+           READ F.
+           READ F.
+           MOVE SPACES TO R. REWRITE R.
+           DISPLAY ST.
+           READ F.
+           MOVE "3" TO R. REWRITE R.
+           DISPLAY ST.
+           CLOSE F.
+           OPEN INPUT F.
+           PERFORM 3 TIMES
+              READ F
+              DISPLAY ST " " R "."
+           END-PERFORM.
+           CLOSE F.
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [00
+00
+00 ONE  .
+00      .
+00 3    .
+], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([OPEN / CLOSE with multiple filenames])
 AT_KEYWORDS([DECLARATIVES file error])
 

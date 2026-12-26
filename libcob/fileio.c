@@ -3037,12 +3037,13 @@ lineseq_rewrite (cob_file *f, const int opt)
 		} else {
 			COB_CHECKED_FWRITE (fp, f->record->data, size);
 		}
-		if (psize < slotlen) {
-			/* In case new record was shorter, pad with spaces */
-			register size_t i;
-			for (i = psize; i < slotlen; i++) {
-				COB_CHECKED_FPUTC (' ', fp);
-			}
+	}
+	if (psize < slotlen) {
+		/* In case new record was shorter (or only spaces = empty),
+		   pad with spaces */
+		register size_t i;
+		for (i = psize; i < slotlen; i++) {
+			COB_CHECKED_FPUTC (' ', fp);
 		}
 	}
 
