@@ -16022,6 +16022,71 @@ world
 AT_CLEANUP
 
 
+AT_SETUP([File SORT, GIVING variable records keeps the data])
+AT_KEYWORDS([runfile SORT USING GIVING VARYING])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT INF  ASSIGN "./infile".
+           SELECT OUTF ASSIGN "./outfile".
+           SELECT SRT  ASSIGN DISK.
+       DATA DIVISION.
+       FILE SECTION.
+       FD INF RECORD VARYING FROM 2 TO 10 DEPENDING ON RSZ.
+       01 IN-REC PIC X(10).
+       FD OUTF RECORD VARYING FROM 2 TO 10 DEPENDING ON RSZ.
+       01 OUT-REC PIC X(10).
+       SD SRT.
+       01 SRT-REC.
+          02 SRT-KEY PIC X(2).
+          02 FILLER  PIC X(8).
+       WORKING-STORAGE SECTION.
+       77 RSZ PIC 99.
+       77 EOF PIC 9 VALUE 0.
+       PROCEDURE DIVISION.
+           OPEN OUTPUT INF.
+           MOVE 8  TO RSZ. MOVE "BBbbbbbb"   TO IN-REC. WRITE IN-REC.
+           MOVE 10 TO RSZ. MOVE "AAaaaaaaaa" TO IN-REC. WRITE IN-REC.
+           MOVE 4  TO RSZ. MOVE "CCcc"       TO IN-REC. WRITE IN-REC.
+           CLOSE INF.
+      *    the last record that is read has 4 bytes
+           SORT SRT ASCENDING KEY SRT-KEY USING INF GIVING OUTF.
+           PERFORM SHOW-ALL.
+      *    a size that no record can have
+           MOVE 0 TO RSZ.
+           SORT SRT ASCENDING KEY SRT-KEY
+                INPUT PROCEDURE PUT-ALL GIVING OUTF.
+           PERFORM SHOW-ALL.
+           STOP RUN.
+       PUT-ALL.
+           MOVE "EEeeeeeeee" TO SRT-REC. RELEASE SRT-REC.
+           MOVE "DDdddddddd" TO SRT-REC. RELEASE SRT-REC.
+       SHOW-ALL.
+           MOVE 0 TO EOF.
+           OPEN INPUT OUTF.
+           PERFORM UNTIL EOF = 1
+              MOVE SPACES TO OUT-REC
+              READ OUTF AT END MOVE 1 TO EOF
+                 NOT AT END DISPLAY OUT-REC "."
+              END-READ
+           END-PERFORM.
+           CLOSE OUTF.
+])
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [AAaaaaaaaa.
+BBbbbbbb  .
+CCcc      .
+DDdddddddd.
+EEeeeeeeee.
+], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([File SORT, LINE SEQUENTIAL same file])
 AT_KEYWORDS([runfile SORT USING GIVING])
 
