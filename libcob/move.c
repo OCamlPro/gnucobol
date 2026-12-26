@@ -1890,10 +1890,6 @@ cob_move (cob_field *src, cob_field *dst)
 		case COB_TYPE_NUMERIC_BINARY:
 		case COB_TYPE_NUMERIC_COMP5:
 		case COB_TYPE_NUMERIC_EDITED:
-			indirect_move (cob_move_edited_to_display, src, dst,
-				       (size_t)(2 * COB_MAX_DIGITS),
-				       COB_MAX_DIGITS);
-			return;
 		case COB_TYPE_NUMERIC_FLOAT:
 		case COB_TYPE_NUMERIC_DOUBLE:
 		case COB_TYPE_NUMERIC_L_DOUBLE:
@@ -1902,7 +1898,9 @@ cob_move (cob_field *src, cob_field *dst)
 		case COB_TYPE_NUMERIC_FP_BIN128:
 		case COB_TYPE_NUMERIC_FP_DEC64:
 		case COB_TYPE_NUMERIC_FP_DEC128:
-			cob_decimal_setget_fld (src, dst, 0);
+			indirect_move (cob_move_edited_to_display, src, dst,
+				       (size_t)(2 * COB_MAX_DIGITS),
+				       COB_MAX_DIGITS);
 			return;
 		case COB_TYPE_ALPHANUMERIC_EDITED:
 			cob_move_alphanum_to_edited (src, dst);
@@ -2113,10 +2111,6 @@ cob_move (cob_field *src, cob_field *dst)
 		case COB_TYPE_NUMERIC_BINARY:
 		case COB_TYPE_NUMERIC_COMP5:
 		case COB_TYPE_NUMERIC_EDITED:
-			indirect_move (cob_move_alphanum_to_display, src, dst,
-				       (size_t)(2 * COB_MAX_DIGITS),
-				       COB_MAX_DIGITS);
-			return;
 		case COB_TYPE_NUMERIC_FLOAT:
 		case COB_TYPE_NUMERIC_DOUBLE:
 		case COB_TYPE_NUMERIC_L_DOUBLE:
@@ -2125,7 +2119,9 @@ cob_move (cob_field *src, cob_field *dst)
 		case COB_TYPE_NUMERIC_FP_BIN128:
 		case COB_TYPE_NUMERIC_FP_DEC64:
 		case COB_TYPE_NUMERIC_FP_DEC128:
-			cob_decimal_setget_fld (src, dst, 0);
+			indirect_move (cob_move_alphanum_to_display, src, dst,
+				       (size_t)(2 * COB_MAX_DIGITS),
+				       COB_MAX_DIGITS);
 			return;
 		case COB_TYPE_ALPHANUMERIC_EDITED:
 			cob_move_alphanum_to_edited (src, dst);

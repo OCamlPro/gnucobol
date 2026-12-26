@@ -14637,6 +14637,47 @@ AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
 AT_CLEANUP
 
 
+AT_SETUP([MOVE alphanumeric / numeric-edited to floating-point])
+AT_KEYWORDS([MOVE FLOAT-SHORT FLOAT-LONG FLOAT-DECIMAL-16 FLOAT-DECIMAL-34])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 X    PIC X(6).
+       01 ED   PIC -ZZ9.99.
+       01 F1   USAGE COMP-1.
+       01 D1   USAGE COMP-2.
+       01 D16  USAGE FLOAT-DECIMAL-16.
+       01 D34  USAGE FLOAT-DECIMAL-34.
+       PROCEDURE DIVISION.
+           MOVE 12.5   TO ED  PERFORM FROM-EDITED.
+           MOVE -1.25  TO ED  PERFORM FROM-EDITED.
+           MOVE "12.5" TO X   PERFORM FROM-TEXT.
+           MOVE " -12" TO X   PERFORM FROM-TEXT.
+           MOVE "7"    TO X   PERFORM FROM-TEXT.
+           STOP RUN.
+       FROM-EDITED.
+           MOVE ED TO F1 D1 D16 D34 PERFORM SHOW.
+       FROM-TEXT.
+           MOVE X TO F1 D1 D16 D34 PERFORM SHOW.
+       SHOW.
+           DISPLAY F1 " " D1 " " D16 " " D34.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[12.5 12.5 12.5 12.5
+-1.25 -1.25 -1.25 -1.25
+12.5 12.5 12.5 12.5
+-12 -12 -12 -12
+7 7 7 7
+], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([MOVE floating-point to numeric-edited])
 AT_KEYWORDS([MOVE COMPUTE ADD FLOAT-SHORT FLOAT-LONG])
 
