@@ -1971,11 +1971,18 @@ cob_file_open (cob_file *f, char *filename,
 	const char		*fmode;
 	cob_linage		*lingptr;
 	unsigned int		nonexistent;
+	struct stat		st;
 
 	/* Note filename points to file_open_name */
 	/* cob_chk_file_mapping manipulates file_open_name directly */
 
 	cob_chk_file_mapping ();
+
+	/* a directory can be opened for reading on some systems */
+	if (stat (filename, &st) != -1
+	 && S_ISDIR (st.st_mode)) {
+		return COB_STATUS_37_PERMISSION_DENIED;
+	}
 
 	nonexistent = 0;
 	errno = 0;
