@@ -17070,3 +17070,96 @@ written
 ], [])
 
 AT_CLEANUP
+
+
+AT_SETUP([INDEXED REWRITE with alternate key, sequential access])
+AT_KEYWORDS([runfile unique status 21 22])
+
+AT_SKIP_IF([test "$COB_HAS_ISAM" = "no"])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT F ASSIGN "rewtwo.dat" ORGANIZATION INDEXED
+             ACCESS SEQUENTIAL RECORD KEY K
+             ALTERNATE RECORD KEY ALT
+             ALTERNATE RECORD KEY ALD WITH DUPLICATES
+             FILE STATUS FS.
+       DATA DIVISION.
+       FILE SECTION.
+       FD  F.
+       01  R.
+           05 K   PIC 9.
+           05 ALT PIC X.
+           05 ALD PIC X.
+           05 D   PIC X(5).
+       WORKING-STORAGE SECTION.
+       01  FS PIC XX.
+       PROCEDURE DIVISION.
+           OPEN OUTPUT F.
+           MOVE "1AXone"   TO R. WRITE R.
+           MOVE "2BYtwo"   TO R. WRITE R.
+           MOVE "3CXthree" TO R. WRITE R.
+           CLOSE F.
+           OPEN I-O F.
+           READ F NEXT.
+           MOVE "Z" TO ALT.
+           REWRITE R.
+           DISPLAY "NEW UNIQUE KEY:    " FS.
+           READ F NEXT.
+           MOVE "C" TO ALT.
+           REWRITE R.
+           DISPLAY "UNIQUE KEY IN USE: " FS.
+           READ F NEXT.
+           DISPLAY "NEXT RECORD: " R " " FS.
+           MOVE "again" TO D.
+           REWRITE R.
+           DISPLAY "SAME KEYS:         " FS.
+           CLOSE F.
+           OPEN I-O F.
+           READ F NEXT.
+           MOVE "W" TO ALD.
+           REWRITE R.
+           DISPLAY "NEW OTHER KEY:     " FS.
+           READ F NEXT.
+           MOVE 7 TO K.
+           REWRITE R.
+           DISPLAY "NEW PRIMARY KEY:   " FS.
+           CLOSE F.
+           OPEN INPUT F.
+           PERFORM 4 TIMES
+             READ F NEXT AT END DISPLAY "END"
+               NOT AT END DISPLAY R "." END-READ
+           END-PERFORM.
+           MOVE LOW-VALUES TO ALT.
+           START F KEY NOT LESS ALT.
+           PERFORM 4 TIMES
+             READ F NEXT AT END DISPLAY "END"
+               NOT AT END DISPLAY R "." END-READ
+           END-PERFORM.
+           CLOSE F.
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[NEW UNIQUE KEY:    00
+UNIQUE KEY IN USE: 22
+NEXT RECORD: 3CXthree 00
+SAME KEYS:         00
+NEW OTHER KEY:     00
+NEW PRIMARY KEY:   21
+1ZWone  .
+2BYtwo  .
+3CXagain.
+END
+2BYtwo  .
+3CXagain.
+1ZWone  .
+END
+])
+
+AT_CLEANUP

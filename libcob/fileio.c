@@ -6093,6 +6093,7 @@ indexed_rewrite (cob_file *f, const int opt)
 
 #elif	defined(WITH_DB)
 
+	struct indexed_file	*p = f->file;
 	int		ret;
 
 	if (f->flag_nonexistent) {
@@ -6103,6 +6104,13 @@ indexed_rewrite (cob_file *f, const int opt)
 		unlock_record (f);
 	}
 
+	/* The primary key must not be changed with sequential access */
+	if (f->access_mode == COB_ACCESS_SEQUENTIAL
+	 && bdb_cmpkey (f, p->key.data, f->record->data, 0, 0) != 0) {
+		bdb_close_cursor (f);
+		return COB_STATUS_21_KEY_INVALID;
+	}
+
 	/* Check duplicate alternate keys */
 	if (check_alt_keys (f, 1)) {
 #if 1	/* CHECKME: removed in RW-Branch r1313 */
@@ -6110,6 +6118,8 @@ indexed_rewrite (cob_file *f, const int opt)
 #endif
 		return COB_STATUS_22_KEY_EXISTS;
 	}
+	/* the check above changed the current key */
+	bdb_setkey (f, 0);
 
 	/* Delete the current record */
 	ret = indexed_delete_internal (f, 1);
