@@ -4400,6 +4400,15 @@ cob_bcd_cmp_zero (cob_field *f)
 	return 0;
 }
 
+/* check for a binary field that may have a value over the maximum of cob_s64_t */
+static COB_INLINE COB_A_INLINE int
+is_unsigned_64bit (const cob_field *f)
+{
+	return f->size == sizeof (cob_u64_t)
+	    && !COB_FIELD_HAVE_SIGN (f)
+	    && COB_FIELD_REAL_BINARY (f);
+}
+
 int
 cob_numeric_cmp (cob_field *f1, cob_field *f2)
 {
@@ -4439,7 +4448,9 @@ cob_numeric_cmp (cob_field *f1, cob_field *f2)
 	/* otherwise - preferably compare as integers */
 	if (COB_FIELD_SCALE (f1) == COB_FIELD_SCALE (f2)
 	 && COB_FIELD_DIGITS (f1) < 19
-	 && COB_FIELD_DIGITS (f2) < 19) {
+	 && COB_FIELD_DIGITS (f2) < 19
+	 && !is_unsigned_64bit (f1)
+	 && !is_unsigned_64bit (f2)) {
 		if (COB_FIELD_SCALE (f1) == 0) {
 			/* no scale, so get the data out directly */
 			const cob_s64_t	f1_num = cob_get_llint (f1);
