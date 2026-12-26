@@ -243,6 +243,24 @@ cob_binary_mget_sint64 (const cob_field * const f)
 	return n;
 }
 
+/* get the value of a binary field, returns zero if it has more than the
+   given number of digits (max. 18), which is possible for fields that are not
+   truncated to their PICTURE, or doesn't fit because the field is unsigned */
+static COB_INLINE COB_A_INLINE int
+cob_binary_get_with_digits (const cob_field * const f, const int digits,
+	cob_s64_t *val)
+{
+	if (digits < 0 || digits > 18) {
+		return 0;
+	}
+	*val = cob_binary_mget_sint64 (f);
+	if (*val < 0 && !COB_FIELD_HAVE_SIGN (f)) {
+		return 0;
+	}
+	return *val < cob_exp10_ll[digits]
+	    && *val > -cob_exp10_ll[digits];
+}
+
 static COB_INLINE COB_A_INLINE cob_u64_t
 cob_binary_mget_uint64 (const cob_field * const f)
 {
@@ -1788,6 +1806,7 @@ cob_move (cob_field *src, cob_field *dst)
 				const short	src_scale = COB_FIELD_SCALE (src);
 				const short	dst_scale = COB_FIELD_SCALE (dst);
 				unsigned short	digits;
+				cob_s64_t	val;
 				if (src_scale == dst_scale) {
 					cob_move_binary_to_binary (src, dst);
 					return;
@@ -1798,20 +1817,23 @@ cob_move (cob_field *src, cob_field *dst)
 					/* 99P -> 3 digits, scale -1 --> real digits are less */
 					digits = COB_FIELD_DIGITS (src) + src_scale;
 				}
-				if (digits < 19) {
+				if (cob_binary_get_with_digits (src, digits, &val)) {
 					if (dst_scale <= 0) {
 						const short digits_adjust = dst_scale - src_scale;
 						if (digits_adjust < 0) {
 							cob_field	field;
-							cob_s64_t	val = cob_binary_mget_sint64 (src);
-							val /= cob_exp10_ll[-digits_adjust];	/* adjust value to match target scale */
+							/* adjust value to match target scale */
+							if (digits_adjust < -18) {
+								val = 0;
+							} else {
+								val /= cob_exp10_ll[-digits_adjust];
+							}
 							COB_FIELD_INIT (sizeof (cob_s64_t), (unsigned char *)&val, &const_binll_attr);
 							cob_move_binary_to_binary (&field, dst);
 							return;
 						}
 						if (digits + digits_adjust < 19) {
 							cob_field	field;
-							cob_s64_t	val = cob_binary_mget_sint64 (src);
 							val *= cob_exp10_ll[digits_adjust];	/* adjust value to match target scale */
 							COB_FIELD_INIT (sizeof (cob_s64_t), (unsigned char *)&val, &const_binll_attr);
 							cob_move_binary_to_binary (&field, dst);
@@ -1839,14 +1861,16 @@ cob_move (cob_field *src, cob_field *dst)
 		case COB_TYPE_NUMERIC_PACKED:
 			{
 				const short src_digits = COB_FIELD_DIGITS (src);
-				if (src_digits < 19) {
+				cob_s64_t	val;
+				if (cob_binary_get_with_digits (src, src_digits, &val)) {
 					const short src_scale = COB_FIELD_SCALE (src);
 					const short dst_scale = COB_FIELD_SCALE (dst);
 					const short diff_scale = src_scale - dst_scale;
 					if (src_digits - diff_scale < 19) {
-						cob_s64_t	val = cob_binary_mget_sint64 (src);
 						if (diff_scale <= 0) {
 							val *= cob_exp10_ll[-diff_scale];
+						} else if (diff_scale > 18) {
+							val = 0;
 						} else {
 							val /= cob_exp10_ll[diff_scale];
 						}
