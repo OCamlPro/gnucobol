@@ -12744,7 +12744,8 @@ cb_build_move_literal (cb_tree src, cb_tree dst)
 	if (l->all) {
 		if (cat == CB_CATEGORY_NUMERIC
 		 || cat == CB_CATEGORY_NUMERIC_EDITED
-		 || cat == CB_CATEGORY_FLOATING_EDITED) {
+		 || cat == CB_CATEGORY_FLOATING_EDITED
+		 || cat == CB_CATEGORY_ALPHANUMERIC_EDITED) {
 			return CB_BUILD_FUNCALL_2 ("cob_move", src, dst);
 		}
 		if (l->size == 1) {
