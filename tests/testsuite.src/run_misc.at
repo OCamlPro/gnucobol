@@ -2221,6 +2221,27 @@ AT_DATA([prog.cob], [
            IF TAL NOT = 0
               DISPLAY "2: should be 0 but is " TAL.
 
+      *> the order of the phrases is irrelevant, bug #1047
+           MOVE "x;a,b;c" TO MSG.
+           MOVE 0 TO TAL.
+           INSPECT MSG TALLYING TAL FOR CHARACTERS
+               BEFORE INITIAL ";"
+               AFTER INITIAL ",".
+           IF TAL NOT = 0
+              DISPLAY "3: should be 0 but is " TAL.
+           MOVE 0 TO TAL.
+           INSPECT MSG TALLYING TAL FOR CHARACTERS
+               AFTER INITIAL ","
+               BEFORE INITIAL ";".
+           IF TAL NOT = 0
+              DISPLAY "4: should be 0 but is " TAL.
+           MOVE 0 TO TAL.
+           INSPECT MSG TALLYING TAL FOR CHARACTERS
+               AFTER INITIAL ";"
+               BEFORE INITIAL ",".
+           IF TAL NOT = 1
+              DISPLAY "5: should be 1 but is " TAL.
+
            STOP RUN.
 ])
 

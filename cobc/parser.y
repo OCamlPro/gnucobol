@@ -15861,7 +15861,9 @@ inspect_region:
   }
 | inspect_after inspect_before
   {
-	$$ = cb_list_add (cb_list_add (cb_build_inspect_region_start (), $1), $2);
+	/* the order of the phrases is irrelevant, but the runtime searches AFTER
+	   only up to the end set by BEFORE and otherwise the other way around */
+	$$ = cb_list_add (cb_list_add (cb_build_inspect_region_start (), $2), $1);
   }
 ;
 
