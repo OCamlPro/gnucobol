@@ -9831,6 +9831,13 @@ output_file_initialization (struct cb_file *f)
 		output_line ("memset (%s%s_status, '0', 2);", CB_PREFIX_FILE,
 			     f->cname);
 	}
+	if (f->assign
+	 && CB_REF_OR_FIELD_P (f->assign)) {
+		/* ensure that the item has a field of its own, which is not the case
+		   if it is implicitly defined and not referenced elsewhere; otherwise
+		   the file would point to a temporary field that is reused later */
+		CB_FIELD_PTR (f->assign)->count++;
+	}
 	output_prefix ();
 	output ("%s%s->assign = ", CB_PREFIX_FILE, f->cname);
 	output_param (f->assign, -1);
