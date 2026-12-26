@@ -40937,3 +40937,68 @@ AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
 
 AT_CLEANUP
 
+
+AT_SETUP([MOVE of packed fields without common digit positions])
+AT_KEYWORDS([fundamental COMP-3 COMP-6 scale size])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 G1.
+          05 FILLER PIC X(6) VALUE ALL "1".
+          05 S1 PIC SVP(4)99 COMP-3 VALUE 0.000012.
+          05 FILLER PIC X(6) VALUE ALL "2".
+       01 G2.
+          05 FILLER PIC X(6) VALUE ALL "3".
+          05 S2 PIC S9(5) COMP-3 VALUE -12345.
+          05 FILLER PIC X(6) VALUE ALL "4".
+       01 G3.
+          05 FILLER PIC X(6) VALUE ALL "5".
+          05 S3 PIC SV9(18) COMP-3 VALUE 0.123456789012345678.
+          05 FILLER PIC X(6) VALUE ALL "6".
+       01 G4.
+          05 FILLER PIC X(6) VALUE ALL "7".
+          05 S4 PIC 9(4) COMP-6 VALUE 1234.
+          05 FILLER PIC X(6) VALUE ALL "8".
+       01 T.
+          05 B0 PIC X(12) VALUE ALL "b".
+          05 T1 PIC S9(7) COMP-3.
+          05 B1 PIC X(12) VALUE ALL "c".
+          05 T2 PIC SVP(8)9(5) COMP-3.
+          05 B2 PIC X(12) VALUE ALL "d".
+          05 T3 PIC SVP(7)9(4) COMP-3.
+          05 B3 PIC X(12) VALUE ALL "e".
+          05 T4 PIC 9(3) COMP-3.
+          05 B4 PIC X(12) VALUE ALL "f".
+          05 T5 PIC 9(2) COMP-6.
+          05 B5 PIC X(12) VALUE ALL "g".
+          05 T6 PIC VP(9)9(4) COMP-6.
+          05 B6 PIC X(12) VALUE ALL "h".
+       PROCEDURE DIVISION.
+           MOVE S1 TO T1 T2 T3 T4 T5 T6. PERFORM SHOW-T.
+           MOVE S2 TO T1 T2 T3 T4 T5 T6. PERFORM SHOW-T.
+           MOVE S3 TO T1 T2 T3 T4 T5 T6. PERFORM SHOW-T.
+           MOVE S4 TO T1 T2 T3 T4 T5 T6. PERFORM SHOW-T.
+           STOP RUN.
+       SHOW-T.
+           DISPLAY FUNCTION HEX-OF (T1) " " FUNCTION HEX-OF (T2) " "
+             FUNCTION HEX-OF (T3) " " FUNCTION HEX-OF (T4) " "
+             FUNCTION HEX-OF (T5) " " FUNCTION HEX-OF (T6).
+           DISPLAY B0 B1 B2 B3 B4 B5 B6.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[0000000C 00000C 00000C 000F 00 0000
+bbbbbbbbbbbbccccccccccccddddddddddddeeeeeeeeeeeeffffffffffffgggggggggggghhhhhhhhhhhh
+0012345D 00000D 00000D 345F 45 0000
+bbbbbbbbbbbbccccccccccccddddddddddddeeeeeeeeeeeeffffffffffffgggggggggggghhhhhhhhhhhh
+0000000C 90123C 08901C 000F 00 0123
+bbbbbbbbbbbbccccccccccccddddddddddddeeeeeeeeeeeeffffffffffffgggggggggggghhhhhhhhhhhh
+0001234C 00000C 00000C 234F 34 0000
+bbbbbbbbbbbbccccccccccccddddddddddddeeeeeeeeeeeeffffffffffffgggggggggggghhhhhhhhhhhh
+])
+
+AT_CLEANUP
