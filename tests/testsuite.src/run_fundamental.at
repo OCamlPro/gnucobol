@@ -2670,6 +2670,41 @@ AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
 AT_CLEANUP
 
 
+AT_SETUP([MOVE of numbers and literals to JUSTIFIED fields])
+AT_KEYWORDS([fundamental JUSTIFIED reference modification])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 X PIC X(8) VALUE "12345678".
+       01 N PIC 9(8) VALUE 12345678.
+       01 S PIC 9(3) VALUE 123.
+       01 T PIC XX   VALUE "AB".
+       01 J PIC X(5) JUSTIFIED RIGHT.
+       PROCEDURE DIVISION.
+           MOVE X TO J. DISPLAY J ".".
+           MOVE N TO J. DISPLAY J ".".
+           MOVE S TO J. DISPLAY J ".".
+           MOVE ALL "-" TO J. MOVE T    TO J (1:3). DISPLAY J ".".
+           MOVE ALL "-" TO J. MOVE "AB" TO J (1:3). DISPLAY J ".".
+           MOVE ALL "-" TO J. MOVE "CD" TO J (3:2). DISPLAY J ".".
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [45678.
+45678.
+  123.
+AB --.
+AB --.
+--CD-.
+], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([MOVE integer literal to alphanumeric])
 AT_KEYWORDS([fundamental typing])
 

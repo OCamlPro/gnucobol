@@ -12740,6 +12740,12 @@ cb_build_move_literal (cb_tree src, cb_tree dst)
 	if (f->flag_any_length) {
 		return CB_BUILD_FUNCALL_2 ("cob_move", src, dst);
 	}
+	/* a part of a JUSTIFIED field is not justified itself */
+	if (f->flag_justified
+	 && CB_REFERENCE_P (dst)
+	 && CB_REFERENCE (dst)->offset) {
+		return CB_BUILD_FUNCALL_2 ("cob_move", src, dst);
+	}
 
 	if (l->all) {
 		if (cat == CB_CATEGORY_NUMERIC
@@ -13073,6 +13079,7 @@ cb_build_move_field (cb_tree src, cb_tree dst)
 				return cb_build_move_copy (src, dst);
 			}
 			if (CB_TREE_CATEGORY (dst) == CB_CATEGORY_ALPHANUMERIC
+			 && dst_f->flag_justified == 0
 			 && src_f->usage == CB_USAGE_DISPLAY
 			 && src_f->pic->have_sign == 0
 			 && !src_f->flag_sign_leading
