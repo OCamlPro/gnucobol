@@ -1,4 +1,10 @@
 
+2026-12-26  Chulmin Pyo (AI3 Discovery) <63733683+latemonk@users.noreply.github.com>
+
+	* parser.y (present_when_condition): don't set the flags for PRESENT with
+	  BEFORE / AFTER for PRESENT WHEN, as those items were never printed;
+	  negate the condition for ABSENT WHEN
+
 2026-12-14  Simon Sobisch <simonsobisch@gnu.org>
 
 	* tree.c, tree.h, scanner.l (check_lit_length): externalize the function

@@ -10196,7 +10196,14 @@ present_when_condition:
   present_absent WHEN condition
   {
 	check_repeated ("PRESENT", SYN_CLAUSE_20, &check_pic_duplicate);
-	current_field->report_when = $3;
+	/* the condition is checked for each GENERATE / TERMINATE, the flags
+	   are only for PRESENT / ABSENT with BEFORE / AFTER */
+	if (current_field->report_flag & COB_REPORT_NEGATE) {
+		current_field->report_when = CB_BUILD_NEGATION ($3);
+	} else {
+		current_field->report_when = $3;
+	}
+	current_field->report_flag &= ~(COB_REPORT_PRESENT | COB_REPORT_NEGATE);
   }
 | present_absent AFTER _new _page_or_id
   {
