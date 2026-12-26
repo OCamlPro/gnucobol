@@ -10598,6 +10598,73 @@ AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [], [])
 AT_CLEANUP
 
 
+AT_SETUP([MOVE alphanumeric literal to numeric])
+AT_KEYWORDS([fundamental move packed-decimal comp-6 display])
+
+# a literal should give the same value as a field with the same content
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION   DIVISION.
+       PROGRAM-ID.      prog.
+       DATA             DIVISION.
+       WORKING-STORAGE  SECTION.
+       01 X-SIGNED      PIC X(2) VALUE "-3".
+       01 X-SPACES      PIC X(3) VALUE "  7".
+       01 X-POINT       PIC X(4) VALUE "12.5".
+       01 X-DIGITS      PIC X(4) VALUE "0012".
+       01 N-DISP        PIC S9(4).
+       01 N-PACKED      PIC S9(4)V9 COMP-3.
+       01 N-COMP6       PIC 9(4)    COMP-6.
+       01 N-BIN         PIC S9(4)   COMP.
+       PROCEDURE        DIVISION.
+           MOVE "-3" TO N-DISP, N-PACKED, N-COMP6, N-BIN
+           PERFORM SHOW-ALL
+           MOVE X-SIGNED TO N-DISP, N-PACKED, N-COMP6, N-BIN
+           PERFORM SHOW-ALL
+           MOVE "  7" TO N-DISP, N-PACKED, N-COMP6, N-BIN
+           PERFORM SHOW-ALL
+           MOVE X-SPACES TO N-DISP, N-PACKED, N-COMP6, N-BIN
+           PERFORM SHOW-ALL
+           MOVE "12.5" TO N-DISP, N-PACKED, N-COMP6, N-BIN
+           PERFORM SHOW-ALL
+           MOVE X-POINT TO N-DISP, N-PACKED, N-COMP6, N-BIN
+           PERFORM SHOW-ALL
+           MOVE "0012" TO N-DISP, N-PACKED, N-COMP6, N-BIN
+           PERFORM SHOW-ALL
+           MOVE X-DIGITS TO N-DISP, N-PACKED, N-COMP6, N-BIN
+           PERFORM SHOW-ALL
+           STOP RUN.
+       SHOW-ALL.
+           DISPLAY N-DISP " " N-PACKED " " N-COMP6 " " N-BIN.
+])
+
+AT_CHECK([$COMPILE -w prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[-0003 -0003.0 0003 -0003
+-0003 -0003.0 0003 -0003
++0007 +0007.0 0007 +0007
++0007 +0007.0 0007 +0007
++0012 +0012.5 0012 +0012
++0012 +0012.5 0012 +0012
++0012 +0012.0 0012 +0012
++0012 +0012.0 0012 +0012
+])
+
+AT_CHECK([$COMPILE -w -fno-trunc prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[0003- -00030 0003 -00003
+0003- -00030 0003 -00003
+0007+ +00070 0007 +00007
+0007+ +00070 0007 +00007
+0012+ +00125 0012 +00012
+0012+ +00125 0012 +00012
+0012+ +00120 0012 +00012
+0012+ +00120 0012 +00012
+])
+
+AT_CLEANUP
+
+
 AT_SETUP([MOVE between USAGEs])
 AT_KEYWORDS([fundamental COMP-1 COMP-2 COMP-3
 COMP-4 COMP-5 COMP-6 DISPLAY BINARY PACKED-DECIMAL

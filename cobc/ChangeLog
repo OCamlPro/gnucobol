@@ -1,4 +1,11 @@
 
+2026-12-26  Chulmin Pyo (AI3 Discovery) <63733683+latemonk@users.noreply.github.com>
+
+	* typeck.c (cb_build_move_literal): MOVE of an alphanumeric literal with
+	  anything but digits to a numeric field is done by the runtime, fixing
+	  wrong values for DISPLAY, PACKED-DECIMAL, COMP-6 and, with -fno-trunc,
+	  for binary fields
+
 2026-12-14  Simon Sobisch <simonsobisch@gnu.org>
 
 	* tree.c, tree.h, scanner.l (check_lit_length): externalize the function
