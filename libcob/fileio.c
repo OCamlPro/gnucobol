@@ -2420,6 +2420,9 @@ again:
 			f->record->size = f->record_max;
 			ret = COB_STATUS_04_SUCCESS_INCOMPLETE;
 		}
+	} else {
+		/* an incomplete record may have been read before */
+		f->record->size = f->record_max;
 	}
 
 	/* Read record */

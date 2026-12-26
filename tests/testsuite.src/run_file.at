@@ -16642,6 +16642,67 @@ EXITING NESTED-PROGRAM-1-2
 AT_CLEANUP
 
 
+AT_SETUP([READ from the next file after an incomplete record])
+AT_KEYWORDS([runfile SEQUENTIAL ASSIGN])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT OUTF ASSIGN F-NAME ORGANIZATION SEQUENTIAL.
+           SELECT INF  ASSIGN F-NAME ORGANIZATION SEQUENTIAL
+                  FILE STATUS ST.
+       DATA DIVISION.
+       FILE SECTION.
+       FD OUTF.
+       01 OUT-REC PIC X(6).
+       FD INF.
+       01 IN-REC  PIC X(4).
+       WORKING-STORAGE SECTION.
+       01 F-NAME PIC X(10).
+       01 ST PIC XX.
+       PROCEDURE DIVISION.
+           MOVE "./short" TO F-NAME.
+           OPEN OUTPUT OUTF.
+           MOVE "AAAABB" TO OUT-REC. WRITE OUT-REC.
+           CLOSE OUTF.
+           MOVE "./full" TO F-NAME.
+           OPEN OUTPUT OUTF.
+           MOVE "AAAABB" TO OUT-REC. WRITE OUT-REC.
+           MOVE "BBCCCC" TO OUT-REC. WRITE OUT-REC.
+           CLOSE OUTF.
+           MOVE "./short" TO F-NAME. PERFORM SHOW.
+           MOVE "./full"  TO F-NAME. PERFORM SHOW.
+           STOP RUN.
+       SHOW.
+           DISPLAY F-NAME (3:4).
+           OPEN INPUT INF.
+           MOVE "00" TO ST.
+           PERFORM UNTIL ST = "10"
+              MOVE SPACES TO IN-REC
+              READ INF
+                 AT END CONTINUE
+                 NOT AT END DISPLAY ST " " IN-REC "."
+              END-READ
+           END-PERFORM.
+           CLOSE INF.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [shor
+00 AAAA.
+04 BB  .
+full
+00 AAAA.
+00 BBBB.
+00 CCCC.
+], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([OPEN / CLOSE with multiple filenames])
 AT_KEYWORDS([DECLARATIVES file error])
 
