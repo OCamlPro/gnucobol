@@ -46,6 +46,7 @@ static	cob_global	*cobglobptr= NULL;
 static	cob_settings	*cobsetptr= NULL;
 static	int		bDidReportInit = 0;
 static	int		inDetailDecl = 0;
+static	int		inGroupDecl = 0;	/* same, for the complete DETAIL group */
 static 	cob_report_control	*xrc, *xrp;
 static 	cob_report_control_ref	*xrr;
 static 	cob_report_line		*xpl;
@@ -1584,6 +1585,10 @@ cob_report_generate (cob_report *r, cob_report_line *l, int ctl)
 		if (ctl == inDetailDecl) {
 			goto do_detail;
 		}
+		if (ctl == inGroupDecl) {
+			inGroupDecl = 0;
+			goto print_detail;
+		}
 		for (rc = r->controls; rc; rc = rc->next) {
 			for (rr = rc->control_ref; rr; rr = rr->next) {
 				if (rr->ref_line->flags & COB_REPORT_CONTROL_FOOTING) {
@@ -1620,6 +1625,7 @@ cob_report_generate (cob_report *r, cob_report_line *l, int ctl)
 		DEBUG_LOG("rw",("Could not find Declarative %d\n",ctl));
 	} else {
 		last_use = 0;
+		inGroupDecl = 0;
 	}
 
 	if (r->incr_line) {
@@ -1799,6 +1805,8 @@ PrintHeading:
 	}
 
 	sum_all_detail(r);			/* SUM detail counters */
+
+print_detail:
 	if(l == NULL)	{			/* GENERATE <report-name> */
 
 	} else if(l->suppress) {
@@ -1813,6 +1821,7 @@ PrintHeading:
 			 && l->use_decl != last_use) {
 				DEBUG_LOG("rw",("  Return to Detail Declaratives (no fields) %d\n",l->use_decl));
 				last_use = l->use_decl;
+				inGroupDecl = l->use_decl;
 				return l->use_decl;
 			}
 			l = l->child;		/* Multiple Detail Lines in group */
@@ -1847,8 +1856,10 @@ PrintHeading:
 		 && l->use_decl != last_use) {
 			DEBUG_LOG("rw",("  Return to Detail Declaratives  %d\n",l->use_decl));
 			last_use = l->use_decl;
+			inGroupDecl = l->use_decl;
 			return l->use_decl;
 		}
+		rc = NULL;
 		rr = NULL;
 		for(pl = l; pl; pl = pl->sister) {
 			if( NOTDETAIL(pl->flags) ) {
@@ -1908,6 +1919,9 @@ cob_report_suppress(cob_report *r, cob_report_line *l)
 	cob_report_control_ref	*rr;
 	cob_report_line		*pl;
 
+	if (l->flags & COB_REPORT_DETAIL) {
+		return;		/* the flag of the line itself is enough */
+	}
 	for(rc = r->controls; rc; rc = rc->next) {
 		for(rr = rc->control_ref; rr; rr = rr->next) {
 			if(rr->ref_line == l) {
