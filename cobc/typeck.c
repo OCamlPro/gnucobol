@@ -12741,6 +12741,17 @@ cb_build_move_literal (cb_tree src, cb_tree dst)
 		return CB_BUILD_FUNCALL_2 ("cob_move", src, dst);
 	}
 
+	/* the optimizations below take each character of the literal as a digit,
+	   so leave "12.5", "-3" or "  7" to the runtime */
+	if (cat == CB_CATEGORY_NUMERIC
+	 && CB_TREE_CLASS (src) != CB_CLASS_NUMERIC) {
+		for (i = 0; i < (int)l->size; i++) {
+			if (!isdigit (l->data[i])) {
+				return CB_BUILD_FUNCALL_2 ("cob_move", src, dst);
+			}
+		}
+	}
+
 	if (l->all) {
 		if (cat == CB_CATEGORY_NUMERIC
 		 || cat == CB_CATEGORY_NUMERIC_EDITED
