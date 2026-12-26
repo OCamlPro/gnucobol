@@ -1594,6 +1594,69 @@ AT_CHECK([$COBCRUN_DIRECT ./caller], [0], [OK], [])
 AT_CLEANUP
 
 
+AT_SETUP([ON EXCEPTION after handled exception of an inner CALL])
+AT_KEYWORDS([misc CALL])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       PROCEDURE DIVISION.
+           CALL "outer"
+              ON EXCEPTION     DISPLAY "outer not called"
+                               END-DISPLAY
+              NOT ON EXCEPTION DISPLAY "outer called"
+           END-CALL.
+           CALL "again"
+              ON EXCEPTION     DISPLAY "again not called"
+                               END-DISPLAY
+              NOT ON EXCEPTION DISPLAY "again called"
+           END-CALL.
+           CALL "nothere"
+              ON EXCEPTION     DISPLAY "nothere not called"
+                               END-DISPLAY
+              NOT ON EXCEPTION DISPLAY "nothere called"
+           END-CALL.
+           STOP RUN.
+       END PROGRAM prog.
+
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. outer.
+       PROCEDURE DIVISION.
+           CALL "nothere"
+              ON EXCEPTION     DISPLAY "inner not called"
+                               END-DISPLAY
+              NOT ON EXCEPTION DISPLAY "inner called"
+           END-CALL.
+           GOBACK.
+       END PROGRAM outer.
+
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. again.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 ITSELF PIC X(8) VALUE "again".
+       PROCEDURE DIVISION.
+           CALL ITSELF
+              ON EXCEPTION     DISPLAY "itself not called"
+                               END-DISPLAY
+              NOT ON EXCEPTION DISPLAY "itself called"
+           END-CALL.
+           MOVE 0 TO RETURN-CODE.
+           GOBACK.
+       END PROGRAM again.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [inner not called
+outer called
+itself not called
+again called
+nothere not called
+], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([Recursive CALL with ON EXCEPTION])
 
 AT_KEYWORDS([runmisc EXCEPTION-STATUS])

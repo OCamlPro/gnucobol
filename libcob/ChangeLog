@@ -1,4 +1,10 @@
 
+2026-12-27  Chulmin Pyo (AI3 Discovery) <63733683+latemonk@users.noreply.github.com>
+
+	* common.c (cob_module_global_enter, raise_arg_mismatch, cob_check_linkage):
+	  keep cob_stmt_exception if the program is not entered, so that the CALL
+	  can tell its own exception from one of a CALL inside of the program
+
 2026-12-15  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
 
 	* numeric.c: (cob_add_bcd) fixed omission of COB_STORE_NEAR_EVEN
