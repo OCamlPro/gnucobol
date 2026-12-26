@@ -5734,6 +5734,108 @@ abcd
 AT_CLEANUP
 
 
+AT_SETUP([LINE SEQUENTIAL file without a last line break])
+AT_KEYWORDS([runfile READ COB_LS_SPLIT split pipe])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT OUTF ASSIGN "./testfile" ORGANIZATION SEQUENTIAL.
+           SELECT INF  ASSIGN "./testfile" ORGANIZATION LINE SEQUENTIAL
+                  FILE STATUS ST.
+       DATA DIVISION.
+       FILE SECTION.
+       FD OUTF.
+       01 OUT-REC PIC X(6).
+       FD INF.
+       01 IN-REC  PIC X(3).
+       WORKING-STORAGE SECTION.
+       01 ST PIC X(2).
+       01 N  PIC 9.
+       PROCEDURE DIVISION.
+           MOVE "ONE" & X"0A" & "TW" TO OUT-REC.
+           PERFORM WRITE-AND-READ.
+      *    the last line has the maximum size
+           MOVE "ONETWO" TO OUT-REC.
+           PERFORM WRITE-AND-READ.
+           MOVE "1" & X"0A0A" & "TWO" TO OUT-REC.
+           PERFORM WRITE-AND-READ.
+      *    a last carriage return is data
+           MOVE "ONETW" & X"0D" TO OUT-REC.
+           PERFORM WRITE-AND-READ.
+           MOVE "1" & X"0A" & "TWO" & X"0D" TO OUT-REC.
+           PERFORM WRITE-AND-READ.
+           STOP RUN.
+       WRITE-AND-READ.
+           OPEN OUTPUT OUTF.
+           WRITE OUT-REC.
+           CLOSE OUTF.
+           OPEN INPUT INF.
+           MOVE 0 TO N.
+           PERFORM UNTIL ST = "10" OR N = 9
+              READ INF
+                 AT END CONTINUE
+                 NOT AT END
+                    ADD 1 TO N
+                    INSPECT IN-REC REPLACING ALL X"0D" BY "r"
+                    DISPLAY ST " " IN-REC "." WITH NO ADVANCING
+              END-READ
+           END-PERFORM.
+           DISPLAY " " N " RECORDS".
+           CLOSE INF.
+])
+
+AT_DATA([prog2.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog2.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT INF ASSIGN KEYBOARD ORGANIZATION LINE SEQUENTIAL
+                  FILE STATUS ST.
+       DATA DIVISION.
+       FILE SECTION.
+       FD INF.
+       01 IN-REC  PIC X(3).
+       WORKING-STORAGE SECTION.
+       01 ST PIC X(2).
+       PROCEDURE DIVISION.
+           OPEN INPUT INF.
+           PERFORM UNTIL ST = "10"
+              READ INF
+                 AT END CONTINUE
+                 NOT AT END DISPLAY ST " " IN-REC "."
+              END-READ
+           END-PERFORM.
+           CLOSE INF.
+           STOP RUN.
+])
+
+AT_DATA([input], [ABCDEFGH
+XYZ
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [00 ONE.00 TW . 2 RECORDS
+06 ONE.00 TWO. 2 RECORDS
+00 1  .00    .00 TWO. 3 RECORDS
+06 ONE.09 TWr. 2 RECORDS
+00 1  .06 TWO.09 r  . 3 RECORDS
+], [])
+
+AT_CHECK([$COMPILE prog2.cob], [0], [], [])
+AT_CHECK([cat input | $COBCRUN_DIRECT ./prog2], [0], [06 ABC.
+06 DEF.
+00 GH .
+00 XYZ.
+], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([LINE SEQUENTIAL record truncation (1)])
 AT_KEYWORDS([runfile extensions READ configuration COB_LS_SPLIT split])
 

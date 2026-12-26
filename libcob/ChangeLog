@@ -1,4 +1,12 @@
 
+2026-12-27  Chulmin Pyo (AI3 Discovery) <63733683+latemonk@users.noreply.github.com>
+
+	* fileio.c (lineseq_read): fixed reading at the end of a file: no extra
+	  record after a last line of maximum size without a line break, no
+	  endless loop after a last carriage return
+	* fileio.c (lineseq_read): use ungetc instead of fseek, which lost a
+	  character of each split line if the input is a pipe
+
 2026-12-15  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
 
 	* numeric.c: (cob_add_bcd) fixed omission of COB_STORE_NEAR_EVEN
