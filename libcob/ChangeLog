@@ -1,4 +1,9 @@
 
+2026-12-27  Chulmin Pyo (AI3 Discovery) <63733683+latemonk@users.noreply.github.com>
+
+	* move.c (cob_init_table): don't write behind a table that has only
+	  one occurrence
+
 2026-12-15  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
 
 	* numeric.c: (cob_add_bcd) fixed omission of COB_STORE_NEAR_EVEN

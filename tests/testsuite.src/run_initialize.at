@@ -412,6 +412,51 @@ AT_CHECK([$COBCRUN_DIRECT ./prog2], [0], [], [])
 AT_CLEANUP
 
 
+AT_SETUP([INITIALIZE OCCURS DEPENDING ON with one occurrence])
+AT_KEYWORDS([initialize])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 N PIC 9.
+       01 A.
+          02 E1     PIC X(3).
+          02 E2     PIC X(3).
+          02 NEXT-F PIC X(9).
+       PROCEDURE DIVISION.
+           PERFORM VARYING N FROM 1 BY 1 UNTIL N > 2
+              MOVE "1ab2cdUNTOUCHED" TO A
+              CALL "clears" USING A N
+              DISPLAY E1 "." E2 "." NEXT-F "."
+           END-PERFORM.
+           STOP RUN.
+       END PROGRAM prog.
+
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. clears.
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 G.
+          02 T OCCURS 1 TO 4 DEPENDING ON N.
+             03 K PIC 9.
+             03 L PIC XX.
+       01 N PIC 9.
+       PROCEDURE DIVISION USING G N.
+           INITIALIZE G.
+           GOBACK.
+       END PROGRAM clears.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [0  .2cd.UNTOUCHED.
+0  .0  .UNTOUCHED.
+], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([INITIALIZE with REDEFINES])
 AT_KEYWORDS([initialize])
 

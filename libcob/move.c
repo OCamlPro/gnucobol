@@ -1627,8 +1627,8 @@ cob_init_table (void *tbl, const size_t len, const size_t occ)
 	char	*m = (char*)tbl + len;
 	size_t	i = len;
 	size_t	j = 1;
-	if (occ < 1)
-		return;
+	if (occ < 2)
+		return;		/* nothing to propagate to */
 	do {
 		j = j * 2;
 		memcpy ((void*)m, tbl, i);
