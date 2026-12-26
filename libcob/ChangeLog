@@ -1,4 +1,10 @@
 
+2026-12-27  Chulmin Pyo (AI3 Discovery) <63733683+latemonk@users.noreply.github.com>
+
+	* common.c (cob_module_global_enter, cob_module_leave): a module that is
+	  entered again for a USE GLOBAL procedure keeps its place in the list of
+	  active modules, which became a loop
+
 2026-12-15  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
 
 	* numeric.c: (cob_add_bcd) fixed omission of COB_STORE_NEAR_EVEN

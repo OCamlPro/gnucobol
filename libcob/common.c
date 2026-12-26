@@ -358,6 +358,14 @@ static int			cob_argc = 0;
 static char			**cob_argv = NULL;
 static struct cob_alloc_cache	*cob_alloc_base = NULL;
 static struct cob_alloc_module	*cob_module_list = NULL;
+
+/* modules that were entered again while active, for a USE GLOBAL procedure */
+struct cob_reentered_module {
+	struct cob_reentered_module	*prev;		/* entered before this one */
+	cob_module			*module;	/* module with the procedure */
+	cob_module			*caller;	/* module to return to */
+};
+static struct cob_reentered_module	*cob_reentered_modules = NULL;
 static cob_module		*cob_module_err = NULL;
 static const char		*cob_last_sfile = NULL;
 static const char		*cob_last_progid = NULL;
@@ -890,6 +898,11 @@ cob_exit_common_modules (void)
 		cob_free (ptr);
 	}
 	cob_module_list = NULL;
+	while (cob_reentered_modules != NULL) {
+		struct cob_reentered_module *prev = cob_reentered_modules->prev;
+		cob_free (cob_reentered_modules);
+		cob_reentered_modules = prev;
+	}
 }
 
 static void
@@ -3688,6 +3701,27 @@ cob_module_global_enter (cob_module **module, cob_global **mglobal,
 			}
 			/* LCOV_EXCL_STOP */
 		}
+	} else {
+		/* USE GLOBAL procedure of a program that contains the current one,
+		   and so is active already: it keeps its place in the list, as
+		   linking it a second time would make a loop of the list */
+		register int		k = 0;
+		register cob_module	*mod;
+		for (mod = COB_MODULE_PTR; mod && k < MAX_MODULE_ITERS; mod = mod->next, k++) {
+			if (*module == mod) {
+				struct cob_reentered_module *entered
+					= cob_malloc (sizeof (struct cob_reentered_module));
+				entered->prev = cob_reentered_modules;
+				entered->module = mod;
+				entered->caller = COB_MODULE_PTR;
+				cob_reentered_modules = entered;
+				COB_MODULE_PTR = mod;
+				COB_MODULE_PTR->module_stmt = 0;
+				COB_MODULE_PTR->statement = STMT_UNKNOWN;
+				cobglobptr->cob_stmt_exception = 0;
+				return 0;
+			}
+		}
 	}
 
 	/* Save parameter count, get number from argc if main program */
@@ -3717,7 +3751,17 @@ cob_module_enter (cob_module **module, cob_global **mglobal,
 void
 cob_module_leave (cob_module *module)
 {
-	COB_UNUSED (module);
+	struct cob_reentered_module *entered = cob_reentered_modules;
+
+	if (entered != NULL
+	 && entered->module == module
+	 && COB_MODULE_PTR == module) {
+		/* end of a USE GLOBAL procedure */
+		COB_MODULE_PTR = entered->caller;
+		cob_reentered_modules = entered->prev;
+		cob_free (entered);
+		return;
+	}
 	/* Pop module pointer */
 	COB_MODULE_PTR = COB_MODULE_PTR->next;
 }
