@@ -1,4 +1,11 @@
 
+2026-12-26  Chulmin Pyo (AI3 Discovery) <63733683+latemonk@users.noreply.github.com>
+
+	* reportio.c (cob_report_generate): after the USE BEFORE REPORTING
+	  procedure of a DETAIL continue with its lines, instead of adding to
+	  the SUM counters and checking for page and control breaks again
+	* reportio.c (cob_report_suppress): accept a DETAIL
+
 2026-12-15  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
 
 	* numeric.c: (cob_add_bcd) fixed omission of COB_STORE_NEAR_EVEN

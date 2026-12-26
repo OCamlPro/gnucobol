@@ -9627,3 +9627,94 @@ BEFORE FINAL - SHOULD DISPLAY
 
 AT_CLEANUP
 
+
+AT_SETUP([USE BEFORE REPORTING on DETAIL])
+AT_KEYWORDS([report declaratives SUPPRESS])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION   DIVISION.
+       PROGRAM-ID.      prog.
+       ENVIRONMENT      DIVISION.
+       INPUT-OUTPUT     SECTION.
+       FILE-CONTROL.
+           SELECT PRT   ASSIGN "report.txt"
+                        ORGANIZATION LINE SEQUENTIAL.
+       DATA             DIVISION.
+       FILE             SECTION.
+       FD  PRT          REPORT IS R.
+       WORKING-STORAGE  SECTION.
+       01  CITY         PIC X(5).
+       01  AMOUNT       PIC 9(4).
+       01  CALLS        PIC 99 VALUE 0.
+       REPORT           SECTION.
+       RD  R            CONTROLS ARE FINAL CITY.
+       01  D            TYPE DETAIL.
+           02  LINE PLUS 1.
+               03  COLUMN 1    PIC X(5)  SOURCE CITY.
+               03  COLUMN 7    PIC ZZZ9  SOURCE AMOUNT.
+               03  COLUMN 13   PIC 99    SOURCE CALLS.
+       01  D2           TYPE DETAIL.
+           02  LINE PLUS 1.
+               03  COLUMN 1    PIC X(5)  SOURCE CITY.
+               03  COLUMN 7    PIC ZZZ9  SOURCE AMOUNT.
+           02  LINE PLUS 1.
+               03  COLUMN 1    PIC X(5)  VALUE "CALLS".
+               03  COLUMN 13   PIC 99    SOURCE CALLS.
+       01  TYPE CONTROL FOOTING CITY.
+           02  LINE PLUS 1.
+               03  COLUMN 1    PIC X(3)  VALUE "SUM".
+               03  SUMS COLUMN 6 PIC ZZZZ9 SUM AMOUNT.
+       01  TYPE CONTROL FOOTING FINAL.
+           02  LINE PLUS 1.
+               03  COLUMN 1    PIC X(5)  VALUE "TOTAL".
+               03  COLUMN 6    PIC ZZZZ9 SUM SUMS.
+       PROCEDURE        DIVISION.
+       DECLARATIVES.
+       DECL-D           SECTION.
+           USE BEFORE REPORTING D.
+       DECL-D-1.
+           ADD 1 TO CALLS.
+           IF AMOUNT = 3
+              SUPPRESS PRINTING
+           END-IF.
+       DECL-D2          SECTION.
+           USE BEFORE REPORTING D2.
+       DECL-D2-1.
+           ADD 10 TO CALLS.
+       END DECLARATIVES.
+       MAIN             SECTION.
+           OPEN OUTPUT PRT.
+           INITIATE R.
+           MOVE "SEOUL" TO CITY.
+           MOVE 1 TO AMOUNT.
+           GENERATE D.
+           MOVE 2 TO AMOUNT.
+           GENERATE D2.
+           MOVE 3 TO AMOUNT.
+           GENERATE D.
+           MOVE "BUSAN" TO CITY.
+           MOVE 4 TO AMOUNT.
+           GENERATE D.
+           MOVE 5 TO AMOUNT.
+           GENERATE D.
+           TERMINATE R.
+           CLOSE PRT.
+           STOP RUN.
+])
+
+AT_DATA([expected.txt], [SEOUL    1  01
+SEOUL    2
+CALLS       11
+SUM      6
+BUSAN    4  13
+BUSAN    5  14
+SUM      9
+TOTAL   15
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [], [])
+AT_CHECK([diff expected.txt report.txt], [0], [], [])
+
+AT_CLEANUP
+
