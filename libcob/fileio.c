@@ -8645,10 +8645,17 @@ cob_file_sort_giving_internal (cob_file *sort_file, const size_t giving_cnt,
 		/* WRITE record to all GIVING files */
 		for (i = 0; i < giving_cnt; ++i) {
 			cob_file *using_file = fbase[i];
+			cob_field *variable_record;
 			/* skip files which got a permanent error before */
 			if (opt[i] < 0) {
 				continue;
 			}
+			/* the field of RECORD VARYING DEPENDING ON still has the size of
+			   some other record, for example of the last one of a USING file,
+			   so do not cut the record to that; note: as the sort doesn't
+			   keep the size of the single records all get the maximum */
+			variable_record = using_file->variable_record;
+			using_file->variable_record = NULL;
 			using_file->record->size = using_file->record_max;
 			cob_copy_check (using_file->record, sort_file->record);
 			if (callfh && callfh[i]) {
@@ -8656,6 +8663,7 @@ cob_file_sort_giving_internal (cob_file *sort_file, const size_t giving_cnt,
 			} else {
 				cob_write (using_file, using_file->record, opt[i], NULL, 0);
 			}
+			using_file->variable_record = variable_record;
 			/* stop writing to this file if we got a permanent write error;
 			   note: other files are still written to; therefore
 			         SORT-RETURN 16 (early exit) is NOT set here */
