@@ -9627,3 +9627,80 @@ BEFORE FINAL - SHOULD DISPLAY
 
 AT_CLEANUP
 
+
+AT_SETUP([control values in CONTROL FOOTING])
+AT_KEYWORDS([report terminate generate])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION   DIVISION.
+       PROGRAM-ID.      prog.
+       ENVIRONMENT      DIVISION.
+       INPUT-OUTPUT     SECTION.
+       FILE-CONTROL.
+           SELECT PRT   ASSIGN "report.txt"
+                        ORGANIZATION LINE SEQUENTIAL.
+       DATA             DIVISION.
+       FILE             SECTION.
+       FD  PRT          REPORT IS R.
+       WORKING-STORAGE  SECTION.
+       01  REC.
+           02  CITY     PIC X.
+           02  SHOP     PIC X.
+           02  AMOUNT   PIC 9.
+       REPORT           SECTION.
+       RD  R            CONTROLS ARE FINAL CITY SHOP.
+       01  D            TYPE DETAIL LINE PLUS 1.
+           02  COLUMN 1    PIC X     SOURCE CITY.
+           02  COLUMN 3    PIC X     SOURCE SHOP.
+           02  COLUMN 8    PIC ZZ9   SOURCE AMOUNT.
+       01  TYPE CONTROL FOOTING SHOP LINE PLUS 1.
+           02  COLUMN 1    PIC X     SOURCE CITY.
+           02  COLUMN 3    PIC X     SOURCE SHOP.
+           02  COLUMN 8    PIC ZZ9   SUM AMOUNT.
+           02  COLUMN 12   PIC X(4)  VALUE "SHOP".
+       01  TYPE CONTROL FOOTING CITY LINE PLUS 1.
+           02  COLUMN 1    PIC X     SOURCE CITY.
+           02  COLUMN 3    PIC X     SOURCE SHOP.
+           02  COLUMN 8    PIC ZZ9   SUM AMOUNT.
+           02  COLUMN 12   PIC X(4)  VALUE "CITY".
+       01  TYPE CONTROL FOOTING FINAL LINE PLUS 1.
+           02  COLUMN 1    PIC X     SOURCE CITY.
+           02  COLUMN 3    PIC X     SOURCE SHOP.
+           02  COLUMN 8    PIC ZZ9   SUM AMOUNT.
+           02  COLUMN 12   PIC X(5)  VALUE "FINAL".
+       PROCEDURE        DIVISION.
+           OPEN OUTPUT PRT.
+           INITIATE R.
+           MOVE "AX1" TO REC.
+           GENERATE D.
+           MOVE "AY2" TO REC.
+           GENERATE D.
+           MOVE "BZ3" TO REC.
+           GENERATE D.
+      *    as if there was one more READ, up to the end of the file
+           MOVE HIGH-VALUES TO REC.
+           TERMINATE R.
+           IF REC NOT = HIGH-VALUES
+              DISPLAY "CONTROLS CHANGED BY TERMINATE"
+           END-IF.
+           CLOSE PRT.
+           STOP RUN.
+])
+
+AT_DATA([expected.txt], [A X      1
+A X      1 SHOP
+A Y      2
+A Y      2 SHOP
+A Y      3 CITY
+B Z      3
+B Z      3 SHOP
+B Z      3 CITY
+B Z      6 FINAL
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [], [])
+AT_CHECK([diff expected.txt report.txt], [0], [], [])
+
+AT_CLEANUP
+
