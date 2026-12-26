@@ -1116,6 +1116,24 @@ cob_set_cancel (cob_module *m)
 	insert (m->module_name, m->module_entry.funcvoid, NULL, m, NULL, 1);
 }
 
+/* remove the reference to a module that is about to be freed,
+   as a later CANCEL would otherwise use its released memory */
+void
+cob_unset_cancel (const cob_module *m)
+{
+	struct call_hash	*p;
+
+	if (!call_table || !m->module_name) {
+		return;
+	}
+	p = call_table[hash ((const unsigned char *)(m->module_name))];
+	for (; p; p = p->next) {
+		if (p->module == m) {
+			p->module = NULL;
+		}
+	}
+}
+
 /* try to load specified module from all entries in COB_LIBRARY_PATH
    (fallback "as-is") */
 static

@@ -3757,6 +3757,7 @@ cob_module_free (cob_module **module)
 	if ((*module)->param_field != NULL)
 		cob_cache_free ((*module)->param_field);
 #endif
+	cob_unset_cancel (*module);
 	cob_cache_free (*module);
 	*module = NULL;
 }
