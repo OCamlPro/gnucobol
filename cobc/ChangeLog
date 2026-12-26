@@ -1,4 +1,9 @@
 
+2026-12-27  Chulmin Pyo (AI3 Discovery) <63733683+latemonk@users.noreply.github.com>
+
+	* codegen.c (propagate_table): INITIALIZE sets all occurrences of a table
+	  with OCCURS DEPENDING ON if the counter is part of the initialized item
+
 2026-12-14  Simon Sobisch <simonsobisch@gnu.org>
 
 	* tree.c, tree.h, scanner.l (check_lit_length): externalize the function
