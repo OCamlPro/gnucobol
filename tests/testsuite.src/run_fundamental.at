@@ -2625,6 +2625,36 @@ AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
 AT_CLEANUP
 
 
+AT_SETUP([MOVE ALL literal to alphanumeric-edited])
+AT_KEYWORDS([fundamental editing])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 E PIC XX/XX.
+       01 F PIC X0XBX.
+       PROCEDURE DIVISION.
+           MOVE "1212"   TO E. DISPLAY E ".".
+           MOVE ALL "12" TO E. DISPLAY E ".".
+           MOVE ALL "A"  TO E. DISPLAY E ".".
+           MOVE ALL "ABC" TO F. DISPLAY F ".".
+           MOVE SPACES   TO E. DISPLAY E ".".
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [12/12.
+12/12.
+AA/AA.
+A0B C.
+  /  .
+], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([MOVE to JUSTIFIED item])
 AT_KEYWORDS([fundamental])
 
