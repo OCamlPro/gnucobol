@@ -40937,3 +40937,54 @@ AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
 
 AT_CLEANUP
 
+
+
+AT_SETUP([PACKED-DECIMAL ADD / SUBTRACT with trailing P])
+AT_KEYWORDS([packed fundamental arithmetic COMP-3 COMP-6 size error scale])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 S PIC S9(18) COMP-3 VALUE 94967290.
+       01 B BINARY-DOUBLE VALUE 94967290.
+       01 ODD-3 PIC S9(7)P COMP-3 VALUE 0.
+       01 EVEN-3 PIC S9(6)P COMP-3 VALUE 0.
+       01 ODD-6 PIC 9(7)P COMP-6 VALUE 0.
+       01 EVEN-6 PIC 9(6)P COMP-6 VALUE 0.
+       PROCEDURE DIVISION.
+           ADD S TO ODD-3.
+           DISPLAY "ODD-3  " ODD-3.
+           SUBTRACT B FROM ODD-3.
+           SUBTRACT B FROM ODD-3.
+           DISPLAY "ODD-3  " ODD-3.
+           ADD S TO ODD-6.
+           DISPLAY "ODD-6  " ODD-6.
+      *    the value fits into the "odd" fields only
+           MOVE 0 TO ODD-3 EVEN-3 ODD-6 EVEN-6.
+           ADD S TO ODD-3 ON SIZE ERROR DISPLAY "size error".
+           DISPLAY "ODD-3  " ODD-3.
+           ADD S TO EVEN-3 ON SIZE ERROR DISPLAY "size error".
+           DISPLAY "EVEN-3 " EVEN-3.
+           ADD S TO ODD-6 ON SIZE ERROR DISPLAY "size error".
+           DISPLAY "ODD-6  " ODD-6.
+           ADD S TO EVEN-6 ON SIZE ERROR DISPLAY "size error".
+           DISPLAY "EVEN-6 " EVEN-6.
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[ODD-3  +94967290
+ODD-3  -94967290
+ODD-6  94967290
+ODD-3  +94967290
+size error
+EVEN-3 +0000000
+ODD-6  94967290
+size error
+EVEN-6 0000000
+])
+
+AT_CLEANUP
