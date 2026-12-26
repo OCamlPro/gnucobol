@@ -1968,6 +1968,43 @@ AT_CHECK([$COBCRUN_DIRECT ./progalt], [0], [], [])
 AT_CLEANUP
 
 
+AT_SETUP([ADD / SUBTRACT of packed fields with trailing P])
+AT_KEYWORDS([packed scale COMP-6])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  P  PIC S9(2)P  COMP-3 VALUE 340.
+       01  P3 PIC S9(3)PP COMP-3 VALUE -12300.
+       01  P6 PIC 9(3)P   COMP-6 VALUE 4560.
+       01  L  PIC S9(6).
+       01  B  PIC S9(6)   COMP-5.
+       PROCEDURE DIVISION.
+           MOVE 680 TO L, B.
+           ADD P TO L.
+           ADD P TO B.
+           DISPLAY L " " B.
+           SUBTRACT P3 FROM L.
+           SUBTRACT P3 FROM B.
+           DISPLAY L " " B.
+           ADD P6 TO L.
+           ADD P6 TO B.
+           DISPLAY L " " B.
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[+001020 +0000001020
++013320 +0000013320
++017880 +0000017880
+])
+
+AT_CLEANUP
+
+
 AT_SETUP([PPP COMP-3])
 AT_KEYWORDS([PACKED-DECIMAL fundamental MOVE DISPLAY ADD SUBTRACT MULTIPLY DIVIDE])
 

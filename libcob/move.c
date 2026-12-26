@@ -2139,58 +2139,6 @@ cob_move (cob_field *src, cob_field *dst)
 
 /* Convenience functions */
 
-static int
-cob_packed_get_int (cob_field *field)
-{
-	register int		val;
-	register unsigned char	*d = field->data;
-	const unsigned char	*d_end = d + field->size - 1;
-
-	if (COB_FIELD_NO_SIGN_NIBBLE (field)) {
-		/* Unpack COMP-6 to integer */
-		const size_t	offset = COB_FIELD_DIGITS (field) % 2;
-		if (offset == 1) {
-			val = *d++ & 0x0F;
-		} else {
-			val = 0;
-		}
-		if (val == 0) {
-			/* Skip leading ZEROs */
-			while (d <= d_end
-			 && *d == 0x00) {
-				d++;
-			}
-		}
-		while (d <= d_end) {
-			val = val * 100 + pack_to_bin[*d++];
-		}
-	} else {
-		/* Unpack PACKED-DECIMAL / COMP-3 to integer */
-		const size_t	offset = 1 - COB_FIELD_DIGITS (field) % 2;
-		if (offset == 1) {
-			val = *d++ & 0x0F;
-		} else {
-			val = 0;
-		}
-		if (val == 0) {
-			/* Skip leading ZEROs */
-			while (d < d_end
-			 && *d == 0x00) {
-				d++;
-			}
-		}
-		while (d < d_end) {
-			val = val * 100 + pack_to_bin[*d++];
-		}
-		val = val * 10
-		    + (*d >> 4);
-		if ((*d & 0x0F) == 0x0D) {
-			val = -val;
-		}
-	}
-	return val;
-}
-
 static cob_s64_t
 packed_get_long_long (cob_field *field)
 {
@@ -2365,7 +2313,7 @@ cob_get_int (cob_field *f)
 	case COB_TYPE_NUMERIC_DISPLAY:
 		return cob_display_get_int (f);
 	case COB_TYPE_NUMERIC_PACKED:
-		return cob_packed_get_int (f);
+		return (int)packed_get_long_long (f);
 	case COB_TYPE_NUMERIC_BINARY:
 	case COB_TYPE_NUMERIC_COMP5:
 		{
