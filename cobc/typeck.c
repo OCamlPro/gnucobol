@@ -7630,6 +7630,13 @@ cb_build_cond_default (struct cb_binary_op *p, cb_tree left, cb_tree right)
 		return CB_BUILD_FUNCALL_2 ("cob_cmp", left, right);
 	}
 
+	/* literals are stored without their sign and decimal point,
+	   so must not be compared by their data */
+	if (CB_NUMERIC_LITERAL_P (left)
+	 && CB_NUMERIC_LITERAL_P (right)) {
+		return CB_BUILD_FUNCALL_2 ("cob_cmp", left, right);
+	}
+
 	if (cb_check_num_cond (left, right)) {
 		const int	size1 = cb_field_size (left);
 		return CB_BUILD_FUNCALL_3 ("memcmp",
