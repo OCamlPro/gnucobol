@@ -17218,3 +17218,47 @@ AT_CHECK([cat prog_stderr], [0], [STDERR
 
 AT_CLEANUP
 
+
+AT_SETUP([CANCEL of an INITIAL program after its end])
+AT_KEYWORDS([runmisc CALL initial])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  N PIC 9.
+       PROCEDURE DIVISION.
+           CALL "INITP".
+           CALL "OTHER". CALL "OTHER".
+           CANCEL "INITP".
+           CALL "OTHER".
+           STOP RUN.
+       END PROGRAM prog.
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. INITP INITIAL.
+       PROCEDURE DIVISION.
+           DISPLAY "initial program".
+           GOBACK.
+       END PROGRAM INITP.
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. OTHER.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  C PIC 9 VALUE 0.
+       PROCEDURE DIVISION.
+           ADD 1 TO C.
+           DISPLAY "call number " C.
+           GOBACK.
+       END PROGRAM OTHER.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[initial program
+call number 1
+call number 2
+call number 3
+])
+
+AT_CLEANUP
