@@ -3072,9 +3072,13 @@ check_overflow_and_set_sign (cob_field *f, const cob_store_flags_t opt,
 
 	if (cmp_size >= 0) {
 		const int	lead_zeros = count_leading_zeros (pos, buff_size);
+		/* 99P -> 3 digits, scale -1 --> real digits are less */
+		const int	digits = COB_FIELD_SCALE (f) >= 0
+			? COB_FIELD_DIGITS (f)
+			: COB_FIELD_DIGITS (f) + COB_FIELD_SCALE (f);
 		const int	has_pad_digit =
-			   (COB_FIELD_DIGITS (f) % 2 == 1 &&  COB_FIELD_NO_SIGN_NIBBLE (f))
-			|| (COB_FIELD_DIGITS (f) % 2 == 0 && !COB_FIELD_NO_SIGN_NIBBLE (f));
+			   (digits % 2 == 1 &&  COB_FIELD_NO_SIGN_NIBBLE (f))
+			|| (digits % 2 == 0 && !COB_FIELD_NO_SIGN_NIBBLE (f));
 
 		cmp_size -= lead_zeros;
 
