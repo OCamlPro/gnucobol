@@ -2300,8 +2300,10 @@ cob_cmp_all (cob_field *f1, cob_field *f2)
 	const size_t		size2 = f2->size;
 	/* CHECKME: What should be returned if f1 is negative? */
 	/* CHECKME: Do we ever get here with f2 being numeric? */
-	const int	sign = COB_GET_SIGN_ADJUST (f1);
+	COB_SIGN_SAVE (f1, sign_ptr);
 	int ret = 0;
+
+	(void)COB_GET_SIGN_ADJUST (f1);
 
 	/* check without collation */
 	if (col == NULL) {
@@ -2346,7 +2348,7 @@ cob_cmp_all (cob_field *f1, cob_field *f2)
 		}
 	}
 
-	COB_PUT_SIGN_ADJUSTED (f1, sign);
+	COB_SIGN_RESTORE (f1, sign_ptr);
 	return ret;
 }
 
@@ -4364,9 +4366,11 @@ cob_cmp (cob_field *f1, cob_field *f2)
 			/* Note: if field is numeric then it is always
 			   USAGE DISPLAY here */
 			if (f1 != &field) {
-				const int	sign = COB_GET_SIGN (f1);
-				int		ret = cob_cmp_alnum (f1, f2);
-				COB_PUT_SIGN (f1, sign);
+				COB_SIGN_SAVE (f1, sign_ptr);
+				int		ret;
+				(void)COB_GET_SIGN (f1);
+				ret = cob_cmp_alnum (f1, f2);
+				COB_SIGN_RESTORE (f1, sign_ptr);
 				return ret;
 			} else {
 				/* we operate on a buffer already, just go on */
@@ -4379,9 +4383,11 @@ cob_cmp (cob_field *f1, cob_field *f2)
 			/* Note: if field is numeric then it is always
 			   USAGE DISPLAY here */
 			if (f2 != &field) {
-				const int	sign = COB_GET_SIGN (f2);
-				int		ret = cob_cmp_alnum (f1, f2);
-				COB_PUT_SIGN (f2, sign);
+				COB_SIGN_SAVE (f2, sign_ptr);
+				int		ret;
+				(void)COB_GET_SIGN (f2);
+				ret = cob_cmp_alnum (f1, f2);
+				COB_SIGN_RESTORE (f2, sign_ptr);
 				return ret;
 			} else {
 				/* we operate on a buffer already, just go on */

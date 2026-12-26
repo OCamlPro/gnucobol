@@ -228,6 +228,13 @@ Note: also defined together with __clang__ in both frontends:
 #define COB_PUT_SIGN_ADJUSTED(f,s)	\
 	do { if (s == -2 || s == 2) { if (s == 2) cob_real_put_sign (f, 1); \
 	     else cob_real_put_sign (f, -1); }} ONCE_COB
+/* field only read: keep its sign byte, then put it back as it was */
+#define COB_SIGN_SAVE(f,p)	\
+	unsigned char	*const p = (f)->data	\
+		+ (COB_FIELD_SIGN_LEADING (f) || !(f)->size ? 0 : (f)->size - 1); \
+	const unsigned char	p##_byte = (f)->size ? *p : 0
+#define COB_SIGN_RESTORE(f,p)	\
+	do { if ((f)->size && *p != p##_byte) *p = p##_byte; } ONCE_COB
 
 #ifdef	COB_PARAM_CHECK
 #define	COB_CHK_PARMS(x,z)	\
