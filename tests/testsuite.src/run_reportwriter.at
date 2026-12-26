@@ -9627,3 +9627,72 @@ BEFORE FINAL - SHOULD DISPLAY
 
 AT_CLEANUP
 
+
+AT_SETUP([PRESENT WHEN / ABSENT WHEN])
+AT_KEYWORDS([report runmisc])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT F ASSIGN "present.txt" LINE SEQUENTIAL.
+       DATA DIVISION.
+       FILE SECTION.
+       FD  F REPORT IS REP.
+       WORKING-STORAGE SECTION.
+       01  SW PIC 9.
+       REPORT SECTION.
+       RD  REP PAGE LIMIT 20 LINES.
+       01  L1 TYPE DETAIL LINE PLUS 1.
+           05 COLUMN 1  PIC 9    SOURCE SW.
+           05 COLUMN 3  PIC X(3) VALUE "one" PRESENT WHEN SW = 1.
+           05 COLUMN 7  PIC X(3) VALUE "two" PRESENT WHEN SW = 2.
+           05 COLUMN 11 PIC X(5) VALUE "not 1" ABSENT WHEN SW = 1.
+           05 PRESENT WHEN SW = 1.
+              10 COLUMN 17 PIC X(5) VALUE "grp-1".
+           05 ABSENT WHEN SW = 1.
+              10 COLUMN 23 PIC X(5) VALUE "grp-n".
+           05 COLUMN 29 PIC X(4) VALUE "last".
+       PROCEDURE DIVISION.
+           OPEN OUTPUT F.
+           INITIATE REP.
+           PERFORM VARYING SW FROM 1 BY 1 UNTIL SW > 3
+              GENERATE L1
+           END-PERFORM.
+           MOVE 1 TO SW.
+           GENERATE L1.
+           TERMINATE REP.
+           CLOSE F.
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[])
+
+AT_CHECK([cat present.txt], [0],
+[1 one           grp-1       last
+2     two not 1       grp-n last
+3         not 1       grp-n last
+1 one           grp-1       last
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+])
+
+AT_CLEANUP
