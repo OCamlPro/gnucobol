@@ -1,4 +1,14 @@
 
+2026-12-26  Chulmin Pyo (AI3 Discovery) <63733683+latemonk@users.noreply.github.com>
+
+	* move.c (cob_binary_get_with_digits): new function to get the value of
+	  a binary field if it has only the expected digits
+	* move.c (cob_move): use the above for the optimized MOVE from binary to
+	  binary / packed, fixing wrong results for unsigned values above
+	  2^63 - 1 and for values with more digits than the PICTURE
+	* move.c (cob_move): fixed division by zero (SIGFPE) on MOVE from binary
+	  to binary / packed if the scale differs by more than 18
+
 2026-12-15  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
 
 	* numeric.c: (cob_add_bcd) fixed omission of COB_STORE_NEAR_EVEN
