@@ -1,4 +1,10 @@
 
+2026-12-26  Chulmin Pyo (AI3 Discovery) <63733683+latemonk@users.noreply.github.com>
+
+	* numeric.c (cob_addsub_optimized): use the maximum number of digits for
+	  binary fields, as their value may have more digits than the PICTURE
+	* numeric.c (cob_set_packed_int): fixed overflow for INT_MIN
+
 2026-12-15  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
 
 	* numeric.c: (cob_add_bcd) fixed omission of COB_STORE_NEAR_EVEN
