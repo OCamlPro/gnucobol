@@ -2667,11 +2667,12 @@ again:
 			if (next == '\n') {
 				/* next is LF -> so ignore CR */
 				n = '\n';
-			} else {
+			} else if (next != EOF) {
 				/* looks like \r was part of the data,
-				   re-position and pass to COBOL data
-				   after validation */
-				fseek (fp, -1, SEEK_CUR);
+				   put the next character back and pass
+				   to COBOL data after validation;
+				   note: no fseek as that fails for a pipe */
+				ungetc (next, fp);
 			}
 		}
 		if (n == '\n') {
@@ -2725,16 +2726,22 @@ again:
 			 && (cobsetptr->cob_ls_split)) {
 				/* If record is too long, then simulate end
 				 * so balance becomes the next record read */
-				long	k;
 				n = getc (fp);
 				if (n == '\r') {
 					n = getc (fp);
-					k = -2;
-				} else {
-					k = -1;
-				}
-				if (n != '\n') {
-					fseek (fp, k, SEEK_CUR);
+					if (n != '\n') {
+						/* \r is part of the data, so both go back */
+						if (fseek (fp, n == EOF ? -1 : -2, SEEK_CUR) != 0) {
+							if (n != EOF) {
+								ungetc (n, fp);
+							}
+							ungetc ('\r', fp);
+						}
+						sts = COB_STATUS_06_READ_TRUNCATE;
+					}
+				} else
+				if (n != '\n' && n != EOF) {
+					ungetc (n, fp);
 					sts = COB_STATUS_06_READ_TRUNCATE;
 				}
 				break;
