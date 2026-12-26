@@ -6091,6 +6091,52 @@ AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [], [])
 AT_CLEANUP
 
 
+AT_SETUP([INSPECT TRAILING matching all inspected data])
+AT_KEYWORDS([extensions tallying replacing after])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  G.
+           05  P PIC X(4) VALUE "abab".
+           05  X PIC X(4) VALUE "abab".
+           05  Q PIC X(4) VALUE "....".
+       01  A PIC 99 VALUE 0.
+       PROCEDURE DIVISION.
+           INSPECT X TALLYING A FOR TRAILING "ab".
+           DISPLAY A.
+           MOVE 0 TO A.
+           INSPECT X TALLYING A FOR TRAILING "ab" AFTER "ab".
+           DISPLAY A.
+           INSPECT X REPLACING TRAILING "ab" BY "cd" AFTER "ab".
+           DISPLAY G.
+           MOVE "abab" TO X.
+           INSPECT X REPLACING TRAILING "ab" BY "cd".
+           DISPLAY G.
+           MOVE "bbbb" TO X.
+           INSPECT X REPLACING TRAILING "bbb" BY "cde".
+           DISPLAY G.
+           MOVE "bbbb" TO X.
+           INSPECT X REPLACING TRAILING "b" BY "c".
+           DISPLAY G.
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[02
+01
+abababcd....
+ababcdcd....
+ababbcde....
+ababcccc....
+])
+
+AT_CLEANUP
+
+
 AT_SETUP([INSPECT REPLACING TRAILING ZEROS BY SPACES])
 AT_KEYWORDS([runmisc figurative constant])
 

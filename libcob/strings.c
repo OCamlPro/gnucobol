@@ -310,9 +310,12 @@ inspect_common_no_replace (
 				if (!is_marked (st, pos + i, f2->size)) {
 					n++;
 					first_marker = i;
+					/* no space for another match */
+					if (i < f2->size) {
+						break;
+					}
 					i -= f2->size - 1;
-				}
-				if (i == 0) {
+				} else if (i == 0) {
 					break;
 				}
 			} else {
@@ -412,9 +415,12 @@ inspect_common_replacing (
 			if (memcmp (i + st->start, f2->data, f2->size) == 0) {
 				/* when not marked yet: count, mark and skip handled positions */
 				if (do_mark (st, pos + i, f2->size, f1->data)) {
+					/* no space for another match */
+					if (i < f2->size) {
+						break;
+					}
 					i -= f2->size - 1;
-				}
-				if (i == 0) {
+				} else if (i == 0) {
 					break;
 				}
 			} else {
