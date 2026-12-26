@@ -1495,6 +1495,11 @@ cob_report_terminate (cob_report *r, int ctl)
 #if defined(COB_DEBUG_LOG) 
 		reportDump(r,"TERMINATE");
 #endif
+		/* All footings get the CONTROL values of the last GENERATE */
+		for(rc = r->controls; rc; rc = rc->next) {
+			cob_move(rc->f, rc->sf);
+			cob_move(rc->val, rc->f);
+		}
 		/* Do CONTROL FOOTING breaks */
 		for(rc = r->controls; rc; rc = rc->next) {
 			for(rr = rc->control_ref; rr; rr = rr->next) {
@@ -1548,6 +1553,10 @@ PrintReportFooting:
 		r->in_report_footing = FALSE;
 	}
 
+	/* Put current CONTROL values back */
+	for(rc = r->controls; rc; rc = rc->next) {
+		cob_move(rc->sf, rc->f);
+	}
 	free_control_fields (r);
 	r->initiate_done = FALSE;
 	return 0;
@@ -1756,7 +1765,12 @@ PrintFooting:
 						}
 					}
 				}
-				cob_move(rc->sf,rc->f);	/* Put new CONTROL value back */
+			}
+		}
+		/* Put new CONTROL values back, after all CONTROL FOOTINGs */
+		for(rc = r->controls; rc; rc = rc->next) {
+			if(rc->data_change) {
+				cob_move(rc->sf,rc->f);
 			}
 		}
 		if(r->foot_next_page) {

@@ -1,4 +1,11 @@
 
+2026-12-26  Chulmin Pyo (AI3 Discovery) <63733683+latemonk@users.noreply.github.com>
+
+	* reportio.c (cob_report_terminate): the footings get the values the
+	  controls had at the last GENERATE
+	* reportio.c (cob_report_generate): set the new values of the controls
+	  after all control footings, not after those of each control
+
 2026-12-15  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
 
 	* numeric.c: (cob_add_bcd) fixed omission of COB_STORE_NEAR_EVEN
