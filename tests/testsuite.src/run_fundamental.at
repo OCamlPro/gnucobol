@@ -7056,6 +7056,48 @@ AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
 AT_CLEANUP
 
 
+AT_SETUP([BLANK WHEN ZERO with implied decimal point])
+AT_KEYWORDS([fundamental size length])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  G.
+           05  A PIC 9(3)V9 BLANK WHEN ZERO.
+           05  B PIC X VALUE "|".
+           05  C PIC V99 BLANK WHEN ZERO.
+           05  D PIC X VALUE "|".
+       01  N PIC 9(3)V99.
+       PROCEDURE DIVISION.
+           DISPLAY FUNCTION LENGTH (A) " " FUNCTION LENGTH (C) " "
+             FUNCTION LENGTH (G).
+           MOVE 12.5 TO A.
+           MOVE 0.5 TO C.
+           DISPLAY G.
+           MOVE A TO N.
+           DISPLAY N.
+           MOVE 0.2 TO A.
+           MOVE 0.25 TO C.
+           DISPLAY G.
+           MOVE 0 TO A C.
+           DISPLAY G.
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[4 2 8
+0125|50|
+012.50
+0002|25|
+    |  |
+])
+
+AT_CLEANUP
+
+
 AT_SETUP([BLANK WHEN ZERO with NUMERIC-EDITED])
 AT_KEYWORDS([fundamental])
 
