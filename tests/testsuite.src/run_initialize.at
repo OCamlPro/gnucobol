@@ -412,6 +412,49 @@ AT_CHECK([$COBCRUN_DIRECT ./prog2], [0], [], [])
 AT_CLEANUP
 
 
+AT_SETUP([INITIALIZE OCCURS DEPENDING ON with counter in group])
+AT_KEYWORDS([initialize])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 G.
+          02 C PIC 9.
+          02 T OCCURS 1 TO 4 DEPENDING ON C.
+             03 N PIC 9.
+             03 A PIC X.
+       01 D PIC 9.
+       01 H.
+          02 U OCCURS 1 TO 4 DEPENDING ON D.
+             03 M PIC 9.
+             03 B PIC X.
+       PROCEDURE DIVISION.
+           MOVE 4 TO C.
+           MOVE "41a2b3c4d" TO G.
+           INITIALIZE G.
+           DISPLAY C.
+           MOVE 4 TO C.
+           DISPLAY G ".".
+           MOVE 4 TO D.
+           MOVE "1a2b3c4d" TO H.
+           MOVE 2 TO D.
+           INITIALIZE H.
+           MOVE 4 TO D.
+           DISPLAY H ".".
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [0
+40 0 0 0 .
+0 0 3c4d.
+], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([INITIALIZE with REDEFINES])
 AT_KEYWORDS([initialize])
 

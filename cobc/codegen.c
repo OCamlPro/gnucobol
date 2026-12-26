@@ -4919,9 +4919,13 @@ deduce_initialize_type (struct cb_initialize *p, struct cb_field *f,
  * Emit code to propagate table initialize
  */
 static void
-propagate_table (cb_tree x, int bgn_idx)
+propagate_table (cb_tree x, int bgn_idx, const struct cb_field *init_field)
 {
 	struct cb_field *f = cb_code_field (x);
+	/* if the counter is part of the initialized item then the maximum size is
+	   used, as for every receiving item; note: the counter was already set */
+	const int	use_max = f->depending
+		&& cb_field_subordinate (cb_code_field (f->depending), init_field);
 	const unsigned int occ = f->occurs_max;
 	cob_uli_t len = (cob_uli_t)f->size;
 	cob_uli_t maxlen = len * occ;
@@ -4934,7 +4938,7 @@ propagate_table (cb_tree x, int bgn_idx)
 	if (gen_init_working
 	 || (!chk_field_variable_size (f)
 	  && !f->flag_unbounded
-	  && !f->depending)) {
+	  && (!f->depending || use_max))) {
 		/* Table size is known at compile time */
 		/* Generate inline 'memcpy' to propagate the array data */
 		if (occ > 1) {
@@ -5951,7 +5955,7 @@ output_initialize_compound (struct cb_initialize *p, cb_tree x)
 				if (f->occurs_max > 1) {
 					output_line ("/* initialize %s: copy initialized record to later occurrences */",
 						f->name);
-					propagate_table (c, 1);
+					propagate_table (c, 1, cb_code_field (p->var));
 					/* note: table-format VALUES are postponed until the end of the complete statement */
 					output_block_close ();
 				}
@@ -6072,7 +6076,7 @@ output_initialize (struct cb_initialize *p)
 			output_initialize_compound (p, x);
 			CB_REFERENCE (x)->subs = CB_CHAIN (CB_REFERENCE (x)->subs);
 			if (f->flag_occurs) {
-				propagate_table (x, 1);
+				propagate_table (x, 1, f);
 			}
 			output_initialize_chaining (f, p);
 			if (type != INITIALIZE_DEFAULT) {
