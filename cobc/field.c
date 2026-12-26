@@ -2309,8 +2309,6 @@ validate_elementary_item (struct cb_field *f)
 			pstr->symbol = '9';
 			pstr->times_repeated = f->pic->scale;
 			++pstr;
-
-			f->pic->size++;
 		} else {
 			/* Size for genned string */
 			if (f->pic->have_sign) {
