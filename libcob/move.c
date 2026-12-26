@@ -660,7 +660,9 @@ cob_move_display_to_packed (cob_field *f1, cob_field *f2)
 
 	COB_PUT_SIGN_ADJUSTED (f1, sign);
 
-	if (COB_FIELD_DIGITS(f2) < f2_digits) {
+	/* clear the PAD nibble, note: the digits of the field include trailing P,
+	   which are not stored */
+	if (COB_FIELD_DIGITS (f2) + (scale2 < 0 ? scale2 : 0) < (int)f2_digits) {
 		*(f2->data) &= 0x0f;
 	}
 

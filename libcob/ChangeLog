@@ -1,4 +1,10 @@
 
+2026-12-26  Chulmin Pyo (AI3 Discovery) <63733683+latemonk@users.noreply.github.com>
+
+	* move.c (cob_move_display_to_packed): fixed missing clear of the padding
+	  nibble for fields with trailing P in PICTURE
+
+
 2026-12-15  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
 
 	* numeric.c: (cob_add_bcd) fixed omission of COB_STORE_NEAR_EVEN
