@@ -218,6 +218,48 @@ AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
 AT_CLEANUP
 
 
+AT_SETUP([MOVE to PACKED-DECIMAL with trailing P and padding])
+AT_KEYWORDS([packed scale nibble])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  N  PIC 9(6) VALUE 987654.
+       01  M  PIC 9(5) VALUE 12345.
+       01  O  PIC 9(9) VALUE 123456789.
+       01  P  PIC S9(2)P COMP-3.
+       01  P3 PIC S9(3)P COMP-3.
+       01  P4 PIC 9(4)PP COMP-3.
+       PROCEDURE DIVISION.
+           MOVE M TO P.
+           DISPLAY FUNCTION HEX-OF (P).
+           SUBTRACT 10 FROM P
+             ON SIZE ERROR DISPLAY "SIZE ERROR"
+             NOT ON SIZE ERROR DISPLAY P
+           END-SUBTRACT.
+           MOVE N TO P.
+           DISPLAY FUNCTION HEX-OF (P).
+           MOVE N TO P3.
+           DISPLAY FUNCTION HEX-OF (P3).
+           MOVE O TO P4.
+           DISPLAY FUNCTION HEX-OF (P4).
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[034C
++330
+065C
+765C
+04567F
+])
+
+AT_CLEANUP
+
+
 AT_SETUP([PACKED-DECIMAL used with MOVE])
 AT_KEYWORDS([DISPLAY])
 
