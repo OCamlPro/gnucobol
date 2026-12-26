@@ -1816,7 +1816,12 @@ cob_decimal_get_binary (cob_decimal *d, cob_field *f,
 	 && sign == -1) {
 		mpz_abs (d->value, d->value);
 	}
-	if (unlikely (mpz_sizeinbase (d->value, 2) > bitnum - field_sign)) {
+	if (unlikely (mpz_sizeinbase (d->value, 2) > bitnum - field_sign)
+	 /* a signed field can hold one more negative value, for example -128 */
+	 && !(field_sign
+	   && sign == -1
+	   && mpz_sizeinbase (d->value, 2) == bitnum
+	   && mpz_scan1 (d->value, 0) == bitnum - 1)) {
 		if (opt & COB_STORE_KEEP_ON_OVERFLOW) {
 			goto overflow;
 		}

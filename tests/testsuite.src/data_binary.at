@@ -2214,6 +2214,66 @@ MOVE X-2 : 00193:01930 .
 AT_CLEANUP
 
 
+AT_SETUP([BINARY: lowest value and SIZE ERROR])
+AT_KEYWORDS([binary fundamental arithmetic size BINARY-CHAR BINARY-SHORT BINARY-LONG BINARY-DOUBLE COMP-5])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 B1 BINARY-CHAR VALUE -127.
+       01 B2 BINARY-SHORT VALUE -32767.
+       01 B4 BINARY-LONG VALUE -2147483647.
+       01 B8 BINARY-DOUBLE VALUE -9223372036854775807.
+       01 C5 PIC S9(4) COMP-5 VALUE -32767.
+       PROCEDURE DIVISION.
+           PERFORM 2 TIMES
+              ADD -1 TO B1 ON SIZE ERROR DISPLAY "size error 1" END-ADD
+              DISPLAY B1
+              SUBTRACT 1 FROM B2
+                 ON SIZE ERROR DISPLAY "size error 2" END-SUBTRACT
+              DISPLAY B2
+              COMPUTE B4 = B4 - 1
+                 ON SIZE ERROR DISPLAY "size error 4" END-COMPUTE
+              DISPLAY B4
+              COMPUTE B8 = B8 - 1
+                 ON SIZE ERROR DISPLAY "size error 8" END-COMPUTE
+              DISPLAY B8
+              COMPUTE C5 = C5 - 1
+                 ON SIZE ERROR DISPLAY "size error C" END-COMPUTE
+              DISPLAY C5
+           END-PERFORM.
+           COMPUTE B1 = 128
+              ON SIZE ERROR DISPLAY "size error 1" END-COMPUTE.
+           DISPLAY B1.
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[-128
+-32768
+-2147483648
+-09223372036854775808
+-32768
+size error 1
+-128
+size error 2
+-32768
+size error 4
+-2147483648
+size error 8
+-09223372036854775808
+size error C
+-32768
+size error 1
+-128
+])
+
+AT_CLEANUP
+
+
 AT_SETUP([arithmetic truncation with USAGE BINARY])
 AT_KEYWORDS([fundamental COMPUTE])
 
