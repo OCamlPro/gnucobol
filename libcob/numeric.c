@@ -1510,7 +1510,7 @@ cob_set_packed_int (cob_field *f, const int val)
 		cob_set_packed_u64 (f, (cob_u64_t)val, 1);
 	} else if (val != 0) {
 		/* negative */
-		cob_set_packed_u64 (f, (cob_u64_t)-val, -1);
+		cob_set_packed_u64 (f, (cob_u64_t)-(cob_s64_t)val, -1);
 	} else /* val == 0 */ {
 		cob_set_packed_zero (f);
 	}
@@ -2432,7 +2432,18 @@ cob_addsub_optimized (cob_field *f1, cob_field *f2,
 			cob_add_bcd (f1, f2, f1, opt, stmt);
 			return 1;
 		} else {
-			const unsigned short f2_digits = COB_FIELD_DIGITS (f2);
+			unsigned short f2_digits = COB_FIELD_DIGITS (f2);
+			if (f2_type != COB_TYPE_NUMERIC_DISPLAY
+			 && f2->size > 0 && f2->size <= 8
+			 && COB_FIELD_SCALE (f2) >= 0) {
+				/* the value of a binary field may have more digits than
+				   its PICTURE, for example with BINARY-LONG UNSIGNED */
+				static const unsigned char max_digits[]
+					= { 3, 5, 8, 10, 13, 15, 17, 20 };
+				if (f2_digits < max_digits[f2->size - 1]) {
+					f2_digits = max_digits[f2->size - 1];
+				}
+			}
 			if ((f2_type == COB_TYPE_NUMERIC_DISPLAY
 			   && f2_digits <= COB_MAX_DIGITS)
 			 || f2_type == COB_TYPE_NUMERIC_BINARY

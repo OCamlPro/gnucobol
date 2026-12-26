@@ -8044,6 +8044,55 @@ cb_build_optim_sub (cb_tree v, cb_tree n)
 				   cb_build_cast_int (n), cb_int0);
 }
 
+/* check if ADD / SUBTRACT of the operand can use the optimized functions, which
+   take an int; cb_fits_int only checks the size of binary fields, but unsigned
+   ones may have a value above INT_MAX, and INT_MIN can't be negated */
+static int
+cb_fits_int_optim (cb_tree v, cb_tree n, const int subtract)
+{
+	if (!cb_fits_int (n)) {
+		return 0;
+	}
+	if (CB_NUMERIC_LITERAL_P (n)) {
+		return cb_get_int (n) != INT_MIN;
+	}
+	if (CB_REF_OR_FIELD_P (n)) {
+		const struct cb_field	*f = CB_FIELD_PTR (n);
+		switch (f->usage) {
+		case CB_USAGE_BINARY:
+		case CB_USAGE_COMP_5:
+		case CB_USAGE_COMP_X:
+		case CB_USAGE_COMP_N:
+			if (f->size != (int)sizeof (int)
+			 || !f->pic) {
+				return 1;
+			}
+			if (f->usage == CB_USAGE_BINARY
+			 && !f->flag_real_binary
+			 && f->pic->digits < 10
+			 && cb_binary_truncate) {
+				return 1;	/* limited by its PICTURE */
+			}
+			if (!f->pic->have_sign) {
+				return 0;
+			}
+			if (subtract && CB_REF_OR_FIELD_P (v)) {
+				/* the functions for binary fields don't negate */
+				f = CB_FIELD_PTR (v);
+				return f->pic && f->pic->scale == 0
+				    && (f->usage == CB_USAGE_BINARY
+				     || f->usage == CB_USAGE_COMP_5
+				     || f->usage == CB_USAGE_COMP_X
+				     || f->usage == CB_USAGE_COMP_N);
+			}
+			break;
+		default:
+			break;
+		}
+	}
+	return 1;
+}
+
 cb_tree
 cb_build_add (cb_tree v, cb_tree n, cb_tree round_opt)
 {
@@ -8074,14 +8123,14 @@ cb_build_add (cb_tree v, cb_tree n, cb_tree round_opt)
 	}
 	if (round_opt == cb_high) {
 		/* Short circuit from tree.c for perform */
-		if (cb_fits_int (n)) {
+		if (cb_fits_int_optim (v, n, 0)) {
 			return cb_build_optim_add (v, n);
 		} else {
 			return CB_BUILD_FUNCALL_3 ("cob_add", v, n, cb_int0);
 		}
 	}
 	opt = build_store_option (v, round_opt);
-	if (opt == cb_int0 && cb_fits_int (n)) {
+	if (opt == cb_int0 && cb_fits_int_optim (v, n, 0)) {
 		return cb_build_optim_add (v, n);
 	}
 	return CB_BUILD_FUNCALL_3 ("cob_add", v, n, opt);
@@ -8116,7 +8165,7 @@ cb_build_sub (cb_tree v, cb_tree n, cb_tree round_opt)
 		f->count++;
 	}
 	opt = build_store_option (v, round_opt);
-	if (opt == cb_int0 && cb_fits_int (n)) {
+	if (opt == cb_int0 && cb_fits_int_optim (v, n, 1)) {
 		return cb_build_optim_sub (v, n);
 	}
 	return CB_BUILD_FUNCALL_3 ("cob_sub", v, n, opt);

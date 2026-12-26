@@ -3843,7 +3843,9 @@ output_param (cb_tree x, int id)
 			output (")");
 			break;
 		case CB_CAST_NEGATIVE_LONG_INT:
-			output ("-(");
+			/* note: the cast is necessary as the value may be an
+			   unsigned int, whose negation is still unsigned */
+			output ("-((cob_s64_t)");
 			output_long_integer (cp->val);
 			output (")");
 			break;
