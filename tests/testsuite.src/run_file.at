@@ -17070,3 +17070,42 @@ written
 ], [])
 
 AT_CLEANUP
+
+
+AT_SETUP([ASSIGN to implicit variable with later OPEN])
+AT_KEYWORDS([runfile dynamic assign LINE SEQUENTIAL])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT F ASSIGN TO MYFILE LINE SEQUENTIAL
+             FILE STATUS FS.
+       DATA DIVISION.
+       FILE SECTION.
+       FD  F.
+       01  R PIC X(10).
+       WORKING-STORAGE SECTION.
+       01  W PIC X(6) VALUE "ABCDEF".
+       01  FS PIC XX.
+       PROCEDURE DIVISION.
+           OPEN OUTPUT F.
+           DISPLAY "open " FS.
+           CLOSE F.
+           DISPLAY W(1:2).
+           OPEN INPUT F.
+           DISPLAY "open again " FS.
+           CLOSE F.
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[open 00
+AB
+open again 00
+])
+
+AT_CLEANUP

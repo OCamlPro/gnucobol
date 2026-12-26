@@ -1,4 +1,10 @@
 
+2026-12-26  Chulmin Pyo (AI3 Discovery) <63733683+latemonk@users.noreply.github.com>
+
+	* codegen.c (output_file_initialization): ensure an own cob_field for the
+	  item in ASSIGN, the file did point to a temporary field if the item was
+	  implicitly defined and not referenced otherwise
+
 2026-12-14  Simon Sobisch <simonsobisch@gnu.org>
 
 	* tree.c, tree.h, scanner.l (check_lit_length): externalize the function
