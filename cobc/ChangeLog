@@ -1,4 +1,11 @@
 
+2026-12-26  Chulmin Pyo (AI3 Discovery) <63733683+latemonk@users.noreply.github.com>
+
+	* ppparse.y (ppp_compare_vals, ppp_compare_digits), tree.h, cobc.c: compare
+	  numeric constants in directives by value, fixing wrong results for
+	  numbers with a different number of decimal places and for integers
+	  too big for an int
+
 2026-12-14  Simon Sobisch <simonsobisch@gnu.org>
 
 	* tree.c, tree.h, scanner.l (check_lit_length): externalize the function

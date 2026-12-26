@@ -1631,8 +1631,6 @@ struct cb_define_struct {
 	char			*value;
 	enum cb_definition_type		deftype;
 	int			sign;
-	int			int_part;
-	int			dec_part;
 };
 
 extern void		ppp_clear_lists (void);

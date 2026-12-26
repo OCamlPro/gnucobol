@@ -7277,6 +7277,59 @@ AT_CHECK([$COMPILE_ONLY -DACTIVATE2 prog.cob], [0],
 AT_CLEANUP
 
 
+AT_SETUP([conditional directives with numeric comparison])
+AT_KEYWORDS([misc directive define])
+
+AT_DATA([prog.cob], [
+       >>DEFINE A AS 1.5
+       >>DEFINE B AS -1.5
+       >>DEFINE C AS 4294967297
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID.    prog.
+       PROCEDURE      DIVISION.
+       >>IF A > 1.25
+       >>DISPLAY "1 OK"
+       >>END-IF
+       >>IF A > 1.05
+       >>DISPLAY "2 OK"
+       >>END-IF
+       >>IF A = 1.50
+       >>DISPLAY "3 OK"
+       >>END-IF
+       >>IF A = 1.05
+       >>DISPLAY "4 NOTOK"
+       >>END-IF
+       >>IF A < 01.6
+       >>DISPLAY "5 OK"
+       >>END-IF
+       >>IF A < 10
+       >>DISPLAY "6 OK"
+       >>END-IF
+       >>IF B < -1.25
+       >>DISPLAY "7 OK"
+       >>END-IF
+       >>IF B < A
+       >>DISPLAY "8 OK"
+       >>END-IF
+       >>IF C > 1
+       >>DISPLAY "9 OK"
+       >>END-IF
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE_ONLY prog.cob], [0],
+[1 OK
+2 OK
+3 OK
+5 OK
+6 OK
+7 OK
+8 OK
+9 OK
+])
+AT_CLEANUP
+
+
 AT_SETUP([conditional / define directives (2)])
 AT_KEYWORDS([misc directive])
 

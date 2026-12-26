@@ -1572,8 +1572,6 @@ cobc_set_value (struct cb_define_struct *p, const char *value)
 		p->deftype = PLEX_DEF_NONE;
 		p->value = NULL;
 		p->sign = 0;
-		p->int_part = 0;
-		p->dec_part = 0;
 		return 0;
 	}
 
@@ -1589,8 +1587,6 @@ cobc_set_value (struct cb_define_struct *p, const char *value)
 
 		p->deftype = PLEX_DEF_LIT;
 		p->sign = 0;
-		p->int_part = 0;
-		p->dec_part = 0;
 		return 0;
 	}
 
@@ -1630,16 +1626,12 @@ cobc_set_value (struct cb_define_struct *p, const char *value)
 		sprintf (p->value, "'%s'", value);
 		p->deftype = PLEX_DEF_LIT;
 		p->sign = 0;
-		p->int_part = 0;
-		p->dec_part = 0;
 		return 0;
 	}
 
 	p->value = cobc_main_strdup (value);
 	p->deftype = PLEX_DEF_NUM;
 	p->sign = 0;
-	p->int_part = 0;
-	p->dec_part = 0;
 	return 0;
 }
 

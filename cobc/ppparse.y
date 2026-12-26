@@ -222,11 +222,10 @@ ppp_set_value (struct cb_define_struct *p, const char *value)
 	const char	*s;
 	size_t		size;
 	unsigned int	dotseen;
+	unsigned int	is_zero;
 
 	p->value = NULL;
 	p->sign = 0;
-	p->int_part = 0;
-	p->dec_part = 0;
 
 	if (!value) {
 		p->deftype = PLEX_DEF_NONE;
@@ -272,6 +271,7 @@ ppp_set_value (struct cb_define_struct *p, const char *value)
 		p->sign = 1;
 	}
 	dotseen = 0;
+	is_zero = 1;
 	for ( ; *s; ++s) {
 		if (*s == '.') {
 			if (dotseen) {
@@ -285,15 +285,49 @@ ppp_set_value (struct cb_define_struct *p, const char *value)
 			p->deftype = PLEX_DEF_NONE;
 			return 1;
 		}
-		if (!dotseen) {
-			p->int_part = (p->int_part * 10) + (*s - '0');
-		} else {
-			p->dec_part = (p->dec_part * 10) + (*s - '0');
+		if (*s != '0') {
+			is_zero = 0;
 		}
 	}
 
-	if (!p->int_part && !p->dec_part) {
+	if (is_zero) {
 		p->sign = 0;	/* zero is unsigned */
+	}
+	return 0;
+}
+
+/* compare the digits of two numeric constants, without their signs */
+static int
+ppp_compare_digits (const char *s1, const char *s2)
+{
+	size_t	len1, len2;
+	int	result;
+
+	while (*s1 == '+' || *s1 == '-' || *s1 == '0') s1++;
+	while (*s2 == '+' || *s2 == '-' || *s2 == '0') s2++;
+
+	/* integer part: the longer one is greater */
+	len1 = strcspn (s1, ".");
+	len2 = strcspn (s2, ".");
+	if (len1 != len2) {
+		return len1 < len2 ? -1 : 1;
+	}
+	result = memcmp (s1, s2, len1);
+	if (result != 0) {
+		return result;
+	}
+
+	/* decimal places: digits that are not there count as zero */
+	s1 += len1;
+	s2 += len2;
+	if (*s1 == '.') s1++;
+	if (*s2 == '.') s2++;
+	while (*s1 || *s2) {
+		const char	c1 = *s1 ? *s1++ : '0';
+		const char	c2 = *s2 ? *s2++ : '0';
+		if (c1 != c2) {
+			return c1 < c2 ? -1 : 1;
+		}
 	}
 	return 0;
 }
@@ -325,32 +359,11 @@ ppp_compare_vals (const struct cb_define_struct *p1,
 			result = -1;
 		} else if (!p1->sign && p2->sign) {
 			result = 1;
-		} else if (p1->int_part < p2->int_part) {
-			if (p1->sign) {
-				result = 1;
-			} else {
-				result = -1;
-			}
-		} else if (p1->int_part > p2->int_part) {
-			if (p1->sign) {
-				result = -1;
-			} else {
-				result = 1;
-			}
-		} else if (p1->dec_part < p2->dec_part) {
-			if (p1->sign) {
-				result = 1;
-			} else {
-				result = -1;
-			}
-		} else if (p1->dec_part > p2->dec_part) {
-			if (p1->sign) {
-				result = -1;
-			} else {
-				result = 1;
-			}
 		} else {
-			result = 0;
+			result = ppp_compare_digits (p1->value, p2->value);
+			if (p1->sign) {
+				result = -result;
+			}
 		}
 	}
 	switch (cond) {
@@ -425,8 +438,6 @@ ppp_define_del (const char *name)
 				l->value = NULL;
 			}
 			l->sign = 0;
-			l->int_part = 0;
-			l->dec_part = 0;
 			break;
 		}
 	}
