@@ -1,4 +1,9 @@
 
+2026-12-26  Chulmin Pyo (AI3 Discovery) <63733683+latemonk@users.noreply.github.com>
+
+	* typeck.c (cb_build_cond_default): compare numeric literals by their
+	  value instead of by their data, which has no sign and decimal point
+
 2026-12-14  Simon Sobisch <simonsobisch@gnu.org>
 
 	* tree.c, tree.h, scanner.l (check_lit_length): externalize the function

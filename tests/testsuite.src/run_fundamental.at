@@ -12487,3 +12487,40 @@ AT_CHECK([$COMPILE prog.cob], [0], [], [])
 AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [], [])
 
 AT_CLEANUP
+
+
+AT_SETUP([comparison of numeric literals with sign and scale])
+AT_KEYWORDS([fundamental condition IF constant])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       PROCEDURE DIVISION.
+           IF 195064.8 > 51777.805 DISPLAY "1 OK" ELSE DISPLAY "1 NO".
+           IF 0.5 < 1.5       DISPLAY "2 OK" ELSE DISPLAY "2 NO".
+           IF -5.5 < -0.5     DISPLAY "3 OK" ELSE DISPLAY "3 NO".
+           IF -1.5 < 0.5      DISPLAY "4 OK" ELSE DISPLAY "4 NO".
+           IF 1.5 = 1.50      DISPLAY "5 OK" ELSE DISPLAY "5 NO".
+           IF 1.5 NOT = 15    DISPLAY "6 OK" ELSE DISPLAY "6 NO".
+           IF 1.5 NOT = -1.5  DISPLAY "7 OK" ELSE DISPLAY "7 NO".
+           IF 0.9 >= 0.10     DISPLAY "8 OK" ELSE DISPLAY "8 NO".
+           IF -2 < 1          DISPLAY "9 OK" ELSE DISPLAY "9 NO".
+           IF 2.5 > ZERO      DISPLAY "A OK" ELSE DISPLAY "A NO".
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[1 OK
+2 OK
+3 OK
+4 OK
+5 OK
+6 OK
+7 OK
+8 OK
+9 OK
+A OK
+])
+
+AT_CLEANUP
