@@ -4222,12 +4222,18 @@ cb_field_founder (const struct cb_field * const f)
 /* returns the first field that has an ODO below 'f', if any
    note: per standard there would be only 0 or 1 of those, but mind
    the supported extensions that allow nested ODO as well as
-   the fact that 'f' may have an ODO on its own */
+   the fact that 'f' may have an ODO on its own;
+   returns 'f' itself for the record area of a file with variable-length
+   records, as its size is set by each READ */
 struct cb_field *
 cb_field_variable_size (const struct cb_field *f)
 {
 	struct cb_field		*p;
 	struct cb_field		*fc;
+
+	if (f->flag_variable_record) {
+		return (struct cb_field *)f;
+	}
 
 	for (fc = f->children; fc; fc = fc->sister) {
 		if (fc->flag_picture_l) {
@@ -4979,6 +4985,13 @@ finalize_file (struct cb_file *f, struct cb_field *records)
 						    f->record_max;
 					}
 					f->record = CB_FILE (CB_VALUE (l))->record;
+					/* the size of the shared record area depends on
+					   the file that was last read */
+					if (f->organization == COB_ORG_LINE_SEQUENTIAL
+					 || f->record_min != f->record_max
+					 || f->record_max != f->record->size) {
+						f->record->flag_variable_record = 1;
+					}
 					for (p = records; p; p = p->sister) {
 						p->file = f;
 						p->redefines = f->record;
@@ -5014,6 +5027,9 @@ finalize_file (struct cb_file *f, struct cb_field *records)
 				f->record_max));
 	f->record->sister = records;
 	f->record->count++;
+	if (f->record_min != f->record_max) {
+		f->record->flag_variable_record = 1;
+	}
 	if (f->flag_external) {
 		current_program->flag_has_external = 1;
 		f->record->flag_external = 1;
