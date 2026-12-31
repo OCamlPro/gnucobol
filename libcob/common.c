@@ -434,9 +434,9 @@ static char			runtime_err_str[COB_ERRBUF_SIZE] = { 0 };	/* emergency buffer */
 static int			exit_code = 0;	/* exit code when leaving libcob */
 
 #ifndef COB_WITHOUT_JMP
-/* longjmp buffer used instead of exit() if cob_init_with_return is used */
-static jmp_buf	return_jmp_buf;
-static int		return_jmp_buffer_set = 0;
+/* longjmp target used instead of exit(): the buffer of the innermost active
+   cob_call_with_exception_check, NULL if there is none */
+static jmp_buf	*return_jmp_buf = NULL;
 #endif
 
 #if	defined (HAVE_SIGNAL_H) && defined (HAVE_SIG_ATOMIC_T)
@@ -918,6 +918,11 @@ static void
 cob_terminate_routines (void)
 {
 	if (!cob_initialized || !cobglobptr) {
+		return;
+	}
+	/* already done, module unloading postponed by an active
+	   cob_call_with_exception_check */
+	if (module_unload == COB_REQUESTED) {
 		return;
 	}
 	fflush (COB_STDERR);
@@ -1416,8 +1421,8 @@ exit_handler:
 	}
 	exit_code = sig;
 #ifndef COB_WITHOUT_JMP
-	if (return_jmp_buffer_set) {
-		longjmp (return_jmp_buf, -3);
+	if (return_jmp_buf) {
+		longjmp (*return_jmp_buf, -3);
 	}
 #endif
 	/* if an explicit requested coredump could not
@@ -3447,6 +3452,11 @@ cob_get_pointer (const void *srcptr)
 static void
 call_exit_handlers_and_terminate (void)
 {
+	/* run unit already ended in a nested cob_call_with_exception_check,
+	   module unloading postponed: nothing more to do */
+	if (module_unload == COB_REQUESTED) {
+		return;
+	}
 	if (exit_hdlrs != NULL) {
 		struct exit_handlerlist *h = exit_hdlrs;
 		while (h != NULL) {
@@ -3473,8 +3483,8 @@ cob_stop_run (const int status)
 	call_exit_handlers_and_terminate ();
 	exit_code = status;
 #ifndef COB_WITHOUT_JMP
-	if (return_jmp_buffer_set) {
-		longjmp (return_jmp_buf, 1);
+	if (return_jmp_buf) {
+		longjmp (*return_jmp_buf, 1);
 	}
 #endif
 	exit (status);
@@ -3530,8 +3540,8 @@ cob_hard_failure ()
 	exit_code = -1;
 
 #ifndef COB_WITHOUT_JMP
-	if (return_jmp_buffer_set) {
-		longjmp (return_jmp_buf, -1);
+	if (return_jmp_buf) {
+		longjmp (*return_jmp_buf, -1);
 	}
 #endif
 
@@ -3566,8 +3576,8 @@ cob_hard_failure_internal (const char *prefix)
 	}
 	exit_code = -2;
 #ifndef COB_WITHOUT_JMP
-	if (return_jmp_buffer_set) {
-		longjmp (return_jmp_buf, -2);
+	if (return_jmp_buf) {
+		longjmp (*return_jmp_buf, -2);
 	}
 #endif
 	/* if explicit requested for errors or
@@ -10577,30 +10587,54 @@ cob_common_init (void *setptr)
 #endif
 }
 
+#ifndef COB_WITHOUT_JMP
+/* leaving cob_call_with_exception_check (by a return or a longjmp):
+   the enclosing call, if any, gets the longjmp target back; only the
+   outermost call performs a module unloading postponed by the end of the
+   run unit, the enclosing calls still have active modules */
+static void
+leave_exception_check (jmp_buf *enclosing)
+{
+	return_jmp_buf = enclosing;
+	if (enclosing != NULL) {
+		return;
+	}
+	/* Module unloading has been requested (after being postponed): perform it */
+	if (module_unload == COB_REQUESTED) {
+		cob_exit_call ();
+		cob_exit_common ();
+	}
+	module_unload = COB_IMMEDIATE;
+}
+#endif
+
 /* normal call, but longjmp back on exit (1),
-   errors (-1), hard errors (-2) or signals (-3) */
+   errors (-1), hard errors (-2) or signals (-3);
+   may be nested (a C function called from COBOL may use it again):
+   the innermost active call gets the longjmp */
 int
 cob_call_with_exception_check (const char *name, const int argc, void **argv)
 {
 #ifndef COB_WITHOUT_JMP
-	int ret;
-	return_jmp_buffer_set = 1;
-	ret = setjmp (return_jmp_buf);
+	jmp_buf		env;
+	jmp_buf		*enclosing = return_jmp_buf;
+	int		ret;
+
+	ret = setjmp (env);
 	if (ret) {
-		return_jmp_buffer_set = 0;
-		/* Module unloading has been requested (after being postponed): perform it */
-		if (module_unload == COB_REQUESTED) {
-			cob_exit_call ();
-			cob_exit_common ();
-		}
-		module_unload = COB_IMMEDIATE;
+		leave_exception_check (enclosing);
 		return ret;
 	}
+	return_jmp_buf = &env;
 	/* Set module unloading to be postponed (until longjmp is performed) */
-	module_unload = COB_POSTPONE;
-#endif
+	if (module_unload == COB_IMMEDIATE) {
+		module_unload = COB_POSTPONE;
+	}
 	exit_code = cob_call (name, argc, argv);
-	module_unload = COB_IMMEDIATE;
+	leave_exception_check (enclosing);
+#else
+	exit_code = cob_call (name, argc, argv);
+#endif
 	return 0;
 }
 

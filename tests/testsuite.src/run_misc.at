@@ -5222,6 +5222,330 @@ note: error exit with return code -1 and error "buggy.cob:10: offset of 'VAR' ou
 AT_CLEANUP
 
 
+AT_SETUP([cob_call_with_exception_check: no longjmp after its return])
+AT_KEYWORDS([runmisc cobcall cob_call cob_call_with_exception_check])
+
+# after a normal return of cob_call_with_exception_check, a STOP RUN
+# of a plain cob_call must exit, not jump back into the finished call
+
+AT_DATA([callee.cob], [
+       IDENTIFICATION   DIVISION.
+       PROGRAM-ID.      callee.
+       PROCEDURE        DIVISION.
+           DISPLAY 'CALLEE'
+           GOBACK.
+])
+
+AT_DATA([stopper.cob], [
+       IDENTIFICATION   DIVISION.
+       PROGRAM-ID.      stopper.
+       PROCEDURE        DIVISION.
+           DISPLAY 'STOP WITH 7'
+           STOP RUN RETURNING 7.
+])
+
+AT_DATA([caller.c], [[
+#include <stdio.h>
+#include <libcob.h>
+
+int
+main (int argc, char **argv)
+{
+   int cob_ret;
+
+   cob_init (argc, argv);
+   cob_ret = cob_call_with_exception_check ("callee", 0, NULL);
+   printf ("callee: %d\n", cob_ret);
+   fflush (stdout);
+   /* no exception check: STOP RUN exits */
+   cob_call ("stopper", 0, NULL);
+   printf ("back from stopper\n");
+   return 0;
+}
+]])
+
+AT_CHECK([$COMPILE caller.c], [0], [], [])
+AT_CHECK([$COMPILE_MODULE callee.cob stopper.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./caller], [7],
+[CALLEE
+callee: 0
+STOP WITH 7
+], [])
+
+AT_CLEANUP
+
+
+AT_SETUP([nested cob_call_with_exception_check])
+AT_KEYWORDS([runmisc cobcall cob_call_with_exception_check])
+
+# a C function called from COBOL does its own exception-checked call;
+# STOP RUN and errors go back to the innermost active one, and the
+# outer one is still active after the return of the inner one
+
+AT_DATA([outer.cob], [
+       IDENTIFICATION   DIVISION.
+       PROGRAM-ID.      outer.
+       DATA             DIVISION.
+       LINKAGE          SECTION.
+       01 MODE-X        PIC X.
+       PROCEDURE        DIVISION USING MODE-X.
+           DISPLAY 'OUTER ' MODE-X
+           CALL 'cinner' USING MODE-X
+           DISPLAY 'OUTER STOP WITH 3'
+           STOP RUN RETURNING 3.
+])
+
+AT_DATA([inner.cob], [
+       IDENTIFICATION   DIVISION.
+       PROGRAM-ID.      inner.
+       DATA             DIVISION.
+       LINKAGE          SECTION.
+       01 MODE-X        PIC X.
+       PROCEDURE        DIVISION USING MODE-X.
+           EVALUATE MODE-X
+             WHEN 'S'
+               DISPLAY 'INNER STOP WITH 5'
+               STOP RUN RETURNING 5
+             WHEN 'E'
+               DISPLAY 'INNER ERROR'
+               CALL 'notthere'
+           END-EVALUATE
+           DISPLAY 'INNER GOBACK'
+           GOBACK.
+])
+
+AT_DATA([cinner.c], [[
+#include <stdio.h>
+#include <libcob.h>
+
+COB_EXT_EXPORT int
+cinner (char *mode)
+{
+   void *cob_argv[1];
+   int cob_ret;
+
+   cob_argv[0] = mode;
+   cob_ret = cob_call_with_exception_check ("inner", 1, cob_argv);
+   printf ("inner: %d, exit code %d\n", cob_ret, cob_last_exit_code ());
+   fflush (stdout);
+   if (cob_ret != 0) {
+      /* the run unit has ended: pass it on instead of going back */
+      cob_stop_run (cob_last_exit_code ());
+   }
+   return 0;
+}
+]])
+
+AT_DATA([caller.c], [[
+#include <stdio.h>
+#include <libcob.h>
+
+int
+main (int argc, char **argv)
+{
+   int cob_ret;
+   void *cob_argv[1];
+
+   cob_argv[0] = argv[1];
+   cob_init (0, NULL);
+   cob_ret = cob_call_with_exception_check ("outer", 1, cob_argv);
+   printf ("outer: %d, exit code %d\n", cob_ret, cob_last_exit_code ());
+   fflush (stdout);
+   /* the runtime can be used again */
+   cob_init (0, NULL);
+   cob_argv[0] = "G";
+   cob_ret = cob_call_with_exception_check ("inner", 1, cob_argv);
+   printf ("again: %d\n", cob_ret);
+   cob_tidy ();
+   return 0;
+}
+]])
+
+AT_CHECK([$COMPILE caller.c], [0], [], [])
+AT_CHECK([$COMPILE_MODULE outer.cob inner.cob], [0], [], [])
+AT_CHECK([$COMPILE_MODULE cinner.c], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./caller G], [0],
+[OUTER G
+INNER GOBACK
+inner: 0, exit code 0
+OUTER STOP WITH 3
+outer: 1, exit code 3
+INNER GOBACK
+again: 0
+], [])
+AT_CHECK([$COBCRUN_DIRECT ./caller S], [0],
+[OUTER S
+INNER STOP WITH 5
+inner: 1, exit code 5
+outer: 1, exit code 5
+INNER GOBACK
+again: 0
+], [])
+AT_CHECK([$COBCRUN_DIRECT ./caller E], [0],
+[OUTER E
+INNER ERROR
+inner: -1, exit code -1
+outer: 1, exit code -1
+INNER GOBACK
+again: 0
+],
+[libcob: inner.cob:14: error: module 'notthere' not found
+])
+
+AT_CLEANUP
+
+
+AT_SETUP([nested cob_call_with_exception_check: hard error, signal])
+AT_KEYWORDS([runmisc cobcall cob_call_with_exception_check signal
+cob_hard_failure_internal])
+
+AT_SKIP_IF([test "$HAVE_SIGNAL_H" != "yes"])
+
+# a hard error goes back to the innermost active call, or exits without
+# one; a signal after the end of the run unit in a nested call (module
+# unloading postponed) does not terminate the runtime again and goes
+# back to the outer call, which then unloads the modules
+
+AT_DATA([outer.cob], [
+       IDENTIFICATION   DIVISION.
+       PROGRAM-ID.      outer.
+       DATA             DIVISION.
+       LINKAGE          SECTION.
+       01 MODE-X        PIC X.
+       PROCEDURE        DIVISION USING MODE-X.
+           DISPLAY 'OUTER ' MODE-X
+           CALL 'cinner' USING MODE-X
+           DISPLAY 'OUTER GOBACK'
+           GOBACK.
+])
+
+AT_DATA([inner.cob], [
+       IDENTIFICATION   DIVISION.
+       PROGRAM-ID.      inner.
+       DATA             DIVISION.
+       LINKAGE          SECTION.
+       01 MODE-X        PIC X.
+       PROCEDURE        DIVISION USING MODE-X.
+           EVALUATE MODE-X
+             WHEN 'T'
+               DISPLAY 'INNER STOP WITH 5'
+               STOP RUN RETURNING 5
+             WHEN 'H'
+               DISPLAY 'INNER HARD ERROR'
+               CALL 'chard'
+           END-EVALUATE
+           DISPLAY 'INNER GOBACK'
+           GOBACK.
+])
+
+AT_DATA([chard.c], [[
+#include <libcob.h>
+
+COB_EXT_EXPORT int
+chard (void)
+{
+   cob_hard_failure_internal ("test");
+}
+]])
+
+AT_DATA([cinner.c], [[
+#include <stdio.h>
+#include <signal.h>
+#include <libcob.h>
+
+COB_EXT_EXPORT int
+cinner (char *mode)
+{
+   void *cob_argv[1];
+   int cob_ret;
+
+   cob_argv[0] = mode;
+   cob_ret = cob_call_with_exception_check ("inner", 1, cob_argv);
+   printf ("inner: %d, exit code %d\n", cob_ret, cob_last_exit_code ());
+   fflush (stdout);
+   if (*mode == 'T') {
+      /* the run unit has ended, the modules are still loaded */
+      raise (SIGTERM);
+   } else if (cob_ret != 0) {
+      cob_stop_run (cob_last_exit_code ());
+   }
+   return 0;
+}
+]])
+
+AT_DATA([caller.c], [[
+#include <stdio.h>
+#include <signal.h>
+#include <libcob.h>
+
+int
+main (int argc, char **argv)
+{
+   int cob_ret;
+   void *cob_argv[1];
+
+   cob_argv[0] = argv[1];
+   cob_init (0, NULL);
+   if (*argv[1] == 'P') {
+      /* no exception check: a hard error exits */
+      cob_argv[0] = "H";
+      cob_call ("inner", 1, cob_argv);
+      printf ("back from inner\n");
+      return 0;
+   }
+   cob_ret = cob_call_with_exception_check ("outer", 1, cob_argv);
+   printf ("outer: %d, exit code %s\n", cob_ret,
+      cob_last_exit_code () == SIGTERM ? "SIGTERM" : "other");
+   fflush (stdout);
+   /* the runtime can be used again */
+   cob_init (0, NULL);
+   cob_argv[0] = "G";
+   cob_ret = cob_call_with_exception_check ("inner", 1, cob_argv);
+   printf ("again: %d\n", cob_ret);
+   cob_tidy ();
+   return 0;
+}
+]])
+
+AT_CHECK([$COMPILE caller.c], [0], [], [])
+AT_CHECK([$COMPILE_MODULE outer.cob inner.cob], [0], [], [])
+AT_CHECK([$COMPILE_MODULE cinner.c chard.c], [0], [], [])
+AT_CHECK([ASAN_OPTIONS=detect_leaks=0 \
+          $COBCRUN_DIRECT ./caller H], [0],
+[OUTER H
+INNER HARD ERROR
+inner: -2, exit code -2
+outer: 1, exit code other
+INNER GOBACK
+again: 0
+],
+[
+test: Please report this!
+])
+AT_CHECK([ASAN_OPTIONS=detect_leaks=0 \
+          $COBCRUN_DIRECT ./caller T], [0],
+[OUTER T
+INNER STOP WITH 5
+inner: 1, exit code 5
+outer: -3, exit code SIGTERM
+INNER GOBACK
+again: 0
+],
+[
+inner.cob:11: termination (signal SIGTERM)
+
+])
+AT_CHECK([ASAN_OPTIONS=detect_leaks=0 \
+          $COBCRUN_DIRECT ./caller P], [1],
+[INNER HARD ERROR
+],
+[
+test: Please report this!
+])
+
+AT_CLEANUP
+
+
 AT_SETUP([can reinitialize cleaned up runtime in C])
 AT_KEYWORDS([runmisc cobcall cob_init cob_call cob_tidy])
 
