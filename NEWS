@@ -228,6 +228,14 @@ Open Plans:
 ** a division by zero in a subscript or a reference modification does not
    abort with SIGFPE any more, but raises EC-SIZE-ZERO-DIVIDE
 
+** a DISPLAY to a device that ends an exception phrase of another statement no
+   longer takes the other exception phrase of that statement: in
+   CALL "PGM" ON EXCEPTION DISPLAY "x" NOT ON EXCEPTION ... END-CALL, the
+   NOT ON EXCEPTION phrase now belongs to the CALL, it was never executed
+   after a successful CALL and executed together with ON EXCEPTION when the
+   program was not found; the same for ACCEPT, XML PARSE and the other
+   statements with exception phrases; programs must be recompiled
+
 * Changes to the COBOL compiler (cobc) options:
 
 ** New option --copy COPYBOOK to load copybooks before parsing files. This

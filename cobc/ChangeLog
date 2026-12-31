@@ -1,4 +1,16 @@
 
+2026-12-31  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
+
+	* parser.y (check_device_display, set_device_display_with_phrase,
+	  end_device_display_with_phrase, take_phrase_from_device_display): new
+	  functions; a device DISPLAY that ends an exception phrase of another
+	  statement (CALL, ACCEPT, XML PARSE, another DISPLAY...) no longer takes
+	  the other exception phrase of that statement, as in
+	  CALL "PGM" ON EXCEPTION DISPLAY "x" NOT ON EXCEPTION ... END-CALL
+	* parser.y (_common_display_exception_phrases, _end_display,
+	  call_exception_phrases, _accept_exception_phrases,
+	  _common_exception_phrases): use them
+
 2026-12-12  David Declerck <david.declerck@ocamlpro.com>
 
 	* cobc.c (cobc_xref_set_receiving): skip targets not
