@@ -103,13 +103,14 @@ jobs:
                        --with-iconv --with-libiconv-prefix="$HOMEBREW_ROOT/libiconv" \
                        BDB_CFLAGS="-I$HOMEBREW_ROOT/berkeley-db@5/include" \
                        BDB_LIBS="-L$HOMEBREW_ROOT/berkeley-db@5/lib -ldb"
+          cp config.log ../config-${{ matrix.isam }}.log
 
       - name: Upload config.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: config-${{ matrix.isam }}.log
-          path: _build/config.log
+          path: config-${{ matrix.isam }}.log
+          archive: false
 
       - name: Build GnuCOBOL
         run: make -C _build --jobs=$((${NPROC}+1))
@@ -119,13 +120,13 @@ jobs:
       - name: Install GnuCOBOL
         run: |
           sudo make -C _build install
-          find /opt/cobol > _build/install.log
+          find /opt/cobol > install-${{ matrix.isam }}.log
 
       - name: Upload install.log
         uses: actions/upload-artifact@v7
         with:
-          name: install-${{ matrix.isam }}.log
-          path: _build/install.log
+          path: install-${{ matrix.isam }}.log
+          archive: false
 
       - name: Adjust testsuite
         run: |
@@ -158,13 +159,14 @@ jobs:
         run: |
           make -C _build check TESTSUITEFLAGS="--jobs=$((${NPROC}+1))" || \
           make -C _build check TESTSUITEFLAGS="--recheck --verbose"
+          cp _build/tests/testsuite.log 
 
       - name: Upload testsuite.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: testsuite-${{ matrix.isam }}.log
-          path: _build/tests/testsuite.log
+          path: testsuite-${{ matrix.isam }}.log
+          archive: false
 
       - name: Cache newcob.val
         uses: actions/cache@v6
