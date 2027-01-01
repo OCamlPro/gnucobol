@@ -124,7 +124,7 @@ jobs:
           release: false
           update: true
           msystem: ${{ matrix.sys }}
-          install: make
+          install: make sed diffutils
                    mingw-w64-${{ matrix.env }}-cc
                    mingw-w64-${{ matrix.env }}-gmp
 
