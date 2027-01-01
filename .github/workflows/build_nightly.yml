@@ -871,6 +871,8 @@ jobs:
 
       - name: Build GnuCOBOL
         run: |
+          rem To test compatibility with old bison (2.4.2) and flex (2.5.35) versions
+          %MSYS_BASH% -lc "touch cobc/*.l cobc/*.y"
           %MSYS_BASH% -lc "make -C _build --jobs=$(($(nproc)+1))"
 
       - name: Cache newcob.val
