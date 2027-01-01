@@ -109,12 +109,13 @@ jobs:
             echo CFGOPT="--with-pkgversion=GnuCOBOL-CI-MSYS2-Debug --enable-debug --enable-cobc-internal-checks --enable-hardening" >> $env:GITHUB_ENV
           }
           # Common options (dependencies)
-          echo CFGOPT="$env:CFGOPT --with-math=gmp --with-curses=ncursesw --with-xml2" >> $env:GITHUB_ENV
-          # Conditional inclusion of --with-db (MSYS2 does not provide 32bit builds for BDB any more)
-          if ("${{ matrix.sys }}" -ne "mingw32") {
-            echo CFGOPT="$env:CFGOPT --with-db --with-json=json-c" >> $env:GITHUB_ENV
+          echo CFGOPT="$env:CFGOPT --with-math=gmp" >> $env:GITHUB_ENV
+          # Conditional inclusion of many packages as upstream MSYS2 removes builds for deprecated mingw
+          # Note: we may switch to local building for at least some of them (or alternative packages)
+          if ("${{ matrix.sys }}" -notlike "mingw*") {
+            echo CFGOPT="$env:CFGOPT --with-curses=ncursesw --with-xml2 --with-db --with-json=json-c" >> $env:GITHUB_ENV
           } else {
-            echo CFGOPT="$env:CFGOPT --without-db --without-xml2 --with-json=local" >> $env:GITHUB_ENV
+            echo CFGOPT="$env:CFGOPT --without-curses --without-xml2 --without-db --with-json=local" >> $env:GITHUB_ENV
           }
 
       - name: Install packages
@@ -123,23 +124,23 @@ jobs:
           release: false
           update: true
           msystem: ${{ matrix.sys }}
-          install: autoconf automake make libtool flex bison
+          install: make
                    mingw-w64-${{ matrix.env }}-cc
                    mingw-w64-${{ matrix.env }}-gmp
-                   mingw-w64-${{ matrix.env }}-ncurses
 
       - name: Install BDB, JSON-C and LibXML packages
-        if: ${{ matrix.sys != 'mingw32' }}  # MSYS2 does not provide 32-bit builds for these any more
+        if: ${{ !startsWith(matrix.sys, 'mingw') }}  # MSYS2 does not provide builds for these any more
         uses: msys2/setup-msys2@v2
         with:
           release: false
           msystem: ${{ matrix.sys }}
-          install: mingw-w64-${{ matrix.env }}-db
+          install: mingw-w64-${{ matrix.env }}-ncurses
+                   mingw-w64-${{ matrix.env }}-db
                    mingw-w64-${{ matrix.env }}-json-c
                    mingw-w64-${{ matrix.env }}-libxml2
 
       - name: Download cJSON
-        if: ${{ matrix.sys == 'mingw32' }}  # MSYS2 32-bit : use cJSON instead of JSON-C
+        if: ${{ startsWith(matrix.sys, 'mingw') }} # MSYS2 mingw : use cJSON instead of JSON-C
         shell: cmd
         run: curl -LO %CJSON_URL%/cJSON.{c,h} --output-dir libcob
 
