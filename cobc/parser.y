@@ -2351,6 +2351,95 @@ error_if_different_display_type (struct cb_list *l, cb_tree local_upon_value,
 	display_type = MIXED_DISPLAY;
 }
 
+/* Exception phrases of a device DISPLAY
+   A device DISPLAY has no exception phrase in the standard (ISO 1989:2023,
+   14.9.11.2, format 1); as we accept them for every DISPLAY, the DISPLAY
+   that ends a phrase of another statement takes the other phrase of that
+   statement, as in
+
+	CALL "PGM" ON EXCEPTION DISPLAY "x" NOT ON EXCEPTION ... END-CALL
+
+   That phrase belongs to the CALL (14.5.3.3); the grammar cannot tell a
+   device DISPLAY from a screen one, so the phrase is moved back to the
+   statement after both are parsed. */
+
+/* the last device DISPLAY whose exception phrases have been read, not ended
+   by END-DISPLAY, with one phrase only: it may give it to the statement
+   around it */
+static struct cb_statement	*device_display_with_phrase = NULL;
+
+/* before the exception phrases of a DISPLAY: non-NULL if it is a device
+   DISPLAY; a DISPLAY UPON a mnemonic of ENVIRONMENT-NAME... (option
+   command-line-environment-mnemonics), as X/Open's, keeps the phrases, as
+   DISPLAY UPON ENVIRONMENT-NAME: UPON is a reference there */
+static cb_tree
+check_device_display (void)
+{
+	if (display_type == DEVICE_DISPLAY
+	 && !(upon_value && CB_REFERENCE_P (upon_value))) {
+		return cb_int1;
+	}
+	return NULL;
+}
+
+/* after the exception phrases of the DISPLAY current_statement */
+static void
+set_device_display_with_phrase (cb_tree is_device_display)
+{
+	if (is_device_display
+	 && current_statement
+	 && (current_statement->ex_handler == NULL)
+	 != (current_statement->not_ex_handler == NULL)) {
+		device_display_with_phrase = current_statement;
+	} else {
+		device_display_with_phrase = NULL;
+	}
+}
+
+/* the DISPLAY current_statement is ended by END-DISPLAY */
+static void
+end_device_display_with_phrase (void)
+{
+	if (device_display_with_phrase == current_statement) {
+		device_display_with_phrase = NULL;
+	}
+}
+
+/* a statement has the exception phrase LIST and not the other one (*OTHER,
+   NOT ON EXCEPTION if OTHER_IS_NOT); if the last statement of LIST is a
+   device DISPLAY that took that other phrase, move it to *OTHER;
+   returns 1 if moved */
+static int
+take_phrase_from_device_display (cb_tree list, cb_tree *other,
+				 const int other_is_not)
+{
+	struct cb_statement	*d = device_display_with_phrase;
+	cb_tree			l;
+	cb_tree			last = NULL;
+	cb_tree			*phrase;
+
+	device_display_with_phrase = NULL;
+	if (d == NULL || *other != NULL || list == NULL || !CB_LIST_P (list)) {
+		return 0;
+	}
+	for (l = list; l; l = CB_CHAIN (l)) {
+		if (CB_VALUE (l) && CB_STATEMENT_P (CB_VALUE (l))) {
+			last = CB_VALUE (l);
+		}
+	}
+	if (last != CB_TREE (d)) {
+		return 0;
+	}
+	phrase = other_is_not ? &d->not_ex_handler : &d->ex_handler;
+	if (*phrase == NULL) {
+		return 0;
+	}
+	*other = *phrase;
+	*phrase = NULL;
+	d->handler_type = NO_HANDLER;
+	return 1;
+}
+
 static void
 error_if_not_usage_display_or_nonnumeric_lit (cb_tree x)
 {
@@ -13458,10 +13547,12 @@ call_exception_phrases:
   }
 | call_on_exception _call_not_on_exception
   {
+	(void) take_phrase_from_device_display ($1, &$2, 1);
 	$$ = CB_BUILD_PAIR ($1, $2);
   }
 | call_not_on_exception _call_on_exception
   {
+	(void) take_phrase_from_device_display ($1, &$2, 0);
 	if ($2) {
 		cb_verify (cb_not_exception_before_exception,
 			_("NOT EXCEPTION before EXCEPTION"));
@@ -13883,8 +13974,12 @@ display_body_with_exception_phrases:
 _common_display_exception_phrases:
   {
 	__CS_LEAVE (CB_CS_DISPLAY);
+	$$ = check_device_display ();
   }
   _common_exception_phrases
+  {
+	set_device_display_with_phrase ($1);
+  }
 ;
 
 display_body_without_exception_phrases:
@@ -14500,6 +14595,7 @@ _end_display:
   }
 | END_DISPLAY
   {
+	end_device_display_with_phrase ();
 	check_non_area_a_of ("END-DISPLAY");
 	TERMINATOR_CLEAR ($-2, DISPLAY);
   }
@@ -18687,8 +18783,17 @@ schema_file_or_record_name:
 _accept_exception_phrases:
   %prec SHIFT_PREFER
 | accp_on_exception _accp_not_on_exception
+  {
+	(void) take_phrase_from_device_display (current_statement->ex_handler,
+		&current_statement->not_ex_handler, 1);
+  }
 | accp_not_on_exception _accp_on_exception
   {
+	if (take_phrase_from_device_display (current_statement->not_ex_handler,
+		&current_statement->ex_handler, 0)) {
+		/* ON EXCEPTION taken from the DISPLAY */
+		$2 = cb_int1;
+	}
 	if ($2) {
 		cb_verify (cb_not_exception_before_exception,
 			_("NOT EXCEPTION before EXCEPTION"));
@@ -18750,8 +18855,17 @@ not_escape_or_not_exception:
 _common_exception_phrases:
   %prec SHIFT_PREFER
 | common_on_exception _common_not_on_exception
+  {
+	(void) take_phrase_from_device_display (current_statement->ex_handler,
+		&current_statement->not_ex_handler, 1);
+  }
 | common_not_on_exception _common_on_exception
   {
+	if (take_phrase_from_device_display (current_statement->not_ex_handler,
+		&current_statement->ex_handler, 0)) {
+		/* ON EXCEPTION taken from the DISPLAY */
+		$2 = cb_int1;
+	}
 	if ($2) {
 		cb_verify (cb_not_exception_before_exception,
 			_("NOT EXCEPTION before EXCEPTION"));
