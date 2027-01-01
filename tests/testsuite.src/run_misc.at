@@ -1651,6 +1651,283 @@ AT_CHECK([$COBCRUN_DIRECT ./caller], [1], [],
 AT_CLEANUP
 
 
+AT_SETUP([CALL NOT ON EXCEPTION after a DISPLAY])
+AT_KEYWORDS([runmisc CALL DISPLAY exceptions])
+
+# a device DISPLAY, last statement of a phrase of CALL, must not take
+# the other exception phrase of the CALL
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 W-PGM PIC X(8).
+       PROCEDURE DIVISION.
+           CALL "SUBPGM"
+               ON EXCEPTION DISPLAY "1 EXCEPTION"
+               NOT ON EXCEPTION DISPLAY "1 NOT EXCEPTION"
+           END-CALL
+           MOVE "SUBPGM" TO W-PGM
+           CALL W-PGM
+               ON EXCEPTION DISPLAY "2 EXCEPTION"
+               NOT ON EXCEPTION DISPLAY "2 NOT EXCEPTION"
+           END-CALL
+           MOVE "NOSUCHPG" TO W-PGM
+           CALL W-PGM
+               ON EXCEPTION DISPLAY "3 EXCEPTION"
+               NOT ON EXCEPTION DISPLAY "3 NOT EXCEPTION"
+           END-CALL
+           CALL W-PGM
+               NOT ON EXCEPTION DISPLAY "4 NOT EXCEPTION"
+               ON EXCEPTION DISPLAY "4 EXCEPTION"
+           END-CALL
+           IF W-PGM NOT = SPACES
+              CALL "SUBPGM"
+                  ON EXCEPTION DISPLAY "6 EXCEPTION"
+                  NOT ON EXCEPTION DISPLAY "6 NOT EXCEPTION"
+           ELSE
+              DISPLAY "6 ELSE"
+           END-IF
+           CALL "SUBPGM"
+               ON EXCEPTION
+                  CALL W-PGM
+                      ON EXCEPTION DISPLAY "7 INNER EXCEPTION"
+                      NOT ON EXCEPTION DISPLAY "7 INNER NOT"
+                  END-CALL
+                  DISPLAY "7 EXCEPTION"
+               NOT ON EXCEPTION DISPLAY "7 NOT EXCEPTION"
+           END-CALL
+           DISPLAY "END".
+           STOP RUN.
+       END PROGRAM prog.
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. SUBPGM.
+       PROCEDURE DIVISION.
+           DISPLAY "SUBPGM"
+           GOBACK.
+       END PROGRAM SUBPGM.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[SUBPGM
+1 NOT EXCEPTION
+SUBPGM
+2 NOT EXCEPTION
+3 EXCEPTION
+4 EXCEPTION
+SUBPGM
+6 NOT EXCEPTION
+SUBPGM
+7 NOT EXCEPTION
+END
+], [])
+AT_CHECK([$COMPILE -std=ibm -o prog_ibm prog.cob], [0], [],
+[prog.cob:25: warning: NOT EXCEPTION before EXCEPTION used
+])
+AT_CHECK([$COBCRUN_DIRECT ./prog_ibm], [0],
+[SUBPGM
+1 NOT EXCEPTION
+SUBPGM
+2 NOT EXCEPTION
+3 EXCEPTION
+4 EXCEPTION
+SUBPGM
+6 NOT EXCEPTION
+SUBPGM
+7 NOT EXCEPTION
+END
+], [])
+AT_CHECK([$COMPILE -std=mf -o prog_mf prog.cob], [0], [],
+[prog.cob:25: warning: NOT EXCEPTION before EXCEPTION used
+])
+AT_CHECK([$COBCRUN_DIRECT ./prog_mf], [0],
+[SUBPGM
+1 NOT EXCEPTION
+SUBPGM
+2 NOT EXCEPTION
+3 EXCEPTION
+4 EXCEPTION
+SUBPGM
+6 NOT EXCEPTION
+SUBPGM
+7 NOT EXCEPTION
+END
+], [])
+
+AT_CLEANUP
+
+
+AT_SETUP([CALL of a module, NOT ON EXCEPTION after a DISPLAY])
+AT_KEYWORDS([runmisc CALL DISPLAY exceptions])
+
+AT_DATA([caller.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. caller.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 W-PGM PIC X(8) VALUE "callee".
+       PROCEDURE DIVISION.
+           CALL "callee"
+               ON EXCEPTION DISPLAY "1 EXCEPTION"
+               NOT ON EXCEPTION DISPLAY "1 NOT EXCEPTION"
+           END-CALL
+           CALL W-PGM
+               ON EXCEPTION DISPLAY "2 EXCEPTION"
+               NOT ON EXCEPTION DISPLAY "2 NOT EXCEPTION"
+           END-CALL
+           DISPLAY "END".
+           STOP RUN.
+])
+
+AT_DATA([callee.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. callee.
+       PROCEDURE DIVISION.
+           DISPLAY "callee"
+           GOBACK.
+])
+
+AT_CHECK([$COMPILE caller.cob], [0], [], [])
+AT_CHECK([$COMPILE_MODULE callee.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./caller], [0],
+[callee
+1 NOT EXCEPTION
+callee
+2 NOT EXCEPTION
+END
+], [])
+
+AT_CLEANUP
+
+
+AT_SETUP([exception phrases that stay with the DISPLAY])
+AT_KEYWORDS([runmisc CALL DISPLAY exceptions])
+
+# a screen DISPLAY takes the phrase (it is never run here); so do a DISPLAY
+# ended by END-DISPLAY, and a DISPLAY that is not in a phrase of CALL
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 N PIC 9 VALUE 0.
+       PROCEDURE DIVISION.
+           CALL "SUBPGM"
+               ON EXCEPTION DISPLAY "1 EXCEPTION" AT LINE 1 COLUMN 1
+               NOT ON EXCEPTION DISPLAY "1 WRONG"
+           END-CALL
+           CALL "SUBPGM"
+               ON EXCEPTION DISPLAY "2 EXCEPTION" UPON CRT
+               NOT ON EXCEPTION DISPLAY "2 WRONG"
+           END-CALL
+           CALL "SUBPGM"
+               ON EXCEPTION DISPLAY "3 EXCEPTION"
+               NOT ON EXCEPTION MOVE 3 TO N
+               END-DISPLAY
+           END-CALL
+           IF N = 3
+              DISPLAY "3 WRONG"
+           END-IF
+           DISPLAY "4 DISPLAY"
+               NOT ON EXCEPTION DISPLAY "4 NOT EXCEPTION"
+           END-DISPLAY
+           IF N = 0
+              DISPLAY "5 DISPLAY"
+                  NOT ON EXCEPTION DISPLAY "5 NOT EXCEPTION"
+           END-IF
+           DISPLAY "END".
+           STOP RUN.
+       END PROGRAM prog.
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. SUBPGM.
+       PROCEDURE DIVISION.
+           DISPLAY "SUBPGM"
+           GOBACK.
+       END PROGRAM SUBPGM.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0],
+[SUBPGM
+SUBPGM
+SUBPGM
+4 DISPLAY
+4 NOT EXCEPTION
+5 DISPLAY
+5 NOT EXCEPTION
+END
+], [])
+
+AT_CLEANUP
+
+
+AT_SETUP([ACCEPT NOT ON EXCEPTION after a DISPLAY])
+AT_KEYWORDS([runmisc ACCEPT DISPLAY exceptions])
+
+# in the ON EXCEPTION phrase of an ACCEPT, NOT ON EXCEPTION is that of a
+# CALL before it (4), and that of the ACCEPT after a MOVE (5) or after a
+# DISPLAY UPON SYSERR (6, 7); after the DISPLAY that ends the ON EXCEPTION
+# phrase of a DISPLAY UPON SYSERR, it is that of the first DISPLAY (3)
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 V PIC X(3).
+       PROCEDURE DIVISION.
+           ACCEPT V FROM ENVIRONMENT "TEST_ENV_UNSET"
+               ON EXCEPTION DISPLAY "1 EXCEPTION"
+               NOT ON EXCEPTION DISPLAY "1 NOT EXCEPTION"
+           END-ACCEPT
+           ACCEPT V FROM ENVIRONMENT "TEST_ENV_SET"
+               ON EXCEPTION DISPLAY "2 EXCEPTION"
+               NOT ON EXCEPTION DISPLAY "2 NOT EXCEPTION " V
+           END-ACCEPT
+           ACCEPT V FROM ENVIRONMENT "TEST_ENV_UNSET"
+               ON EXCEPTION
+                   CALL "CBL_TOUPPER" USING V BY VALUE 3
+                       NOT ON EXCEPTION DISPLAY "4 CALL NOT EXCEPTION"
+           END-ACCEPT
+           ACCEPT V FROM ENVIRONMENT "TEST_ENV_UNSET"
+               ON EXCEPTION
+                   MOVE "MOV" TO V
+               NOT ON EXCEPTION DISPLAY "5 WRONG"
+           END-ACCEPT
+           ACCEPT V FROM ENVIRONMENT "TEST_ENV_UNSET"
+               ON EXCEPTION
+                   DISPLAY "6 EXCEPTION" UPON SYSERR
+                       NOT ON EXCEPTION DISPLAY "6 WRONG"
+           END-ACCEPT
+           ACCEPT V FROM ENVIRONMENT "TEST_ENV_SET"
+               ON EXCEPTION
+                   DISPLAY "7 WRONG" UPON SYSERR
+                       NOT ON EXCEPTION DISPLAY "7 NOT EXCEPTION"
+           END-ACCEPT
+           DISPLAY "3 DISPLAY" UPON SYSERR
+               ON EXCEPTION DISPLAY "3 EXCEPTION"
+               NOT ON EXCEPTION DISPLAY "3 NOT EXCEPTION".
+           DISPLAY "END".
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE prog.cob], [0], [], [])
+AT_CHECK([TEST_ENV_SET=yes $COBCRUN_DIRECT ./prog], [0],
+[1 EXCEPTION
+2 NOT EXCEPTION yes
+4 CALL NOT EXCEPTION
+7 NOT EXCEPTION
+3 NOT EXCEPTION
+END
+], [6 EXCEPTION
+3 DISPLAY
+])
+
+AT_CLEANUP
+
+
 AT_SETUP([Multiple calls of INITIAL program])
 AT_KEYWORDS([runmisc CALL])
 
