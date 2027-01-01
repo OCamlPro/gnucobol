@@ -50,13 +50,14 @@ jobs:
           # without any optional packages as one-time build speeding up this part
           ../configure --without-curses --without-db --without-xml2 --without-json \
                        --without-iconv --disable-dependency-tracking
+          cp config.log ../config-dist.log
 
       - name: Upload config.log
         uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: config-dist.log
-          path: _build/config.log
+          path: config-dist.log
+          archive: false
 
       - name: Build GnuCOBOL source distribution
         shell: msys2 {0}
@@ -90,7 +91,7 @@ jobs:
     steps:
 
       - name: Get CI dist tarball
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: gnucobol-ci source distribution msys2
 
@@ -155,13 +156,14 @@ jobs:
           # this no longer seems necessary today
           # PATH="$PATH:/c/Program Files/Git/usr/bin"
           ../configure $CFGOPT
+          cp config.log ../config-${{ matrix.sys }}-${{ matrix.target }}.log
 
       - name: Upload config.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: config-${{ matrix.sys }}-${{ matrix.target }}.log
-          path: _build/config.log
+          path: config-${{ matrix.sys }}-${{ matrix.target }}.log
+          archive: false
 
       - name: Build GnuCOBOL
         shell: msys2 {0}
@@ -207,13 +209,15 @@ jobs:
           # and the later only with 2 jobs
           make -C _build check TESTSUITEFLAGS="--jobs=2" || \
           make -C _build check TESTSUITEFLAGS="--recheck --verbose"
+          cp _build/tests/testsuite.log \
+             testsuite-${{ matrix.sys }}-${{ matrix.target }}.log
 
       - name: Upload testsuite.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: testsuite-${{ matrix.sys }}-${{ matrix.target }}.log
-          path: _build/tests/testsuite.log
+          path: testsuite-${{ matrix.sys }}-${{ matrix.target }}.log
+          archive: false
 
       - name: Package GnuCOBOL MinGW nightly
         shell: msys2 {0}

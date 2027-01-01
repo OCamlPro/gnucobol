@@ -199,14 +199,15 @@ jobs:
           cd tests
           rem Instruct the MSYS2 shell to preserve the current PATH
           set MSYS2_PATH_TYPE=inherit
-          C:\shells\msys2bash.cmd -c "./testsuite --jobs=4 || ./testsuite --recheck --verbose"
+          C:\shells\msys2bash.cmd -c "(./testsuite --jobs=4 || ./testsuite --recheck --verbose); cp testsuite.log ../testsuite-${{ matrix.arch }}-${{ matrix.target }}.log"
+          rem Note: any command after msys2bash is not executed
 
       - name: Upload testsuite.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: testsuite-${{ matrix.arch }}-${{ matrix.target }}.log
-          path: tests/testsuite.log
+          path: testsuite-${{ matrix.arch }}-${{ matrix.target }}.log
+          archive: false
 
       - name: Package GnuCOBOL and dependencies
         run: |
@@ -219,6 +220,7 @@ jobs:
           rem Needed until gcvsvars.cmd is updated
           call "%VCVARS%"
           cmd /C .\build_windows\makedist.cmd ${{ matrix.target }} <NUL
+          for %%F in (build_windows\GnuCOBOL_*.7z) do copy "%%F" "GnuCOBOL-${{ matrix.arch }}-${{ matrix.target }}.7z"
 
       - name: Upload dependencies
         uses: actions/upload-artifact@v7
@@ -230,6 +232,6 @@ jobs:
       - name: Upload distribution
         uses: actions/upload-artifact@v7
         with:
-          name: GnuCOBOL-${{ matrix.arch }}-${{ matrix.target }}.7z
-          path: build_windows/GnuCOBOL_*.7z
+          path: GnuCOBOL-${{ matrix.arch }}-${{ matrix.target }}.7z
           if-no-files-found: error
+          archive: false
