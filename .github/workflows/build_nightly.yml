@@ -129,7 +129,7 @@ jobs:
                          TESTSUITEFLAGS="--jobs=$(($(nproc)+1))" || \
           make -C _build/gnucobol-$VERSION/_build/sub/tests check   \
                          TESTSUITEFLAGS="--recheck --verbose"
-          cp gnucobol-${{ env.VERSION }}/_build/sub/tests/testsuite.log \
+          cp _build/gnucobol-${{ env.VERSION }}/_build/sub/tests/testsuite.log \
              testsuite-${{ github.job }}-${{ matrix.isam }}.log
           make -C _build --jobs=$(($(nproc)+1)) dist DIST_TARGETS="dist-gzip distwin-zip"
           make -C _build --jobs=$(($(nproc)+1)) distbin DISTBIN_TARGETS="distbin-xz"

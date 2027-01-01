@@ -159,7 +159,7 @@ jobs:
         run: |
           make -C _build check TESTSUITEFLAGS="--jobs=$((${NPROC}+1))" || \
           make -C _build check TESTSUITEFLAGS="--recheck --verbose"
-          cp _build/tests/testsuite.log 
+          cp _build/tests/testsuite.log testsuite-${{ matrix.isam }}.log
 
       - name: Upload testsuite.log
         if: ${{ !cancelled() }}

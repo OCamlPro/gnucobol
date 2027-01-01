@@ -220,7 +220,7 @@ jobs:
           rem Needed until gcvsvars.cmd is updated
           call "%VCVARS%"
           cmd /C .\build_windows\makedist.cmd ${{ matrix.target }} <NUL
-          copy build_windows/GnuCOBOL_*.7z GnuCOBOL-${{ matrix.arch }}-${{ matrix.target }}.7z
+          for %%F in (build_windows\GnuCOBOL_*.7z) do copy "%%F" "GnuCOBOL-${{ matrix.arch }}-${{ matrix.target }}.7z"
 
       - name: Upload dependencies
         uses: actions/upload-artifact@v7
