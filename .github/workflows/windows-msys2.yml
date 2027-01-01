@@ -124,6 +124,7 @@ jobs:
           release: false
           update: true
           msystem: ${{ matrix.sys }}
+          suppress-deprecation-warnings: msystem-mingw32 msystem-mingw64
           install: make sed diffutils perl
                    mingw-w64-${{ matrix.env }}-cc
                    mingw-w64-${{ matrix.env }}-gmp
@@ -134,6 +135,7 @@ jobs:
         with:
           release: false
           msystem: ${{ matrix.sys }}
+          suppress-deprecation-warnings: msystem-mingw32 msystem-mingw64
           install: mingw-w64-${{ matrix.env }}-ncurses
                    mingw-w64-${{ matrix.env }}-db
                    mingw-w64-${{ matrix.env }}-json-c
