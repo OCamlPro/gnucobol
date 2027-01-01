@@ -94,7 +94,7 @@ jobs:
       - name: Configure GnuCOBOL
         run: |
           mkdir _build && cd _build
-          ../configure --prefix=/opt/cobol/gnucobol \
+          ../configure --prefix=/opt/gnucobol \
                        --with-${{ matrix.isam }} \
                        --enable-cobc-internal-checks \
                        --enable-hardening \
@@ -120,7 +120,19 @@ jobs:
       - name: Install GnuCOBOL
         run: |
           sudo make -C _build install
-          find /opt/cobol > install-${{ matrix.isam }}.log
+          find /opt/gnucobol > install-${{ matrix.isam }}.log
+
+      - name: Prepare test binaries
+        if: ${{ matrix.isam == 'vbisam' }}
+        run: |
+          sudo tar -cJf gnucobol-vbisam.tar.xz -C /opt gnucobol vbisam
+
+      - name: Upload test binaries
+        if: ${{ matrix.isam == 'vbisam' }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: gnucobol-vbisam.tar.xz
+          archive: false
 
       - name: Upload install.log
         uses: actions/upload-artifact@v7
