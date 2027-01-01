@@ -9,7 +9,7 @@ on:
 env:
   GC_VERSION: GnuCOBOL 3.3-dev
 
-  FLEXBISON: https://github.com/lexxmark/winflexbison/releases/download/v2.5.25/win_flex_bison-2.5.25.zip
+  FLEXBISON_VERSION: 2.5.26
 
   VCPKG_ROOT: C:\vcpkg
   VCPKGS: mpir pdcurses berkeleydb libxml2 cjson
@@ -101,21 +101,22 @@ jobs:
         uses: actions/cache/restore@v6
         id: restore-flexbison
         with:
-          key: cache-flexbison-${{ matrix.arch }}-${{ matrix.target }}
+          key: cache-flexbison-${{ env.FLEXBISON_VERSION }}
           path: flexbison
 
       - name: Install WinFlexBison
         if: steps.restore-flexbison.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri $env:FLEXBISON -OutFile flexbison.zip
+          $url = "https://github.com/lexxmark/winflexbison/releases/download/v$env:FLEXBISON_VERSION/win_flex_bison-$env:FLEXBISON_VERSION.zip"
+          Invoke-WebRequest -Uri $url -OutFile flexbison.zip
           Expand-Archive flexbison.zip -DestinationPath flexbison
 
       - name: Save WinFlexBison cache
         if: steps.restore-flexbison.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          key: cache-flexbison-${{ matrix.arch }}-${{ matrix.target }}
+          key: cache-flexbison-${{ env.FLEXBISON_VERSION }}
           path: flexbison
 
       - name: Configure GnuCOBOL
