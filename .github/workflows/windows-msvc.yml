@@ -199,8 +199,8 @@ jobs:
           cd tests
           rem Instruct the MSYS2 shell to preserve the current PATH
           set MSYS2_PATH_TYPE=inherit
-          C:\shells\msys2bash.cmd -c "./testsuite --jobs=4 || ./testsuite --recheck --verbose"
-          copy testsuite.log ../testsuite-${{ matrix.arch }}-${{ matrix.target }}.log
+          C:\shells\msys2bash.cmd -c "(./testsuite --jobs=4 || ./testsuite --recheck --verbose); cp testsuite.log ../testsuite-${{ matrix.arch }}-${{ matrix.target }}.log"
+          rem Note: any command after msys2bash is not executed
 
       - name: Upload testsuite.log
         if: ${{ !cancelled() }}

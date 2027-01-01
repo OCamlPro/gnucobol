@@ -125,7 +125,7 @@ jobs:
       - name: Prepare test binaries
         if: ${{ matrix.isam == 'vbisam' }}
         run: |
-          sudo tar -cJf gnucobol-vbisam.tar.xz -C /opt gnucobol vbisam
+          tar -cJf gnucobol-vbisam.tar.xz -C / opt/gnucobol opt/vbisam
 
       - name: Upload test binaries
         if: ${{ matrix.isam == 'vbisam' }}

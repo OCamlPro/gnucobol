@@ -122,24 +122,29 @@ jobs:
                    AT_SKIP_IF(\[true\])' run_file.at
 
       # Note1: distcheck also creates the dist tarball
-      # Note2: gnucobol-VERSION removed on success
+      # Note2: anything inside the self-contained distcheck target
+      #        cannot be tackled in the script, we may use a workaround by adding
+      #        code to tests/Makefile.am (installcheck-local) to do things like
+      #        rerunning if failed and/or copy testsuite.log somewhere;
+      #        or - cleaner - checking a variable only in set in the distcheck case
+      #        to do that in the (check-local) target
       - name: Build distribution archive & run tests
         run: |
-          make -C _build distcheck --jobs=$(($(nproc)+1))           \
-                         TESTSUITEFLAGS="--jobs=$(($(nproc)+1))" || \
-          make -C _build/gnucobol-$VERSION/_build/sub/tests check   \
-                         TESTSUITEFLAGS="--recheck --verbose"
-          cp _build/gnucobol-${{ env.VERSION }}/_build/sub/tests/testsuite.log \
-             testsuite-${{ github.job }}-${{ matrix.isam }}.log
+          make -C _build distcheck --jobs=$(($(nproc)+1))       \
+                         TESTSUITEFLAGS="--jobs=$(($(nproc)+1))"
+          # cp _build/gnucobol-${{ env.VERSION }}/_build/sub/tests/testsuite.log \
+          #   testsuite-${{ github.job }}-${{ matrix.isam }}.log
           make -C _build --jobs=$(($(nproc)+1)) dist DIST_TARGETS="dist-gzip distwin-zip"
           make -C _build --jobs=$(($(nproc)+1)) distbin DISTBIN_TARGETS="distbin-xz"
 
-      - name: Upload testsuite.log
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: testsuite-${{ github.job }}-${{ matrix.isam }}.log
-          archive: false
+      # as noted above: would need adjustment in tests/Makefile.am... or an extra-run
+      # only done if the tests fail
+      #- name: Upload testsuite.log
+      #  if: ${{ !cancelled() }}
+      #  uses: actions/upload-artifact@v7
+      #  with:
+      #    name: testsuite-${{ github.job }}-${{ matrix.isam }}.log
+      #    archive: false
 
       - name: Upload dist tarball
         if: ${{ matrix.isam != 'vbisam' }}
