@@ -3672,9 +3672,10 @@ cob_module_global_enter (cob_module **module, cob_global **mglobal,
 				   to be done _before_ executing cob_module_global_enter using
 				   a _static_ variable ? */
 				if (cobglobptr->cob_stmt_exception) {
-					/* CALL has ON EXCEPTION so return to caller */
+					/* CALL has ON EXCEPTION so return to caller, which
+					   knows by cob_stmt_exception still being set
+					   that this module was not entered */
 					cob_set_exception (COB_EC_PROGRAM_RECURSIVE_CALL);
-					cobglobptr->cob_stmt_exception = 0;
 					return 1;
 				}
 				cob_module_err = mod;
@@ -4661,7 +4662,6 @@ raise_arg_mismatch (const char *entry_name,
 
 	if (cobglobptr->cob_stmt_exception) {
 		/* CALL has ON EXCEPTION so return to caller */
-		cobglobptr->cob_stmt_exception = 0;
 		return 0;
 	}
 	return 1;
@@ -4741,7 +4741,6 @@ cob_check_linkage (const unsigned char *x, const char *name, const int check_typ
 			cob_set_exception (COB_EC_PROGRAM_ARG_MISMATCH);
 			if (cobglobptr->cob_stmt_exception) {
 				/* CALL has ON EXCEPTION so return to caller */
-				cobglobptr->cob_stmt_exception = 0;
 				return;
 			}
 			cob_runtime_error (_("LINKAGE item %s not passed by caller"), name);

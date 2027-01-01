@@ -7341,6 +7341,7 @@ output_call (struct cb_call *p)
 			output_block_open ();
 			except_id = cb_id++;
 			output_line ("%s%d:", CB_PREFIX_LABEL, except_id);
+			output_line ("cob_glob_ptr->cob_stmt_exception = 0;");
 			output_stmt (p->stmt1);
 			output_block_close ();
 			output_line ("else");
@@ -7466,7 +7467,10 @@ output_call (struct cb_call *p)
 	output_newline ();
 
 	if (except_id > 0) {
-		output_line ("if (unlikely((cob_glob_ptr->cob_exception_code & 0x%04x) == 0x%04x))",
+		/* the exception is only one of this CALL if the program was not entered,
+		   otherwise it comes from a CALL inside of it that handled it */
+		output_line ("if (unlikely(cob_glob_ptr->cob_stmt_exception"
+			" && (cob_glob_ptr->cob_exception_code & 0x%04x) == 0x%04x))",
 			CB_EXCEPTION_CODE(COB_EC_PROGRAM), CB_EXCEPTION_CODE(COB_EC_PROGRAM));
 		output_line ("\tgoto %s%d;", CB_PREFIX_LABEL, except_id);
 	}
