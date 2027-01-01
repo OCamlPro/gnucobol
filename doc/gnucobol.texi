@@ -1560,6 +1560,18 @@ int main()
 @end example
 
 
+@code{cob_call_with_exception_check} may be nested: a C function called
+from COBOL may use it again, for example to call COBOL from a language
+whose own frames must not be jumped over.  A @code{STOP RUN}, an error or a
+signal goes back to the innermost active call; when it returns, the
+enclosing call is active again.  As the run unit has ended, a C function
+that got a non-zero result must not go back to the COBOL program that called
+it, but pass the end on, for example with
+@code{cob_stop_run (cob_last_exit_code ())}, which goes back to the
+enclosing call.  The modules are unloaded when the outermost call returns.
+The runtime is not thread-safe: all these calls are done in one thread.
+
+
 
 @node Static COBOL to C
 @subsection Static linking with C programs

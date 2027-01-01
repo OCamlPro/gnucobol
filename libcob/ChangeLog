@@ -1,4 +1,17 @@
 
+2026-12-31  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
+
+	* common.c (cob_call_with_exception_check, leave_exception_check): allow
+	  nested calls (from a C function called by COBOL): the longjmp target
+	  is now the buffer of the innermost active call, the enclosing one gets
+	  it back on every return; fixes a STOP RUN, error or signal after a
+	  normal return jumping back into the finished call; module unloading
+	  stays postponed until the outermost call returns
+	* common.c (cob_terminate_routines, call_exit_handlers_and_terminate):
+	  nothing to do if the run unit already ended in a nested call
+	* common.c (cob_sig_handler, cob_stop_run, cob_hard_failure,
+	  cob_hard_failure_internal): adjusted
+
 2026-12-15  Chuck Haatvedt <chuck.haatvedt+cobol@gmail.com>
 
 	* numeric.c: (cob_add_bcd) fixed omission of COB_STORE_NEAR_EVEN

@@ -70,6 +70,10 @@ NEWS - user visible changes				-*- outline -*-
    already have a registered handler, allowing users to preserve their own
    signal handlers during the initialization of the GnuCOBOL runtime.
 
+** cob_call_with_exception_check may now be nested (a C function called from
+   COBOL may use it again); after its return, a STOP RUN, an error or a signal
+   no longer jumps back into the finished call
+
 ** new runtime configuration COB_HIDE_CURSOR, allows to hide the cursor during
    extended ScreenIO operations
 
