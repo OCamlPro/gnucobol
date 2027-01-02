@@ -2266,7 +2266,8 @@ emit_one_sym (struct cb_field *f)
 		output (",\t\t%2d",f->level);
 	output (",%d",f->storage);
 	output (",%d",f->children?1:0);
-	if (sym_1st_file) {
+	if (sym_1st_file
+	 && !f->flag_indexed_by) {	/* the indexes are written before the record */
 		sym_1st_file = 0;
 		output(",0");
 	} else {

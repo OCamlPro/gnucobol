@@ -10934,6 +10934,45 @@ AT_CHECK([$GREP -E '^ *(01|05) +L-' dump.txt], [0],
 AT_CLEANUP
 
 
+AT_SETUP([dump feature with INDEXED BY in the first record of a FD])
+AT_KEYWORDS([runmisc Dump INDEXED])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT F ASSIGN TO "prog.tmp"
+               ORGANIZATION IS LINE SEQUENTIAL.
+       DATA DIVISION.
+       FILE SECTION.
+       FD  F.
+       01  R1.
+           05  R1-A PIC X(4).
+           05  R1-T PIC X OCCURS 3 INDEXED BY IX.
+       01  R2 PIC X(7).
+       PROCEDURE DIVISION.
+           OPEN OUTPUT F
+           MOVE "abcdefg" TO R1
+           CALL "nonexistentprg"
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE -fdump=ALL prog.cob], [0], [], [])
+AT_CHECK([COB_DUMP_FILE=dump.txt $COBCRUN_DIRECT ./prog], [1], [], ignore)
+AT_CAPTURE_FILE(./dump.txt)
+AT_CHECK([$GREP -E '^ *(01|05) +R' dump.txt], [0],
+[01        R1.
+  05      R1-A                           'abcd'
+  05      R1-T (1)                       'e'
+  05      R1-T (2)                       'f'
+  05      R1-T (3)                       'g'
+], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([PROGRAM-ID / CALL with hyphen and underscore])
 AT_KEYWORDS([runmisc])
 

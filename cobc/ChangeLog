@@ -1,6 +1,9 @@
 
 2027-01-02  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
 
+	* codegen.c (emit_one_sym): an index does not take the mark of the
+	  first record of a file, that was then dumped as a redefinition
+
 	* codegen.c (emit_one_sym): add the offset of the level 01 in the local
 	  storage to the offset of LOCAL-STORAGE items, which were all dumped
 	  at the place of the first level 01
