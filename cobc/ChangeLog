@@ -1,4 +1,10 @@
 
+2027-01-02  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
+
+	* codegen.c (output_cobol_info): generate the #line directives to the
+	  COBOL source with -fgen-c-line-directives (implied by -g) too, not
+	  only with -G, as documented in NEWS
+
 2026-12-12  David Declerck <david.declerck@ocamlpro.com>
 
 	* cobc.c (cobc_xref_set_receiving): skip targets not

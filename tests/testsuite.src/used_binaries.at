@@ -284,14 +284,46 @@ AT_CHECK([$COBCRUN_DIRECT ./prog$COB_EXE_EXT], [0], [bluBb END], [])
 AT_CHECK([$COBC -x prog.i -fgen-c-line-directives -fgen-c-labels -save-temps], [0], [], [])
 AT_CHECK([$GREP 'prog.i'   prog.c], [0], ignore, [])
 AT_CHECK([$GREP 'prog.i'   prog.c | $GREP '#line'], [1], ignore, ignore)
-# TODO revisit later (comparing with 3.2):
-#AT_CHECK([$GREP 'prog.cob' prog.c | $GREP '#line'], [0], ignore, [])
-#AT_CHECK([$GREP 'PROC.cpy' prog.c | $GREP '#line'], [0], ignore, [])
+AT_CHECK([$GREP 'prog.cob' prog.c | $GREP '#line'], [0], ignore, [])
+AT_CHECK([$GREP 'PROC.cpy' prog.c | $GREP '#line'], [0], ignore, [])
 AT_CHECK([$GREP 'ENTRY_PROG:'          prog.c], [0], ignore, [])
 AT_CHECK([$GREP 'SECTION_END__PROC:'   prog.c], [0], ignore, [])
 AT_CHECK([$GREP 'PARAGRAPH_00_l_4:'    prog.c], [0], ignore, [])
 AT_CHECK([$GREP 'PARAGRAPH_EX_l_7:'    prog.c], [0], ignore, [])
 AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [bluBb END], [])
+
+AT_CLEANUP
+
+
+AT_SETUP([-g and -fgen-c-line-directives: COBOL source references])
+AT_KEYWORDS([runmisc cobc gen-c-line-directives debug line copy])
+
+AT_DATA([copy.cpy], [       01 W-N PIC 9(3) VALUE 41.
+])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       COPY "copy.cpy".
+       PROCEDURE DIVISION.
+           ADD 1 TO W-N
+           DISPLAY W-N
+           STOP RUN.
+])
+
+AT_CAPTURE_FILE([prog.c])
+AT_CHECK([$COMPILE -g -C prog.cob], [0], [], [])
+AT_CHECK([$GREP '^#line 8 "prog.cob"$' prog.c], [0], ignore, [])
+AT_CHECK([$GREP '^#line 9 "prog.cob"$' prog.c], [0], ignore, [])
+AT_CHECK([$GREP '^#line 1 "copy.cpy"$' prog.c], [0], ignore, [])
+AT_CHECK([$COMPILE -fgen-c-line-directives -C -o prog2.c prog.cob], [0],
+[], [])
+AT_CHECK([$GREP '^#line 8 "prog.cob"$' prog2.c], [0], ignore, [])
+AT_CHECK([$COMPILE -g prog.cob], [0], [], [])
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [042
+], [])
 
 AT_CLEANUP
 

@@ -6283,7 +6283,7 @@ static void
 output_cobol_info (cb_tree x)
 {
 	const char *p = x->source_file;
-	if (!cb_cob_line_num) {
+	if (!cb_cob_line_num && !cb_flag_c_line_directives) {
 		skip_line_num = 0;
 		return;
 	}
