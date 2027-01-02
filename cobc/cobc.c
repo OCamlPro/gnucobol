@@ -120,6 +120,7 @@ enum compile_level {
 #define	CB_FLAG_GETOPT_GENTABLE             27
 #define	CB_FLAG_GETOPT_SQLSCHEMA            28
 #define	CB_FLAG_GETOPT_FILE_FORMAT          29
+#define	CB_FLAG_GETOPT_DEBUG_INFO           30
 
 
 /* Info display limits */
@@ -142,6 +143,7 @@ const char		*demangle_name = NULL;
 const char		*cb_storage_file_name = NULL;
 const char		*cb_call_extfh = NULL;
 const char		*cb_sqldb_schema = NULL;
+const char		*cb_debug_info_file = NULL;
 struct cb_text_list	*cb_copy_list = NULL;
 struct cb_text_list	*cb_include_file_list = NULL;
 struct cb_text_list	*cb_include_list = NULL;
@@ -4172,6 +4174,14 @@ process_command_line (const int argc, char **argv)
 		case CB_FLAG_GETOPT_CALLFH:
 			/* -fcallfh=<func> : Function-name for EXTFH */
 			cb_call_extfh = cobc_main_strdup (cob_optarg);
+			break;
+
+		case CB_FLAG_GETOPT_DEBUG_INFO:
+			/* -fdebug-info=<file> : COBOL debugging information */
+			if (!*cob_optarg) {
+				cobc_err_exit (COBC_INV_PAR, "-fdebug-info");
+			}
+			cb_debug_info_file = cobc_main_strdup (cob_optarg);
 			break;
 
 		case CB_FLAG_GETOPT_INTRINSICS:

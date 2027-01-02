@@ -945,6 +945,13 @@ compilation group:
 @item -g
 Produce C debugging information in the output.
 
+@item -fdebug-info=file
+Write the COBOL debugging information of the source (files, programs,
+sections, paragraphs, statements, data items with their place in memory
+and their type, condition names) to @var{file}, in JSON Lines; the
+generated C does not change.
+@xref{Debugger, Source Level Debugger,,,}.
+
 @item --debug, -d
 Enable all run-time error checks.
 
@@ -1828,6 +1835,23 @@ Different GDB frontends exist that provide access the COBOL variables directly.
 
 Compiling with debug information also enables several tools to profile the code
 or test it, for example against memory violations.
+
+The option @option{-fdebug-info=@var{file}} writes a description of
+the compiled source to @var{file}, for tools that give access to the
+COBOL data (debugger extensions, converters to DWARF, editors) without
+reading the generated C: source files, programs, sections, paragraphs
+and statements with their source positions, data items with their
+level, place in memory, size and type, condition names.  The file is
+in JSON Lines, one record per line; its format is described in
+@file{doc/debug-info-format.txt} of the GnuCOBOL sources.  One source
+file is described per invocation of @command{cobc}, and the generated
+C is the same with or without the option.  It is best used together
+with @option{-g}, whose line directives give the C compiler the
+COBOL line numbers that the file refers to.
+
+@example
+cobc -x -g -fdebug-info=prog.cdi prog.cob
+@end example
 
 @comment Much more too add here, at least leaving teasers...
 

@@ -1,4 +1,8 @@
 
+2027-01-02  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
+
+	* CMakeLists.txt: include new cobc/debuginfo.c
+
 2026-11-05  Simon Sobisch <simonsobisch@gnu.org>
 
 	* Makefile.am (vcs-update): do "git pull" if "svn update" fails

@@ -451,6 +451,7 @@ extern struct tm			current_compile_tm;
 extern const char		*cob_config_dir;
 extern const char		*cob_schema_dir;
 extern const char		*cb_sqldb_schema;
+extern const char		*cb_debug_info_file;
 
 extern unsigned int		cobc_gen_listing;
 

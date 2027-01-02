@@ -57,6 +57,12 @@ NEWS - user visible changes				-*- outline -*-
    without -fgen-c-line-directives, repeats the reference to the COBOL
    source after each line of generated C
 
+** new option -fdebug-info=<file> to write the COBOL debugging information
+   (source files, programs, paragraphs, statements, data items with their
+   place in memory and type, condition names) to a side file in JSON Lines,
+   for debugger extensions and editors; the generated C does not change,
+   the format is described in doc/debug-info-format.txt
+
 * runtime checks: previously conditions missed the generation of runtime checks,
   leading to possible out-of-bounds or null-access there, this was fixed
 

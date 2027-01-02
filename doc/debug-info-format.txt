@@ -1,0 +1,643 @@
+COBOL debugging information side file (cobc -fdebug-info), format 1.0
+=====================================================================
+
+This file describes the file written by "cobc -fdebug-info=<file>".
+It is meant for authors of tools that read it: debugger extensions,
+converters to DWARF, editors.  A reader can be written from this file
+alone, without reading cobc's sources nor the generated C.
+
+Copyright (C) 2027 Free Software Foundation, Inc.
+Written by Fabrice Le Fessant
+
+Copying and distribution of this file, with or without modification,
+are permitted in any medium without royalty provided the copyright
+notice and this notice are preserved.  This file is offered as-is,
+without any warranty.
+
+
+1. Purpose
+----------
+
+When cobc translates COBOL to C, the C compiler and the debugger lose
+facts that cobc knows: which COBOL line a piece of code comes from,
+which paragraph it belongs to, what a COBOL data item is (its name,
+level, place in memory, PICTURE, USAGE, table bounds, condition names).
+The side file records these facts, once per compilation of a COBOL
+source file, so that a separate tool can build debugging information
+from them without parsing COBOL and without reading the generated C.
+
+The file is written beside the other outputs.  The generated C is the
+same with or without the option, and the run-time library does not
+change.  The file describes one compilation unit: one COBOL source
+file, its copybooks, and every program it contains.
+
+Not described in 1.0: the run-time state of a program (PERFORM stack,
+open files, exceptions), the SCREEN and REPORT sections, constants
+(level 78), object orientation.
+
+
+2. Versions
+-----------
+
+The first record carries "version":"MAJOR.MINOR"; this file describes
+1.0.
+
+- A minor version only adds: optional keys, record kinds, values of an
+  enumerated key whose fallback is given (section 4.4).  A reader of
+  1.x reads every 1.y.
+- A major version changes anything else.  A reader refuses a file
+  whose major version it does not know, with a message naming both
+  versions.
+- Readers ignore unknown keys and records of unknown kinds.
+- Producers write only the keys of the version they announce, except
+  keys starting with "x-", which are free for experiments.
+
+
+3. Encoding
+-----------
+
+3.1 JSON Lines, ASCII only
+
+The file is a sequence of lines; each line is one JSON object (RFC
+8259), called a record.  Such a file is written from C with printf
+and a small escaping function, read with any JSON parser, streamed,
+searched with grep and compared with diff; a truncated file is
+detected (section 5.10).
+
+3.2 Lexical rules
+
+- The file holds ASCII only: bytes 0x20 to 0x7E and the line feed
+  0x0A.  A line ends with one line feed, without carriage return.
+- One record per line, no empty line, no line break in a record.
+- Strings are byte strings.  In a JSON string, '"' and '\' are written
+  \" and \\, and any byte XX outside 0x20-0x7E is written \u00XX (two
+  hexadecimal digits).  Escapes \u0100 and above are never written,
+  nor the short forms \n, \t...; a reader may accept the short forms.
+  A reader maps \u00XX back to the single byte XX: this is not UTF-8.
+  Names, paths and literals in any source encoding thus go through
+  unchanged.
+- Numbers are integers, in decimal, from -2^53+1 to 2^53-1.  Decimal
+  values (literals of condition names) are strings.
+- true and false as usual; null is never written: an absent key means
+  that the value is absent.
+- Keys are lower-case ASCII; their order in a record is free.
+
+3.3 File name
+
+The file name is given to the option.  Suggested: the name of the
+source with the extension ".cdi" ("COBOL debugging information").
+
+
+4. Structure
+------------
+
+4.1 Records and their order
+
+Every record has a key "k" giving its kind:
+
+  k       describes                                       section
+  ------  ----------------------------------------------  -------
+  cdi     the file itself; always the first record        5.1
+  src     a source file (main file or copybook)           5.2
+  prog    a program or function                           5.3
+  label   a section, paragraph or entry point             5.4
+  stmt    a statement                                     5.5
+  fd      a file description (FD or SD)                   5.6
+  data    a data item                                     5.7
+  cond    a condition name (level 88)                     5.8
+  end     the end of the file; always the last record     5.10
+
+Order rules, so that a reader can work in one pass:
+
+1. cdi first, end last.
+2. A record comes after every record whose id it refers to, except for
+   the forward keys, which may refer to a data record written later in
+   the same program: "dep" (5.7.5), "status" (5.6), "index" and
+   "indexof" (5.7.5).  No other key refers forward.  A reader resolves
+   the forward keys once the program (or the file) is read; a forward
+   key whose record is never written is reported and ignored.
+3. The records of a program follow its prog record; the prog record of
+   a nested program follows the one of its parent, before or after the
+   other records of the parent.
+4. In a program, label and stmt records are in the order of the
+   PROCEDURE DIVISION as compiled (after COPY and REPLACE); the data
+   records of a storage area are in the order of declaration, a group
+   before its subordinates.
+
+4.2 Identifiers
+
+Records of kinds src, prog, label, fd, data and cond have an "id": a
+positive integer, unique among the records of the same kind in the
+file.  Ids mean nothing else: they need not be consecutive nor match
+anything in the generated code.  Other records refer to them by keys
+named after the kind ("src", "prog") or the relation ("parent",
+"section").
+
+4.3 Source positions
+
+A position is given by "src" (the id of a src record), "line" (the
+physical line in that file, from 1) and optionally "col" (the column
+of the first character of the construct, from 1).  The pair src/line
+is the one that the compiler puts in the line table of the generated
+code (for C, in the #line directives), so that both can be matched.
+
+Positions are those of the files that the compiler read: the source
+and its copybooks.  When the source was produced by a preprocessor,
+they are positions in the preprocessed file, unless the compiler took
+the preprocessor's own line directives into account.
+
+4.4 Enumerations
+
+Keys whose value is one of a fixed list of strings are marked "enum".
+A reader that finds a value it does not know (from a later minor
+version) falls back as given for the key; when no fallback is given,
+it takes the record as if the key were absent.
+
+
+5. Records
+----------
+
+In the tables, R marks a required key and O an optional one.  An
+optional key that is absent has the default given, or is unknown.
+
+5.1 cdi: the file
+
+  version   R  the format version, "1.0"
+  producer  R  free text: the compiler and its version
+  source    R  the main source file, as given to the compiler
+  cfile     O  the generated file to which the key "cline" of stmt
+               records refers
+  endian    R  enum "little" or "big": byte order of the target
+  ptrsize   R  size of a data pointer on the target, in bytes
+  national  O  encoding of national data, for example "UTF-16BE"
+  options   O  free text: compiler options that matter for debugging
+
+  {"k":"cdi","version":"1.0","producer":"cobc (GnuCOBOL) 4.0-early-dev.0",
+   "source":"pay.cob","cfile":"pay.c","endian":"little","ptrsize":8}
+
+(Here and below, an example record is cut on several lines to fit;
+in the file, it is on one line.)
+
+5.2 src: a source file
+
+One record per file from which a position of the file comes: the
+main source file, and each copybook actually included.
+
+  id    R  id
+  path  R  the path exactly as in the line table of the generated code
+  main  O  true for the main source file; default false
+  copy  O  the text-name of the COPY statement that included it
+  from  O  [src, line]: the file and line of that COPY statement
+
+At most one src record has "main".  When none has it, the main file is
+the one whose path equals the key "source" of the cdi record, or else
+the first src record.  "from" may be absent even for a copybook; a
+copybook included several times has one src record.
+
+  {"k":"src","id":1,"path":"pay.cob","main":true}
+  {"k":"src","id":2,"path":"copy/emp.cpy","copy":"EMP","from":[1,14]}
+
+5.3 prog: a program or function
+
+One record per program, user-defined function or nested program.
+
+  id         R  id
+  name       R  the name as written in PROGRAM-ID / FUNCTION-ID
+  kind       O  enum "program" (default) or "function"; unknown:
+                "program"
+  parent     O  id of the containing program, for a nested program
+  src, line  R  position of the PROGRAM-ID / FUNCTION-ID paragraph
+  endline    O  line of END PROGRAM, or last line of the program
+  func       O  symbol of the generated function that holds the code of
+                the PROCEDURE DIVISION
+  entries    O  list of entry points {"name": COBOL name, "sym":
+                symbol}; the first one is the program itself
+  recursive  O  true if RECURSIVE (several activations may coexist)
+  initial    O  true if INITIAL
+  common     O  true if COMMON
+  dp         O  decimal point: "." (default) or "," (DECIMAL-POINT IS
+                COMMA)
+  zsign      O  enum sign convention of DISPLAY numbers (6.1): "ascii"
+                (default) or "ebcdic"
+
+A symbol is the name of a function or variable in the generated code
+and in the object file, before any decoration that the platform adds
+(such as a leading underscore).  A debugger uses "func" to find the
+code and the frame of an activation of the program.
+
+  {"k":"prog","id":1,"name":"PAY","src":1,"line":2,"endline":80,
+   "func":"PAY_","entries":[{"name":"PAY","sym":"PAY"}]}
+
+5.4 label: section, paragraph, entry point
+
+  id         R  id
+  prog       R  program id
+  kind       R  enum "section", "paragraph" or "entry"; unknown: ignore
+                the record
+  name       R  the name as written (names may repeat, ids do not)
+  section    O  id of the enclosing section, for a paragraph
+  src, line  R  position of the name
+  col        O
+  clabel     O  a label of the generated code at the start of the
+                section or paragraph
+  declarative O true in DECLARATIVES
+
+Sections and paragraphs that the compiler makes up (for a PROCEDURE
+DIVISION without any) are not written.  A paragraph ends where the
+next label record of the same program starts, or at the end of the
+program.
+
+  {"k":"label","id":2,"prog":1,"kind":"paragraph","name":"START-UP",
+   "section":1,"src":1,"line":41,"clabel":"l_2"}
+
+5.5 stmt: a statement
+
+One record per statement of the PROCEDURE DIVISION, in the order of
+rule 4 of 4.1; a statement inside another one (IF, inline PERFORM,
+AT END...) has its own record.
+
+  prog       R  program id
+  src, line  R  position of the verb of the statement
+  col        O
+  verb       O  the verb in upper case, for example "MOVE"
+  para       O  id of the label record of the enclosing paragraph or
+                section
+  cline      O  line, in the file named by the key "cfile" of the cdi
+                record, where the code of the statement starts
+
+"cline" serves tools that work on the generated code; it is valid only
+while that file is unchanged.
+
+  {"k":"stmt","prog":1,"src":1,"line":42,"col":12,"verb":"MOVE",
+   "para":2,"cline":311}
+
+5.6 fd: file description
+
+  id         R  id
+  prog       R  program id
+  name       R  the file-name
+  kind       O  enum "FD" (default) or "SD"
+  org        O  enum "sequential", "line-sequential", "relative",
+                "indexed"
+  src, line  O  position of the FD / SD entry
+  sym        O  symbol of the run-time object of the file
+  status     O  id of the data record of the FILE STATUS item
+
+The records of the file are data records whose key "fd" is this id.
+
+5.7 data: a data item
+
+One record per data item of level 01 to 49, 66 and 77 of every
+storage area that the producer supports, and per index-name (INDEXED
+BY).  FILLER items are written (they take room in their group).
+Condition names are cond records (5.8).
+
+5.7.1 Identity and hierarchy
+
+  id         R  id
+  prog       R  program id
+  name       O  the data-name as written; absent for FILLER
+  filler     O  true for FILLER or an unnamed item
+  level      R  level number: 1 to 49, 66 or 77; absent for an
+                index-name
+  parent     O  id of the group that contains the item; absent for
+                levels 01, 66, 77 and index-names
+  storage    R  enum "file", "working", "local", "linkage", "screen",
+                "report", "communication"; unknown: "working"
+  fd         O  for a record of a file (level 01 of storage "file"):
+                the id of the fd record
+  src, line  R  position of the data-name (of the level number for
+                FILLER)
+  col        O
+
+Names compare as COBOL names, without regard to case, and are not
+unique: a reader qualifies them by their parents (A OF B).
+
+A root is an item without "parent": level 01, 77 or 66, an index-name.
+Each root has its own address ("loc"); every other item is inside its
+root.
+
+5.7.2 Place in memory
+
+  offset  R  offset in bytes of the item from the start of its root;
+             0 for a root
+  size    R  size in bytes of one occurrence of the item
+  loc     O  where the root is (5.7.3); should be given for every root
+  odorel  O  true when the real offset of the item depends on the
+             current value of an OCCURS DEPENDING ON object
+
+The address of an item is its own "loc" if it has one, else the address
+of its root plus "offset".  A root without "loc" has no address that a
+debugger can compute (a TYPEDEF, or an item without storage): a reader
+shows its description only.
+
+When "odorel" is true, "offset" is the offset with every variable
+table at its maximum size; the real offset is found by subtracting,
+for each variable table placed before the item in the same root,
+(max - current) * size of the item of that table, where current is the
+value of its "dep" item (5.7.5).  A reader that does not compute it
+marks the item as not displayable.
+
+The records of one file (several level 01 items of one FD) all start
+at the same address: each one has its own "loc", the same, and none of
+them has "redefines".
+
+5.7.3 Locations
+
+A location is an object:
+
+  sym    a static symbol (variable) of the generated code, or
+  local  a local variable or parameter of the function of the program
+         (key "func" of the prog record), in the current activation
+  ind    O  list of integers, default []
+  add    O  integer, default 0
+
+Exactly one of "sym" and "local" is given.  The address is computed
+as follows:
+
+1. A := the address of the variable named by "sym" or "local".
+2. For each integer o of "ind", in order: A := the pointer of
+   "ptrsize" bytes (byte order "endian") stored at address A + o.
+3. A := A + "add".
+
+Examples: {"sym":"b_8"} is a static array that holds the data;
+{"sym":"b_9","ind":[0]} is a static pointer to the data (EXTERNAL,
+BASED); {"sym":"f_12","ind":[8]} is a static descriptor whose pointer
+to the data is at byte 8; {"local":"lsp","ind":[0],"add":32} is a local
+pointer to an area where the item starts at byte 32 (LOCAL-STORAGE,
+one area per activation).  The names in these examples mean nothing:
+they are whatever the producer generated.
+
+In DWARF, a location maps to an expression: the address of the symbol
+(or the location of the local variable), then for each o of "ind"
+DW_OP_plus_uconst o and DW_OP_deref, then DW_OP_plus_uconst add.
+
+5.7.4 Type
+
+  cat     R  enum category, below; unknown: "opaque"
+  enc     O  enum encoding of a number (section 6); required when
+             "cat" is "numeric"; unknown: show the bytes in hexadecimal
+  digits  O  number of digit positions (from the PICTURE, or implied by
+             the usage); the P of a PICTURE are not counted
+  scale   O  the value is the stored integer times 10^-scale;
+             default 0
+  signed  O  true if the item can hold a negative value
+  sign    O  enum, for "enc" "display" with "signed": "trailing"
+             (default), "leading", "trailing-separate",
+             "leading-separate"
+  order   O  enum "big" or "little": byte order of "enc" "binary" and
+             of "cat" "index"; default: key "endian" of the cdi record
+  pic     O  the PICTURE character-string as written, e.g. "S9(7)V99"
+  usage   O  the USAGE in upper case, e.g. "COMP-3"; information only
+  just    O  true if JUSTIFIED RIGHT
+  bwz     O  true if BLANK WHEN ZERO
+
+Categories:
+
+  group                  a group item; shown as text, or by its
+                         subordinates
+  alphabetic,
+  alphanumeric           characters; shown as text
+  alphanumeric-edited,
+  numeric-edited         characters produced by editing; text
+  numeric                a number encoded as "enc" says (section 6);
+                         shown as a signed decimal number
+  national,
+  national-edited        national characters (key "national" of the
+                         cdi record); text
+  boolean                bits or boolean characters
+  index                  an index-name or a USAGE INDEX item: a binary
+                         integer of "size" bytes
+  pointer                a data pointer of "ptrsize" bytes
+  program-pointer        a pointer to code
+  object-reference       a reference to an object
+  opaque                 anything else; shown in hexadecimal
+
+"scale" can be negative (PICTURE 999PP: scale -2) or greater than
+"digits" (PICTURE PP99: digits 2, scale 4).  "digits" may be absent
+for binary items without PICTURE (BINARY-LONG...): the range is then
+the full range of the integer.
+
+5.7.5 OCCURS, REDEFINES, RENAMES
+
+  occurs     O  {"min": m, "max": n}, and optionally "dep": id (OCCURS
+                DEPENDING ON) and "unbounded": true
+  index      O  list of the ids of the index-names of the table
+  indexof    O  for an index-name: the id of its table
+  redefines  O  id of the item that this one redefines
+  renames    O  level 66 only: [from] or [from, thru], ids of the
+                renamed items
+
+An item with "occurs" is a table of "max" elements of "size" bytes;
+element i (from 1) starts at (i - 1) * size from the first one.  The
+number of subscripts of an item is the number of items with "occurs"
+among itself and its ancestors.
+
+A level 66 item is a root whose "offset" and "size" give the renamed
+area in the root of "from"; it has no "loc" and takes the address of
+that root plus "offset".  Producers may leave out level 66 in 1.0.
+
+5.7.6 Other attributes
+
+  global    O  true if GLOBAL
+  external  O  true if EXTERNAL
+  based     O  true if BASED ("loc" goes through a pointer that may be
+               null)
+  typedef   O  true if TYPEDEF (a type, without storage nor "loc")
+  anylen    O  true if ANY LENGTH ("size" is 0)
+  sync      O  true if SYNCHRONIZED
+
+5.8 cond: condition name (level 88)
+
+  id         R  id
+  prog       R  program id
+  name       R  the condition-name
+  parent     R  id of the data record of the conditional variable
+  src, line  R  position of the condition-name
+  values     R  non-empty list of values and ranges, below
+  false      O  the value of the WHEN SET TO FALSE phrase
+
+The condition is true when the conditional variable is equal to one of
+the values or in one of the ranges, compared as COBOL compares the
+variable with the literal.  A value is one of:
+
+  {"s":"abc"}             an alphanumeric literal: its bytes (3.2)
+  {"s":"abc","nat":true}  a national literal, its bytes in the
+                          encoding of the key "national" of cdi
+  {"x":"C1C2"}            a hexadecimal literal, as hexadecimal digits
+  {"n":"-12.50"}          a numeric literal: optional sign, digits,
+                          optional "." and digits
+  {"fig":"SPACE"}         a figurative constant, enum SPACE, ZERO,
+                          HIGH-VALUE, LOW-VALUE, QUOTE, NULL; unknown:
+                          the condition cannot be evaluated
+  {"s":"AB","all":true}   ALL literal; "all" may be added to the "s"
+                          form (with or without "nat") and to the "x"
+                          form
+
+A range is {"from": value, "thru": value}.
+
+  {"k":"cond","id":1,"prog":1,"name":"W-YES","parent":7,"src":1,
+   "line":16,"values":[{"s":"Y"},{"s":"y"}],"false":{"s":"N"}}
+
+5.9 Reserved kinds
+
+Not to be written in 1.x before a minor version specifies them:
+const (level 78), screen, report, frame (the PERFORM stack).
+
+5.10 end: the end of the file
+
+  count  R  number of lines between the cdi line and the end line,
+            both excluded
+
+"count" counts lines, whatever they hold.  A file without end record,
+or whose count does not match, is truncated: a reader reports it and
+may use what it read.  A line that cannot be parsed is reported with
+its number and skipped.
+
+
+6. Numeric encodings
+--------------------
+
+"enc" says how the "size" bytes of a numeric item hold a number.
+Except for floating point, the value is the integer N read from the
+bytes, times 10^-scale.  A reader that finds bytes that do not follow
+the encoding shows them in hexadecimal.
+
+6.1 display: one character per digit
+
+"digits" characters 0 to 9, most significant first, give N.  With
+"signed":
+
+- "sign" "leading-separate" / "trailing-separate": one more byte,
+  first / last, "+" or "-"; "size" is digits + 1.
+- "sign" "trailing" (default) / "leading": the sign is in the last /
+  first digit, following the key "zsign" of the program:
+  - "ascii": a positive digit d is the byte 0x30 + d, a negative digit
+    d is 0x70 + d (the characters p to y);
+  - "ebcdic" (overpunch, written in ASCII): positive 0 to 9 are "{"
+    and A to I; negative 0 to 9 are "}" and J to R.  A reader also
+    accepts plain digits as positive.
+
+Without "signed", all the bytes are plain digits.
+
+6.2 packed and packed-nosign: two digits per byte
+
+packed: digits of 4 bits, most significant first, then a sign in the
+low half of the last byte: 0xD or 0xB is negative; 0xC, 0xF, 0xA and
+0xE are positive.  "size" is digits / 2 + 1 (integer division); when
+"digits" is even, the first half-byte is a zero.
+
+packed-nosign: digits only, unsigned; "size" is (digits + 1) / 2; when
+"digits" is odd, the first half-byte is a zero.
+
+6.3 binary: an integer
+
+N is the integer of "size" bytes in the byte order "order", in two's
+complement if "signed", unsigned otherwise.  Memory may hold more
+digits than "digits": a reader shows the value as it is.
+
+6.4 Floating point
+
+  float-bin32   IEEE 754 binary32, byte order of the target
+  float-bin64   IEEE 754 binary64, byte order of the target
+  float-bin128  IEEE 754 binary128, byte order of the target
+  float-ext80   x87 80-bit extended precision, in the first 10 bytes
+  float-dec64   IEEE 754 decimal64, binary integer significand (BID)
+  float-dec128  IEEE 754 decimal128, BID
+
+"scale" is 0 and "digits" absent.
+
+
+7. Example
+----------
+
+Source dbg.cob, with the copybook cpy1.cpy whose line 1 is
+"05 W-ZONED PIC S9(5)V99.":
+
+   1        IDENTIFICATION DIVISION.
+   2        PROGRAM-ID. DBG.
+   3        DATA DIVISION.
+   4        WORKING-STORAGE SECTION.
+   5        01 W-REC.
+   6           05 W-PACKED PIC S9(7)V99 COMP-3 VALUE -1234567.89.
+   7           COPY CPY1.
+   8        01 W-FLAG PIC X VALUE "Y".
+   9           88 W-YES VALUE "Y" "y" FALSE "N".
+  10        LOCAL-STORAGE SECTION.
+  11        01 L-CNT PIC 9(4) VALUE 7.
+  12        PROCEDURE DIVISION.
+  13        MAIN-PARA.
+  14            MOVE 1 TO L-CNT
+  15            IF W-YES
+  16               DISPLAY W-PACKED
+  17            END-IF
+  18            GOBACK.
+  19        END PROGRAM DBG.
+
+A possible side file (each record on one line in the file; symbols
+and lines of C are illustrative):
+
+  {"k":"cdi","version":"1.0","producer":"cobc (GnuCOBOL) 4.0-early-dev.0",
+   "source":"dbg.cob","cfile":"dbg.c","endian":"little","ptrsize":8}
+  {"k":"src","id":1,"path":"dbg.cob","main":true}
+  {"k":"src","id":2,"path":"cpy1.cpy"}
+  {"k":"prog","id":1,"name":"DBG","src":1,"line":2,"endline":19,
+   "func":"DBG_","entries":[{"name":"DBG","sym":"DBG"}]}
+  {"k":"data","id":1,"prog":1,"name":"W-REC","level":1,
+   "storage":"working","src":1,"line":5,"offset":0,"size":12,
+   "cat":"group","loc":{"sym":"b_8"}}
+  {"k":"data","id":2,"prog":1,"name":"W-PACKED","level":5,"parent":1,
+   "storage":"working","src":1,"line":6,"offset":0,"size":5,
+   "cat":"numeric","enc":"packed","digits":9,"scale":2,"signed":true,
+   "pic":"S9(7)V99","usage":"COMP-3"}
+  {"k":"data","id":3,"prog":1,"name":"W-ZONED","level":5,"parent":1,
+   "storage":"working","src":2,"line":1,"offset":5,"size":7,
+   "cat":"numeric","enc":"display","digits":7,"scale":2,"signed":true,
+   "pic":"S9(5)V99"}
+  {"k":"data","id":4,"prog":1,"name":"W-FLAG","level":1,
+   "storage":"working","src":1,"line":8,"offset":0,"size":1,
+   "cat":"alphanumeric","pic":"X","loc":{"sym":"b_11"}}
+  {"k":"cond","id":1,"prog":1,"name":"W-YES","parent":4,"src":1,
+   "line":9,"values":[{"s":"Y"},{"s":"y"}],"false":{"s":"N"}}
+  {"k":"data","id":5,"prog":1,"name":"L-CNT","level":1,
+   "storage":"local","src":1,"line":11,"offset":0,"size":4,
+   "cat":"numeric","enc":"display","digits":4,"pic":"9(4)",
+   "loc":{"local":"cob_local_ptr","ind":[0]}}
+  {"k":"label","id":1,"prog":1,"kind":"paragraph","name":"MAIN-PARA",
+   "src":1,"line":13}
+  {"k":"stmt","prog":1,"src":1,"line":14,"verb":"MOVE","para":1,
+   "cline":240}
+  {"k":"stmt","prog":1,"src":1,"line":15,"verb":"IF","para":1,
+   "cline":246}
+  {"k":"stmt","prog":1,"src":1,"line":16,"verb":"DISPLAY","para":1,
+   "cline":250}
+  {"k":"stmt","prog":1,"src":1,"line":18,"verb":"GOBACK","para":1,
+   "cline":262}
+  {"k":"end","count":14}
+
+
+8. What cobc writes in format 1.0
+---------------------------------
+
+- One file per COBOL source: "-fdebug-info" takes a single source per
+  invocation of cobc (an error is reported for the next ones).  The
+  file is written at the end of the generation of the C code; with
+  -fsyntax-only, no file is written.
+- The records described above, except: level 66 and 78 items, the
+  SCREEN and REPORT sections, the keys "copy" and "from" of src
+  records, "national" and "options" of the cdi record, "col" of data
+  and label records when cobc does not know the column.
+- The keys "sym", "local" of locations and "clabel" of labels name
+  symbols of the generated C; they change with cobc versions and
+  options, and are meant to be read together with the C compiler's
+  debugging information (-g).  "clabel" is written for labels that
+  the generated code has (PERFORM targets; with -fgen-c-labels, all).
+- "cline" is left out with -G, whose repeated #line directives cobc
+  does not count.
+- The data records come from cobc's own tree, not from the symbol
+  table used by -fdump: each level 01 of LOCAL-STORAGE has its own
+  place in the local area, and RECURSIVE programs are described (their
+  LINKAGE items through the parameters of the current activation).
+- A reader matches the src/line pairs of stmt records with the line
+  table that the C compiler produced from the #line directives of -g
+  (or -fgen-c-line-directives).

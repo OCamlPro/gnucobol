@@ -2658,6 +2658,7 @@ output_local_base_cache (void)
 
 				output_local ("#define %s%d\t(%s%d + %ld)",
 					      CB_PREFIX_BASE, fld->id, CB_PREFIX_WS_GROUP, ws_id, (long)ws_used);
+				cb_debug_info_ws_group (fld, ws_id, (long)ws_used);
 				ws_used += fs;
 			}
 		}
@@ -10033,6 +10034,7 @@ output_label (const struct cb_label *lp)
 		}
 	}
 	output_label_info (CB_TREE(lp), lp);
+	cb_debug_info_label (current_prog, lp);
 	if (lp->flag_section) {
 		struct cb_para_label	*pal;
 		for (pal = lp->para_label; pal; pal = pal->next) {
@@ -10319,6 +10321,9 @@ output_stmt (cb_tree x)
 			/* Output source location as a comment */
 			skip_line_num = 4;
 			/* Output source location as code */
+			cb_debug_info_statement (current_prog, x,
+				cb_statement_name[p->statement],
+				cb_cob_line_num ? 0 : output_line_number);
 			output_source_reference (x, p->statement);
 			/* USE FOR DEBUGGING: pre-fill DEBUG-LINE
 			   FIXME: postpone to actual DEBUGGING procedure,
@@ -15224,6 +15229,7 @@ codegen (struct cb_program *prog, const char *translate_name)
 	int subsequent_call = 0;
 	int has_global_file_level = 0 ;
 	codegen_init (prog, translate_name);
+	cb_debug_info_begin (prog, translate_name);
 
 	/* Temporarily disable cross-reference during C generation */
 	cb_listing_xref = 0;
@@ -15255,6 +15261,7 @@ codegen (struct cb_program *prog, const char *translate_name)
 	cb_listing_xref = set_xref;
 
 	codegen_finalize ();
+	cb_debug_info_end ();
 }
 
 void
@@ -15516,6 +15523,7 @@ codegen_internal (struct cb_program *prog, const int subsequent_call)
 	}
 
 	output_local_base_cache ();
+	cb_debug_info_program (prog);
 	output_local_fields (prog);
 	output_cob_prof_data (prog);
 

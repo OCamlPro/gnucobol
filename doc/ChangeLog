@@ -1,4 +1,11 @@
 
+2027-01-02  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
+
+	* debug-info-format.txt: new file, describing the format of the file
+	  written by cobc -fdebug-info
+	* gnucobol.texi: document -fdebug-info
+	* Makefile.am (EXTRA_DIST): added debug-info-format.txt
+
 2026-10-07  Simon Sobisch <simonsobisch@gnu.org>
 
 	* cobcinfo.sh: use temporary files to ensure only full-files

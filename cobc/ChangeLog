@@ -1,6 +1,18 @@
 
 2027-01-02  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
 
+	* debuginfo.c: new file, writing the COBOL debugging information of a
+	  source to the file given to -fdebug-info
+	  (cb_debug_info_program_id, cb_debug_info_begin, cb_debug_info_end,
+	  cb_debug_info_program, cb_debug_info_ws_group, cb_debug_info_label,
+	  cb_debug_info_statement): new functions
+	* flag.def, cobc.c, cobc.h (cb_debug_info_file): new option
+	  -fdebug-info=<file>
+	* tree.h: declare the functions of debuginfo.c
+	* codegen.c (codegen, codegen_internal, output_local_base_cache,
+	  output_label, output_stmt), parser.y (setup_program): call them
+	* Makefile.am: added debuginfo.c
+
 	* codegen.c (output_local_fields, output_internal_function): generate
 	  and register the symbol table for a RECURSIVE program too, so that it
 	  can be dumped

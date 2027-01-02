@@ -1494,6 +1494,7 @@ setup_program (cb_tree id, cb_tree as_literal, const enum cob_module_type type, 
 	}
 
 	stack_progid[depth] = current_program->program_name;
+	cb_debug_info_program_id (current_program, id);
 	current_program->prog_type = type;
 	current_program->flag_prototype = prototype;
 

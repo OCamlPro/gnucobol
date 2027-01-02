@@ -200,6 +200,7 @@
     <ClCompile Include="..\..\cobc\help.c" />
     <ClCompile Include="..\..\cobc\replace.c" />
     <ClCompile Include="..\..\cobc\reserved.c" />
+    <ClCompile Include="..\..\cobc\debuginfo.c" />
     <ClCompile Include="..\..\cobc\sqlxfdgen.c" />
     <ClCompile Include="..\..\cobc\tree.c" />
     <ClCompile Include="..\..\cobc\typeck.c" />

@@ -103,7 +103,7 @@ touch:
 clean-tex:
 	rm -rf $(GENINCLUDES)
 
-EXTRA_DIST = gnucobol.pdf
+EXTRA_DIST = gnucobol.pdf debug-info-format.txt
 dist_noinst_SCRIPTS = cobcinfo.sh cbhelp.tex.gen cbintr.tex.gen cbrunt.tex.gen
 
 AM_MAKEINFOHTMLFLAGS = --no-headers --no-split

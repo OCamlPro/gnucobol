@@ -90,6 +90,10 @@ CB_FLAG_NQ (1, "callfh", CB_FLAG_GETOPT_CALLFH,
 	_("  -fcallfh=<name>       specifies <name> to be used for I/O\n"
 	  "                        as external provided EXTFH interface module"))
 
+CB_FLAG_NQ (1, "debug-info", CB_FLAG_GETOPT_DEBUG_INFO,	/* stored in cb_debug_info_file */
+	_("  -fdebug-info=<file>   write the COBOL debugging information (lines,\n"
+	  "                        procedures, data items) to <file>"))
+
 CB_FLAG_NQ (1, "sqlschema", CB_FLAG_GETOPT_SQLSCHEMA,	/* stored in cb_sqldb_schema */
 	_("  -fsqlschema=<name>    define database schema name"))
 

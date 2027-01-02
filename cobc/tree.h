@@ -2428,6 +2428,21 @@ extern enum cb_warn_val		level_require_error (cb_tree, const char *);
 extern enum cb_warn_val		level_except_error (cb_tree, const char *);
 extern int		cb_set_ignore_error (int state);
 
+/* debuginfo.c */
+extern void		cb_debug_info_program_id (const struct cb_program *,
+					const struct cb_tree_common *);
+extern void		cb_debug_info_begin (const struct cb_program *,
+					const char *);
+extern void		cb_debug_info_end (void);
+extern void		cb_debug_info_program (const struct cb_program *);
+extern void		cb_debug_info_ws_group (const struct cb_field *,
+					const int, const long);
+extern void		cb_debug_info_label (const struct cb_program *,
+					const struct cb_label *);
+extern void		cb_debug_info_statement (const struct cb_program *,
+					cb_tree, const char *,
+					const unsigned int);
+
 /* sqlxfdgen.c */
 extern void     cb_save_xfd (char *);
 extern void		cb_parse_xfd (struct cb_file *, struct cb_field *);

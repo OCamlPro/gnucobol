@@ -292,6 +292,10 @@
 				</FileConfiguration>
 			</File>
 			<File
+				RelativePath="..\..\cobc\debuginfo.c"
+				>
+			</File>
+			<File
 				RelativePath="..\..\cobc\sqlxfdgen.c"
 				>
 			</File>

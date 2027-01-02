@@ -1,4 +1,8 @@
 
+2027-01-02  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
+
+	* general for cobc: include new debuginfo.c
+
 2026-08-14  David Declerck <david.declerck@ocamlpro.com>
 
 	* set the UseDebugLibraries property in all project files

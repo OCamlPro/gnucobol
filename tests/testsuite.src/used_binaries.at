@@ -388,6 +388,325 @@ $COBC -g -G -v -c prog.cob 2>&1 | $GREP -o 'COB_TEST_DEBUG_FLAGS'], [0],
 AT_CLEANUP
 
 
+AT_SETUP([-fdebug-info: the side file])
+AT_KEYWORDS([runmisc cobc debug debug-info])
+
+AT_DATA([CPY1.cpy], [          05 W-ZONED PIC S9(5)V99 VALUE -123.45.
+])
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 W-REC.
+          05 W-PACKED PIC S9(7)V99 COMP-3 VALUE -1234567.89.
+          COPY CPY1.
+       01 W-FLAG PIC X VALUE "Y".
+          88 W-YES VALUE "Y" "y" FALSE "N".
+       LOCAL-STORAGE SECTION.
+       01 L-CNT PIC 9(4) VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-PARA.
+           MOVE 1 TO L-CNT
+           IF W-YES
+              DISPLAY W-ZONED
+           END-IF
+           PERFORM SUB-PARA
+           GOBACK.
+       SUB-PARA.
+           ADD 1 TO L-CNT
+           DISPLAY L-CNT.
+       END PROGRAM prog.
+])
+
+AT_CHECK([$COBC -C -fdebug-info=prog.cdi prog.cob])
+
+AT_CHECK([[$SED -n 1p prog.cdi | $GREP -c '^{"k":"cdi","version":"1.0","producer":"cobc (GnuCOBOL) [^"]*","source":"prog.cob","cfile":"prog.c","endian":"\(little\|big\)","ptrsize":[48]}$']], [0],
+[1
+])
+
+AT_CHECK([[$GREP -c ',"cline":[0-9]*}$' prog.cdi]], [0], [7
+])
+
+AT_CHECK([[$SED -e 1d -e 's/,"cline":[0-9]*//' prog.cdi]], [0],
+[[{"k":"src","id":1,"path":"prog.cob","main":true}
+{"k":"src","id":2,"path":"CPY1.cpy"}
+{"k":"prog","id":1,"name":"prog","src":1,"line":3,"endline":24,"func":"prog_","entries":[{"name":"prog","sym":"prog"}]}
+{"k":"data","id":17,"prog":1,"name":"W-REC","level":1,"storage":"working","src":1,"line":6,"offset":0,"size":12,"loc":{"sym":"b_17"},"cat":"group"}
+{"k":"data","id":18,"prog":1,"name":"W-PACKED","level":5,"parent":17,"storage":"working","src":1,"line":7,"offset":0,"size":5,"cat":"numeric","enc":"packed","digits":9,"scale":2,"signed":true,"pic":"S9(7)V99","usage":"COMP-3"}
+{"k":"data","id":19,"prog":1,"name":"W-ZONED","level":5,"parent":17,"storage":"working","src":2,"line":1,"offset":5,"size":7,"cat":"numeric","enc":"display","digits":7,"scale":2,"signed":true,"pic":"S9(5)V99"}
+{"k":"data","id":20,"prog":1,"name":"W-FLAG","level":1,"storage":"working","src":1,"line":9,"offset":0,"size":1,"loc":{"sym":"b_20"},"cat":"alphanumeric","pic":"X"}
+{"k":"cond","id":21,"prog":1,"name":"W-YES","parent":20,"src":1,"line":10,"values":[{"s":"Y"},{"s":"y"}],"false":{"s":"N"}}
+{"k":"data","id":22,"prog":1,"name":"L-CNT","level":1,"storage":"local","src":1,"line":12,"offset":0,"size":4,"loc":{"local":"cob_local_ptr","ind":[0],"add":0},"cat":"numeric","enc":"display","digits":4,"pic":"9(4)"}
+{"k":"label","id":4,"prog":1,"kind":"paragraph","name":"MAIN-PARA","src":1,"line":14}
+{"k":"stmt","prog":1,"src":1,"line":15,"verb":"MOVE","para":4}
+{"k":"stmt","prog":1,"src":1,"line":16,"verb":"IF","para":4}
+{"k":"stmt","prog":1,"src":1,"line":17,"verb":"DISPLAY","para":4}
+{"k":"stmt","prog":1,"src":1,"line":19,"verb":"PERFORM","para":4}
+{"k":"stmt","prog":1,"src":1,"line":20,"verb":"GOBACK","para":4}
+{"k":"label","id":5,"prog":1,"kind":"paragraph","name":"SUB-PARA","src":1,"line":21,"clabel":"l_5"}
+{"k":"stmt","prog":1,"src":1,"line":22,"verb":"ADD","para":5}
+{"k":"stmt","prog":1,"src":1,"line":23,"verb":"DISPLAY","para":5}
+{"k":"end","count":18}
+]])
+
+AT_CLEANUP
+
+AT_SETUP([-fdebug-info: the generated C does not change])
+AT_KEYWORDS([runmisc cobc debug debug-info])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 W-X PIC 9 VALUE 1.
+          88 W-ONE VALUE 1.
+       PROCEDURE DIVISION.
+           IF W-ONE
+              DISPLAY "OK" NO ADVANCING
+           END-IF
+           GOBACK.
+])
+
+AT_CHECK([$COBC -C -o ref.c prog.cob])
+
+AT_CHECK([$COBC -C -fdebug-info=prog.cdi -o ref.c.new prog.cob])
+
+# the same C, but for the command line in its header
+AT_CHECK([$GREP -v 'Compile command' ref.c > ref.txt])
+AT_CHECK([$SED -e 's/ref\.c\.new/ref.c/g' ref.c.new | $GREP -v 'Compile command' > new.txt])
+AT_CHECK([$DIFF ref.txt new.txt])
+AT_CHECK([$COMPILE -fdebug-info=prog.cdi prog.cob])
+
+AT_CHECK([$COBCRUN_DIRECT ./prog], [0], [OK])
+
+AT_CHECK([tail -1 prog.cdi], [0], [{"k":"end","count":7}
+])
+
+AT_CHECK([$COBC --help | $GREP -A1 -e '-fdebug-info'], [0],
+[  -fdebug-info=<file>   write the COBOL debugging information (lines,
+                        procedures, data items) to <file>
+])
+
+AT_CHECK([$COBC -C -fdebug-info=nodir/prog.cdi prog.cob], [1], [],
+[prog.cob: cobc: nodir/prog.cdi: No such file or directory
+])
+
+# the file describes one source
+AT_CHECK([cp prog.cob prog2.cob])
+AT_CHECK([$COBC -C -fdebug-info=prog.cdi prog.cob prog2.cob], [1], [],
+[prog2.cob: cobc: -fdebug-info: only one COBOL source file per compilation
+])
+
+AT_CLEANUP
+
+
+AT_SETUP([-fdebug-info: LOCAL-STORAGE, INDEXED BY in a file, RECURSIVE])
+AT_KEYWORDS([runmisc cobc debug debug-info])
+
+# each level 01 of LOCAL-STORAGE at its place in the area, the first
+# record of a file with its INDEXED BY, the items of a RECURSIVE
+# program (their fields automatic)
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT F1 ASSIGN TO "prog.dat"
+               ORGANIZATION IS LINE SEQUENTIAL
+               FILE STATUS IS F1-STATUS.
+       DATA DIVISION.
+       FILE SECTION.
+       FD F1.
+       01 R1.
+          05 R1-T PIC X OCCURS 3 INDEXED BY R1-IX.
+       01 R2 PIC X(3).
+       WORKING-STORAGE SECTION.
+       01 F1-STATUS PIC XX.
+       LOCAL-STORAGE SECTION.
+       01 L-A PIC X(3) VALUE "AAA".
+       01 L-B PIC 9(2) VALUE 42.
+       PROCEDURE DIVISION.
+           DISPLAY L-A L-B R1-T (1)
+           CALL "rec" USING L-B
+           GOBACK.
+       END PROGRAM prog.
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. rec RECURSIVE.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 R-W PIC 9 VALUE 1.
+       LOCAL-STORAGE SECTION.
+       01 R-L PIC 9 VALUE 3.
+       LINKAGE SECTION.
+       01 K-CODE PIC 99.
+       PROCEDURE DIVISION USING K-CODE.
+           DISPLAY R-W R-L K-CODE
+           GOBACK.
+       END PROGRAM rec.
+])
+
+AT_CHECK([$COBC -C -fdebug-info=prog.cdi prog.cob])
+
+AT_CHECK([[$SED -e 1d -e 's/,"cline":[0-9]*//' prog.cdi]], [0],
+[[{"k":"src","id":1,"path":"prog.cob","main":true}
+{"k":"prog","id":1,"name":"prog","src":1,"line":3,"endline":25,"func":"prog_","entries":[{"name":"prog","sym":"prog"}]}
+{"k":"fd","id":1,"prog":1,"name":"F1","org":"line-sequential","src":1,"line":7,"sym":"h_F1","status":22}
+{"k":"data","id":17,"prog":1,"name":"R1","level":1,"storage":"file","fd":1,"src":1,"line":13,"offset":0,"size":3,"loc":{"sym":"b_21"},"cat":"group"}
+{"k":"data","id":18,"prog":1,"name":"R1-T","level":5,"parent":17,"storage":"file","src":1,"line":14,"offset":0,"size":1,"cat":"alphanumeric","pic":"X","occurs":{"min":1,"max":3},"index":[19]}
+{"k":"data","id":19,"prog":1,"name":"R1-IX","storage":"working","src":1,"line":14,"offset":0,"size":4,"cat":"index","signed":true,"indexof":18,"loc":{"sym":"b_19"}}
+{"k":"data","id":20,"prog":1,"name":"R2","level":1,"storage":"file","fd":1,"src":1,"line":15,"offset":0,"size":3,"loc":{"sym":"b_21"},"cat":"alphanumeric","pic":"X(3)"}
+{"k":"data","id":22,"prog":1,"name":"F1-STATUS","level":1,"storage":"working","src":1,"line":17,"offset":0,"size":2,"loc":{"sym":"b_22"},"cat":"alphanumeric","pic":"XX"}
+{"k":"data","id":23,"prog":1,"name":"L-A","level":1,"storage":"local","src":1,"line":19,"offset":0,"size":3,"loc":{"local":"cob_local_ptr","ind":[0],"add":0},"cat":"alphanumeric","pic":"X(3)"}
+{"k":"data","id":24,"prog":1,"name":"L-B","level":1,"storage":"local","src":1,"line":20,"offset":0,"size":2,"loc":{"local":"cob_local_ptr","ind":[0],"add":16},"cat":"numeric","enc":"display","digits":2,"pic":"9(2)"}
+{"k":"stmt","prog":1,"src":1,"line":22,"verb":"DISPLAY"}
+{"k":"stmt","prog":1,"src":1,"line":23,"verb":"CALL"}
+{"k":"stmt","prog":1,"src":1,"line":24,"verb":"GOBACK"}
+{"k":"prog","id":2,"name":"rec","src":1,"line":27,"endline":38,"func":"rec_","entries":[{"name":"rec","sym":"rec"}],"recursive":true}
+{"k":"data","id":42,"prog":2,"name":"R-W","level":1,"storage":"working","src":1,"line":30,"offset":0,"size":1,"loc":{"sym":"b_42"},"cat":"numeric","enc":"display","digits":1,"pic":"9"}
+{"k":"data","id":43,"prog":2,"name":"R-L","level":1,"storage":"local","src":1,"line":32,"offset":0,"size":1,"loc":{"local":"cob_local_ptr","ind":[0],"add":0},"cat":"numeric","enc":"display","digits":1,"pic":"9"}
+{"k":"data","id":44,"prog":2,"name":"K-CODE","level":1,"storage":"linkage","src":1,"line":34,"offset":0,"size":2,"loc":{"local":"f_44","ind":[8]},"cat":"numeric","enc":"display","digits":2,"pic":"99"}
+{"k":"stmt","prog":2,"src":1,"line":36,"verb":"DISPLAY"}
+{"k":"stmt","prog":2,"src":1,"line":37,"verb":"GOBACK"}
+{"k":"end","count":19}
+]])
+
+AT_CLEANUP
+
+
+AT_SETUP([-fdebug-info: types, condition names, nested programs])
+AT_KEYWORDS([runmisc cobc debug debug-info])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 W-NUMS.
+          05 W-COMP   PIC S9(4) COMP VALUE -12.
+          05 W-COMP5  PIC 9(4) COMP-5 VALUE 34.
+          05 W-BL     BINARY-LONG VALUE 56.
+          05 W-F1     COMP-1 VALUE 1.5.
+          05 W-F2     COMP-2 VALUE 2.5.
+          05 W-P      PIC 9(2)PPP VALUE 12000.
+          05 W-Q      PIC PP99 VALUE 0.0012.
+          05 W-SEP    PIC S9(3) SIGN LEADING SEPARATE VALUE -7.
+          05 W-PK     PIC 9(3) COMP-3 VALUE 123.
+          05 W-ED     PIC -ZZ9.99.
+          05 FILLER   PIC X VALUE "-".
+          05 W-A      PIC A(2) JUSTIFIED RIGHT.
+          05 W-Z      PIC 99 BLANK WHEN ZERO.
+       01 W-IDX      USAGE INDEX.
+       01 W-PTR      USAGE POINTER.
+       01 W-N        PIC 9 VALUE 2.
+       01 W-TAB.
+          05 W-ELT PIC X(2) OCCURS 1 TO 5 DEPENDING ON W-N
+                   INDEXED BY W-I.
+       01 W-CODE     PIC S99V9 VALUE 5.
+          88 W-LOW   VALUE 1 THRU 9.5, -2.
+          88 W-NONE  VALUE ZERO.
+       01 W-NAME     PIC X(4) VALUE SPACES.
+          88 W-EMPTY VALUE SPACE HIGH-VALUE LOW-VALUE.
+          88 W-AB    VALUE "AB" "A""B" X"0A41".
+       01 W-RED REDEFINES W-NAME PIC 9(4).
+       01 W-EXT      PIC X(4) EXTERNAL.
+       01 W-GLB      PIC X GLOBAL.
+       PROCEDURE DIVISION.
+       MAIN SECTION.
+       P1.
+           SET W-I TO 1
+           MOVE "XY" TO W-ELT (W-I)
+           CALL "nested"
+           GOBACK.
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. nested.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 N-X PIC X VALUE "N".
+       PROCEDURE DIVISION.
+           DISPLAY N-X W-GLB
+           GOBACK.
+       END PROGRAM nested.
+       END PROGRAM prog.
+])
+
+AT_CHECK([$COBC -C -fdebug-info=prog.cdi prog.cob])
+
+AT_CHECK([[$SED -e 1d -e 's/,"cline":[0-9]*//' prog.cdi]], [0],
+[[{"k":"src","id":1,"path":"prog.cob","main":true}
+{"k":"prog","id":1,"name":"prog","src":1,"line":3,"endline":42,"func":"prog_","entries":[{"name":"prog","sym":"prog"}]}
+{"k":"data","id":17,"prog":1,"name":"W-NUMS","level":1,"storage":"working","src":1,"line":6,"offset":0,"size":42,"loc":{"sym":"b_17"},"cat":"group"}
+{"k":"data","id":18,"prog":1,"name":"W-COMP","level":5,"parent":17,"storage":"working","src":1,"line":7,"offset":0,"size":2,"cat":"numeric","enc":"binary","digits":4,"signed":true,"order":"big","pic":"S9(4)","usage":"COMP"}
+{"k":"data","id":19,"prog":1,"name":"W-COMP5","level":5,"parent":17,"storage":"working","src":1,"line":8,"offset":2,"size":2,"cat":"numeric","enc":"binary","digits":4,"pic":"9(4)","usage":"COMP-5"}
+{"k":"data","id":20,"prog":1,"name":"W-BL","level":5,"parent":17,"storage":"working","src":1,"line":9,"offset":4,"size":4,"cat":"numeric","enc":"binary","signed":true,"usage":"COMP-5"}
+{"k":"data","id":21,"prog":1,"name":"W-F1","level":5,"parent":17,"storage":"working","src":1,"line":10,"offset":8,"size":4,"cat":"numeric","enc":"float-bin32","usage":"COMP-1"}
+{"k":"data","id":22,"prog":1,"name":"W-F2","level":5,"parent":17,"storage":"working","src":1,"line":11,"offset":12,"size":8,"cat":"numeric","enc":"float-bin64","usage":"COMP-2"}
+{"k":"data","id":23,"prog":1,"name":"W-P","level":5,"parent":17,"storage":"working","src":1,"line":12,"offset":20,"size":2,"cat":"numeric","enc":"display","digits":2,"scale":-3,"pic":"9(2)PPP"}
+{"k":"data","id":24,"prog":1,"name":"W-Q","level":5,"parent":17,"storage":"working","src":1,"line":13,"offset":22,"size":2,"cat":"numeric","enc":"display","digits":2,"scale":4,"pic":"PP99"}
+{"k":"data","id":25,"prog":1,"name":"W-SEP","level":5,"parent":17,"storage":"working","src":1,"line":14,"offset":24,"size":4,"cat":"numeric","enc":"display","digits":3,"signed":true,"sign":"leading-separate","pic":"S9(3)"}
+{"k":"data","id":26,"prog":1,"name":"W-PK","level":5,"parent":17,"storage":"working","src":1,"line":15,"offset":28,"size":2,"cat":"numeric","enc":"packed","digits":3,"pic":"9(3)","usage":"COMP-3"}
+{"k":"data","id":27,"prog":1,"name":"W-ED","level":5,"parent":17,"storage":"working","src":1,"line":16,"offset":30,"size":7,"cat":"numeric-edited","pic":"-ZZ9.99"}
+{"k":"data","id":28,"prog":1,"filler":true,"level":5,"parent":17,"storage":"working","src":1,"line":17,"offset":37,"size":1,"cat":"alphanumeric","pic":"X"}
+{"k":"data","id":29,"prog":1,"name":"W-A","level":5,"parent":17,"storage":"working","src":1,"line":18,"offset":38,"size":2,"cat":"alphabetic","pic":"A(2)","just":true}
+{"k":"data","id":30,"prog":1,"name":"W-Z","level":5,"parent":17,"storage":"working","src":1,"line":19,"offset":40,"size":2,"cat":"numeric-edited","pic":"99","bwz":true}
+{"k":"data","id":31,"prog":1,"name":"W-IDX","level":1,"storage":"working","src":1,"line":20,"offset":0,"size":4,"loc":{"sym":"b_31"},"cat":"index","signed":true}
+{"k":"data","id":32,"prog":1,"name":"W-PTR","level":1,"storage":"working","src":1,"line":21,"offset":0,"size":8,"loc":{"sym":"b_32"},"cat":"pointer"}
+{"k":"data","id":33,"prog":1,"name":"W-N","level":1,"storage":"working","src":1,"line":22,"offset":0,"size":1,"loc":{"sym":"b_33"},"cat":"numeric","enc":"display","digits":1,"pic":"9"}
+{"k":"data","id":34,"prog":1,"name":"W-TAB","level":1,"storage":"working","src":1,"line":23,"offset":0,"size":10,"loc":{"sym":"b_34"},"cat":"group"}
+{"k":"data","id":35,"prog":1,"name":"W-ELT","level":5,"parent":34,"storage":"working","src":1,"line":24,"offset":0,"size":2,"cat":"alphanumeric","pic":"X(2)","occurs":{"min":1,"max":5,"dep":33},"index":[36]}
+{"k":"data","id":36,"prog":1,"name":"W-I","storage":"working","src":1,"line":25,"offset":0,"size":4,"cat":"index","signed":true,"indexof":35,"loc":{"sym":"b_36"}}
+{"k":"data","id":37,"prog":1,"name":"W-CODE","level":1,"storage":"working","src":1,"line":26,"offset":0,"size":3,"loc":{"sym":"b_37"},"cat":"numeric","enc":"display","digits":3,"scale":1,"signed":true,"pic":"S99V9"}
+{"k":"cond","id":38,"prog":1,"name":"W-LOW","parent":37,"src":1,"line":27,"values":[{"from":{"n":"1"},"thru":{"n":"9.5"}},{"n":"-2"}]}
+{"k":"cond","id":39,"prog":1,"name":"W-NONE","parent":37,"src":1,"line":28,"values":[{"fig":"ZERO"}]}
+{"k":"data","id":40,"prog":1,"name":"W-NAME","level":1,"storage":"working","src":1,"line":29,"offset":0,"size":4,"loc":{"sym":"b_40"},"cat":"alphanumeric","pic":"X(4)"}
+{"k":"cond","id":41,"prog":1,"name":"W-EMPTY","parent":40,"src":1,"line":30,"values":[{"fig":"SPACE"},{"fig":"HIGH-VALUE"},{"fig":"LOW-VALUE"}]}
+{"k":"cond","id":42,"prog":1,"name":"W-AB","parent":40,"src":1,"line":31,"values":[{"s":"AB"},{"s":"A\"B"},{"s":"\u000aA"}]}
+{"k":"data","id":43,"prog":1,"name":"W-RED","level":1,"storage":"working","src":1,"line":32,"offset":0,"size":4,"loc":{"sym":"b_40"},"cat":"numeric","enc":"display","digits":4,"pic":"9(4)","redefines":40}
+{"k":"data","id":44,"prog":1,"name":"W-EXT","level":1,"storage":"working","src":1,"line":33,"offset":0,"size":4,"loc":{"sym":"b_44","ind":[0]},"cat":"alphanumeric","pic":"X(4)","external":true}
+{"k":"data","id":45,"prog":1,"name":"W-GLB","level":1,"storage":"working","src":1,"line":34,"offset":0,"size":1,"loc":{"sym":"b_45"},"cat":"alphanumeric","pic":"X","global":true}
+{"k":"label","id":3,"prog":1,"kind":"section","name":"MAIN","src":1,"line":36}
+{"k":"label","id":4,"prog":1,"kind":"paragraph","name":"P1","section":3,"src":1,"line":37}
+{"k":"stmt","prog":1,"src":1,"line":38,"verb":"SET","para":4}
+{"k":"stmt","prog":1,"src":1,"line":39,"verb":"MOVE","para":4}
+{"k":"stmt","prog":1,"src":1,"line":40,"verb":"CALL","para":4}
+{"k":"stmt","prog":1,"src":1,"line":41,"verb":"GOBACK","para":4}
+{"k":"prog","id":2,"name":"nested","parent":1,"src":1,"line":43,"endline":51,"func":"nested_0_","entries":[{"name":"nested","sym":"nested_0__"}]}
+{"k":"data","id":50,"prog":2,"name":"N-X","level":1,"storage":"working","src":1,"line":46,"offset":0,"size":1,"loc":{"sym":"b_50"},"cat":"alphanumeric","pic":"X"}
+{"k":"stmt","prog":2,"src":1,"line":48,"verb":"DISPLAY"}
+{"k":"stmt","prog":2,"src":1,"line":49,"verb":"GOBACK"}
+{"k":"end","count":41}
+]])
+
+AT_CLEANUP
+
+
+AT_SETUP([-fdebug-info: WORKING-STORAGE grouped by align-record])
+AT_KEYWORDS([runmisc cobc debug debug-info])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 W-A PIC X(3) VALUE "AAA".
+       01 W-B PIC X VALUE "B".
+       PROCEDURE DIVISION.
+           DISPLAY W-A W-B
+           GOBACK.
+])
+
+AT_CHECK([$COBC -C -falign-record=8 -fdebug-info=prog.cdi prog.cob])
+
+AT_CHECK([$GREP '"k":"data"' prog.cdi], [0],
+[{"k":"data","id":17,"prog":1,"name":"W-A","level":1,"storage":"working","src":1,"line":6,"offset":0,"size":3,"loc":{"sym":"ws_1","add":0},"cat":"alphanumeric","pic":"X(3)"}
+{"k":"data","id":18,"prog":1,"name":"W-B","level":1,"storage":"working","src":1,"line":7,"offset":0,"size":1,"loc":{"sym":"ws_1","add":8},"cat":"alphanumeric","pic":"X"}
+])
+
+AT_CLEANUP
+
+
 AT_SETUP([compiler outputs (path specified)])
 AT_KEYWORDS([runmisc cobc return_path])
 

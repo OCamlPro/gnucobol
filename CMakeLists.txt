@@ -227,7 +227,7 @@ add_executable(cobc ${BISON_preparser_OUTPUTS}
                     cobc/cobc.c cobc/codegen.c cobc/codeoptim.c
 		    cobc/config.c  cobc/error.c
 		    cobc/field.c cobc/help.c cobc/reserved.c
-		    cobc/sqlxfdgen.c cobc/tree.c cobc/tree.h cobc/typeck.c )
+		    cobc/sqlxfdgen.c cobc/debuginfo.c cobc/tree.c cobc/tree.h cobc/typeck.c )
 
 set_property(TARGET cobc PROPERTY RUNTIME_OUTPUT_DIRECTORY cobc)
 

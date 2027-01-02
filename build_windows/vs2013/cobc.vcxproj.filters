@@ -81,6 +81,9 @@
     <ClCompile Include="..\..\cobc\help.c">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\cobc\debuginfo.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\cobc\sqlxfdgen.c">
       <Filter>Source Files</Filter>
     </ClCompile>
