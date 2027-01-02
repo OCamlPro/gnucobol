@@ -181,7 +181,8 @@ static unsigned int		gen_native = 0;
 static unsigned int		gen_custom = 0;
 static unsigned int		gen_figurative = 0;
 static unsigned int		gen_dynamic = 0;
-static char			last_line_num[80] = "";
+static char			*last_line_num = NULL;
+static char			*last_line_num_buff = NULL;
 static int			skip_line_num = 0;
 static int			report_field_id = 0;
 static char			report_field_name[24] = "";
@@ -602,7 +603,7 @@ increase_output_line ()
 		if (skip_line_num > 0)
 			skip_line_num--;
 		else
-		if (last_line_num[0] > ' '
+		if (last_line_num
 		 && cb_cob_line_num) 
 			fprintf (output_target, "%s\n", last_line_num);
 	}
@@ -6279,6 +6280,42 @@ output_c_info (void)
 	}
 }
 
+/* keep the #line directive to the COBOL source that is repeated after
+   each line of C (-G without -fgen-c-line-directives) */
+static void
+set_last_line_num (cb_tree x)
+{
+	static size_t	buff_size = 0;
+	const char	*p = x->source_file;
+	size_t		need;
+	char		*q;
+
+	if (!strcmp (p, COB_DASH)) {
+		p = "<stdin>";
+	}
+	/* "#line", the number, the quotes and each character escaped */
+	need = 32 + 2 * strlen (p);
+	if (need > buff_size) {
+		if (last_line_num_buff) {
+			last_line_num_buff = cobc_main_realloc (last_line_num_buff, need);
+		} else {
+			last_line_num_buff = cobc_main_malloc (need);
+		}
+		buff_size = need;
+	}
+	q = last_line_num_buff
+	  + sprintf (last_line_num_buff, "#line %d \"", x->source_line);
+	for (; *p; p++) {
+		if (*p == '\\' || *p == '"') {
+			*q++ = '\\';
+		}
+		*q++ = *p;
+	}
+	*q++ = '"';
+	*q = 0;
+	last_line_num = last_line_num_buff;
+}
+
 static void
 output_cobol_info (cb_tree x)
 {
@@ -6288,15 +6325,7 @@ output_cobol_info (cb_tree x)
 		return;
 	}
 	if (!cb_flag_c_line_directives) {
-		char *q = last_line_num + strlen(last_line_num);
-		sprintf (last_line_num, "#line %d \"", x->source_line);
-		while (*p) {
-			if (*p == '\\' ) {
-				*q++ = '\\';
-			}
-			*q++ = *p++;
-		}
-		sprintf (q, "\"");
+		set_last_line_num (x);
 	}
 	output ("#line %d \"", x->source_line);
 
@@ -8609,7 +8638,7 @@ output_perform_exit (struct cb_label *l)
 		output_line ("}");
 	}
 	output_newline ();
-	memset(last_line_num, ' ', 30);
+	last_line_num = NULL;
 
 	if (l->flag_declarative_exit) {
 		output_line ("/* Implicit DECLARATIVE return */");

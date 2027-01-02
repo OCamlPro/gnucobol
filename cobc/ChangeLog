@@ -1,6 +1,15 @@
 
 2027-01-02  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
 
+	* codegen.c (set_last_line_num): new function, building the #line
+	  directive repeated after each line of C in a buffer of the needed size,
+	  with the file name escaped as in output_cobol_info
+	* codegen.c (last_line_num): now a pointer, fixing invalid C generated
+	  with -G without -g (empty file name and stray file name line) and a
+	  buffer overflow on long source paths
+	* codegen.c (output_cobol_info, increase_output_line,
+	  output_perform_exit): adjusted
+
 	* codegen.c (output_cobol_info): generate the #line directives to the
 	  COBOL source with -fgen-c-line-directives (implied by -g) too, not
 	  only with -G, as documented in NEWS
