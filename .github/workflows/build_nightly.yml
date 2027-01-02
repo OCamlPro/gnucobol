@@ -628,7 +628,7 @@ jobs:
       MSYS_BASH: C:\MinGW\msys\1.0\bin\bash
 
       MSYSTEM: MINGW32
-      MSYSPKGS: msys-coreutils msys-patch pthreads
+      MSYSPKGS: msys-coreutils msys-patch msys-flex pthreads
 
       MSYS_URL:  https://www.arnoldtrembley.com/MinGW-bkup02.7z
 
@@ -681,7 +681,7 @@ jobs:
         id: restore-msys
         uses: actions/cache/restore@v6
         with:
-          key: cache-msys-${{ matrix.target }}
+          key: cache-msys
           path: ${{ env.MSYS_ROOT }}
 
       - name: MSYS1 cache info
@@ -700,7 +700,7 @@ jobs:
         if: steps.restore-msys.outputs.cache-hit != 'true'
         run: |
           curl -L %MSYS_URL% -o msys.7z
-          7z x msys.7z -o%MSYS_ROOT%
+          7z x -y msys.7z -o%MSYS_ROOT%
 
       - name: Install MSYS1 packages
         if: steps.restore-msys.outputs.cache-hit != 'true'
@@ -719,7 +719,7 @@ jobs:
         if: steps.restore-msys.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          key: cache-msys-${{ matrix.target }}
+          key: cache-msys
           path: ${{ env.MSYS_ROOT }}
 
 
@@ -727,7 +727,7 @@ jobs:
         id: restore-gmp
         uses: actions/cache/restore@v6
         with:
-          key: cache-msys-gmp-${{ matrix.target }}
+          key: cache-msys-gmp
           path: gmp
 
       - name: Build GMP
@@ -746,7 +746,7 @@ jobs:
         if: steps.restore-gmp.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          key: cache-msys-gmp-${{ matrix.target }}
+          key: cache-msys-gmp
           path: gmp
 
 
@@ -754,7 +754,7 @@ jobs:
         id: restore-pdcm
         uses: actions/cache/restore@v6
         with:
-          key: cache-msys-pdcm-${{ matrix.target }}
+          key: cache-msys-pdcm
           path: pdcm
 
       - name: Build PDCurses
@@ -786,7 +786,7 @@ jobs:
         if: steps.restore-pdcm.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          key: cache-msys-pdcm-${{ matrix.target }}
+          key: cache-msys-pdcm
           path: pdcm
 
 
@@ -794,7 +794,7 @@ jobs:
         id: restore-bdb
         uses: actions/cache/restore@v6
         with:
-          key: cache-msys-bdb-${{ matrix.target }}
+          key: cache-msys-bdb
           path: bdb
 
       - name: Build BDB
@@ -821,7 +821,7 @@ jobs:
         if: steps.restore-bdb.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          key: cache-msys-bdb-${{ matrix.target }}
+          key: cache-msys-bdb
           path: bdb
 
 
@@ -829,7 +829,7 @@ jobs:
         id: restore-xml2
         uses: actions/cache/restore@v6
         with:
-          key: cache-msys-xml2-${{ matrix.target }}
+          key: cache-msys-xml2
           path: libxml2
 
       - name: Build LibXML2
@@ -848,7 +848,7 @@ jobs:
         if: steps.restore-xml2.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          key: cache-msys-xml2-${{ matrix.target }}
+          key: cache-msys-xml2
           path: libxml2
 
 
@@ -871,6 +871,8 @@ jobs:
 
       - name: Build GnuCOBOL
         run: |
+          rem To test compatibility with old bison (2.4.2) and flex (2.5.35) versions
+          %MSYS_BASH% -lc "touch cobc/*.l cobc/*.y"
           %MSYS_BASH% -lc "make -C _build --jobs=$(($(nproc)+1))"
 
       - name: Cache newcob.val
