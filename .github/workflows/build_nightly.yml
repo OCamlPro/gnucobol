@@ -700,7 +700,7 @@ jobs:
         if: steps.restore-msys.outputs.cache-hit != 'true'
         run: |
           curl -L %MSYS_URL% -o msys.7z
-          7z x msys.7z -o%MSYS_ROOT%
+          7z x -y msys.7z -o%MSYS_ROOT%
 
       - name: Install MSYS1 packages
         if: steps.restore-msys.outputs.cache-hit != 'true'
@@ -719,7 +719,7 @@ jobs:
         if: steps.restore-msys.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          key: cache-msys-${{ matrix.target }}
+          key: cache-msys
           path: ${{ env.MSYS_ROOT }}
 
 
