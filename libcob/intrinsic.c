@@ -930,10 +930,10 @@ cob_mpf_exp(mpf_t result, const mpf_t src_val)
 
 	if (!set_cob_log_half) setup_cob_log_half ();
 
-	mpf_init2(r, COB_MPF_PREC);
-	mpf_init2(vf3, COB_MPF_PREC);
+	mpf_init2 (r, COB_MPF_PREC);
+	mpf_init2 (vf3, COB_MPF_PREC);
 
-	mpf_abs(vf3, src_val);
+	mpf_abs (vf3, src_val);
 
 	/* reduce arg to accelerate serie convergence */
 	nb_ln_2 = cob_mpf_get_mult_log_2 (r, vf3);
@@ -944,19 +944,19 @@ cob_mpf_exp(mpf_t result, const mpf_t src_val)
 		/* r < 2^-COB_EXP_PREC: already small enough, no scaling */
 		s = 0;
 	}
-	mpf_div_2exp(r, r, s);
+	mpf_div_2exp (r, r, s);
 
 	cob_mpf_exp_core (vf3, r);
 
 	/* Reconstruct  exp(r^(2^s)) */
 	for (n = 0; n < s; n++) {
-		mpf_mul(vf3, vf3, vf3);
+		mpf_mul (vf3, vf3, vf3);
 	}
 
 	/* Reconstruct  exp(src_val)  */
 	/* = 2^nb_ln_2 * exp(r)       */
 	if (nb_ln_2 > 0) {
-		mpf_mul_2exp(vf3, vf3, nb_ln_2);
+		mpf_mul_2exp (vf3, vf3, nb_ln_2);
 	}
 
 	/* inverse of result is exponant < 0 */
@@ -968,8 +968,6 @@ cob_mpf_exp(mpf_t result, const mpf_t src_val)
 
 	mpf_clear(r);
 	mpf_clear(vf3);
-
-	return;
 }
 
 /*
@@ -984,7 +982,7 @@ cob_mpf_get_mult_log_2(mpf_t remainder, const mpf_t src_val)
 	double d;
 
 	d = mpf_get_d (src_val);
-	if (isnan(d) || !isfinite(d)) {
+	if (isnan (d) || !isfinite (d)) {
 		/* Should never go trough this branch */
 		if (mpf_cmp (src_val, cob_log_two) > 0) {
 			mpf_t nb_ln_2;
@@ -1001,13 +999,11 @@ cob_mpf_get_mult_log_2(mpf_t remainder, const mpf_t src_val)
 
 			mpf_clear (nb_ln_2);
 			mpf_clear (half);
-		}
-		else {
+		} else {
 			n = 0;
 		}
-	}
-	else {
-		d = d +  0.5;
+	} else {
+		d = d + 0.5;
 		n = d / 0.69314718055994530941;
 	}
 
@@ -1027,7 +1023,7 @@ cob_mpf_exp_core(mpf_t dst_val, const mpf_t src_val)
 {
 	mpf_t sinh;
 
-	mpf_init2(sinh, COB_MPF_CUTOFF+8);
+	mpf_init2 (sinh, COB_MPF_CUTOFF+8);
 
 	cob_mpf_exp_sinh (sinh, src_val);
 
@@ -1037,8 +1033,6 @@ cob_mpf_exp_core(mpf_t dst_val, const mpf_t src_val)
 	mpf_add (dst_val, dst_val, sinh);
 
 	mpf_clear(sinh);
-
-	return;
 }
 
 /*
@@ -1224,11 +1218,55 @@ cob_mpf_log10 (mpf_t dst_val, const mpf_t src_val)
 	mpf_clear (dst_temp);
 }
 
-/* Trigonometric formulae (formulas?) from Wikipedia */
+/* Takes an angle X as input and calculates the angle Y reduced to [0;PI/2]  */
+/* such that abs( cos(X) ) = abs( cos(Y) ) and abs( sin(X) ) = abs( sin(Y) ) */
+/* and returns the quadrant to which the initial angle belongs (from 0 to 3) */
 
-/* Sin function */
-/* sin (x) = (reduce to pi/2) */
-/* {n = 0, ...} ( (-1 ^ n) * ( x ^ (2n + 1)) / (2n + 1) ) */
+static cob_u16_t
+cob_normalize_angle (mpf_t dst, const mpf_t src_val)
+{
+	mpf_t k;
+	unsigned long n;
+
+	const int sign = mpf_sgn (src_val);
+	if (sign == 0) {
+		mpf_set_ui (dst, 0UL);
+		return 0;
+	}
+
+	mpf_abs (dst, src_val);		/* dst = abs(src_val) */
+
+	mpf_init2 (k, COB_MPF_PREC);
+
+	/* Get quadrant: k = trunc(dst * 2/pi), n = k mod 4 */
+	mpf_mul (k, dst, cob_two_over_pi);	/* cob_two_over_pi = 2/pi, precomputed */
+	mpf_trunc (k, k);
+	n = mpf_get_ui (k) & 3UL;
+
+	/* Compute the reduced angle: dst = dst - k*PI/2 */
+	mpf_mul (k, k, cob_half_pi);
+	mpf_sub (dst, dst, k);
+
+	/* Process quadrant */
+	if (n & 1) {
+		/* if n odd we have to get the complementary angle */
+		mpf_sub (dst, cob_half_pi, dst);
+	}
+
+	if (sign == -1) {
+		n = 3 - n;
+	}
+
+	mpf_clear (k);
+
+	return n;
+}
+
+/* Cos function */
+/* cos(x) = ( 1 - x^2/2 + x^4/4! - x^6/6! ...*/
+/* (x) = (reduced to pi/2) */
+/* The angle is divided by 2^COB_COS_DIVIDE to make it closer to 0 */
+/* We use the equality cos(2X) = 2*cos^2(X)-1 to have the final value*/
 
 static void
 cob_mpf_cos (mpf_t dst_val, const mpf_t src_val)
