@@ -363,6 +363,31 @@ AT_CHECK([$COBCRUN_DIRECT ./progl], [0], [OK
 AT_CLEANUP
 
 
+AT_SETUP([-G: C debugging flags])
+AT_KEYWORDS([runmisc cobc debug])
+
+AT_SKIP_IF([test "$($COBC --info | $GREP COB_DEBUG_FLAGS)" = ""])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       PROCEDURE DIVISION.
+           DISPLAY "OK"
+           STOP RUN.
+])
+
+AT_CHECK([COB_DEBUG_FLAGS=-DCOB_TEST_DEBUG_FLAGS \
+$COBC -G -v -c prog.cob 2>&1 | $GREP -c 'COB_TEST_DEBUG_FLAGS'], [0], [1
+], [])
+# only once with both -g and -G
+AT_CHECK([COB_DEBUG_FLAGS=-DCOB_TEST_DEBUG_FLAGS \
+$COBC -g -G -v -c prog.cob 2>&1 | $GREP -o 'COB_TEST_DEBUG_FLAGS'], [0],
+[COB_TEST_DEBUG_FLAGS
+], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([compiler outputs (path specified)])
 AT_KEYWORDS([runmisc cobc return_path])
 

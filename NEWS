@@ -51,6 +51,12 @@ NEWS - user visible changes				-*- outline -*-
 ** option for guaranteed storage of level 01/77 items in memory and
    their alignment (defaults to "fast C")
 
+** cobc -G (C debug code for use with gdb on the COBOL source) now passes
+   the C debugging options to the C compiler as -g does, so that it does
+   not need -g any more; in addition to -g, it keeps unreachable code and,
+   without -fgen-c-line-directives, repeats the reference to the COBOL
+   source after each line of generated C
+
 * runtime checks: previously conditions missed the generation of runtime checks,
   leading to possible out-of-bounds or null-access there, this was fixed
 

@@ -3177,6 +3177,26 @@ file_replace_extension (const char *file, const char *ext)
 }
 
 /* process command line options */
+/* add the C debugging flags (-g, -G), once */
+static void
+add_c_debug_flags (const char **copt)
+{
+	static int	done = 0;
+
+	if (done) {
+		return;
+	}
+	done = 1;
+#ifdef COB_DEBUG_FLAGS	/* may be hardcoded for some compilers */
+	COBC_ADD_STR (cobc_cflags, " ", cobc_debug_flags, NULL);
+#else
+	if (*copt == NULL) {
+		/* some compilers warn if not explicit passed, so default to -O0 for -g */
+		*copt = CB_COPT_0;
+	}
+#endif
+}
+
 static int
 process_command_line (const int argc, char **argv)
 {
@@ -3494,14 +3514,7 @@ process_command_line (const int argc, char **argv)
 #endif
 			cb_flag_stack_check = 1;
 			cb_flag_symbols = 1;
-#ifdef COB_DEBUG_FLAGS	/* may be hardcoded for some compilers */
-			COBC_ADD_STR (cobc_cflags, " ", cobc_debug_flags, NULL);
-#else
-			if (copt == NULL) {
-				/* some compilers warn if not explicit passed, so default to -O0 for -g */
-				copt = CB_COPT_0;
-			}
-#endif
+			add_c_debug_flags (&copt);
 			break;
 
 		case 'G':
@@ -3510,6 +3523,7 @@ process_command_line (const int argc, char **argv)
 			cb_cob_line_num = 1;
 			cb_flag_symbols = 1;
 			cb_flag_remove_unreachable = 0;
+			add_c_debug_flags (&copt);
 			break;
 
 		case 'd':
