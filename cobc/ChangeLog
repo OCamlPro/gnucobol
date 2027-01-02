@@ -1,6 +1,12 @@
 
 2027-01-02  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
 
+	* codegen.c (output_local_fields, output_internal_function): generate
+	  and register the symbol table for a RECURSIVE program too, so that it
+	  can be dumped
+	* codegen.c (emit_mod_symtab): no LINKAGE items in the symbol table of
+	  a RECURSIVE program
+
 	* codegen.c (emit_one_sym): an index does not take the mark of the
 	  first record of a file, that was then dumped as a redefinition
 

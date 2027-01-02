@@ -10973,6 +10973,56 @@ AT_CHECK([$GREP -E '^ *(01|05) +R' dump.txt], [0],
 AT_CLEANUP
 
 
+AT_SETUP([dump feature with RECURSIVE program])
+AT_KEYWORDS([runmisc Dump RECURSIVE])
+
+AT_DATA([caller.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. caller.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 M-A PIC X(4) VALUE "call".
+       PROCEDURE DIVISION.
+           CALL "prog" USING M-A
+           STOP RUN.
+])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog RECURSIVE.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 W-A PIC X(3) VALUE "xyz".
+       01 W-T.
+          05 W-E PIC X OCCURS 2 INDEXED BY W-X VALUE "Q".
+       LOCAL-STORAGE SECTION.
+       01 L-ONE PIC X(3) VALUE "abc".
+       01 L-TWO PIC 9(3) VALUE 5.
+       LINKAGE SECTION.
+       01 K-P PIC X(4).
+       PROCEDURE DIVISION USING K-P.
+           SET W-X TO 2
+           MOVE "R" TO W-E (W-X)
+           CALL "nonexistentprg"
+           GOBACK.
+])
+
+AT_CHECK([$COMPILE_MODULE -fdump=ALL prog.cob], [0], [], [])
+AT_CHECK([$COMPILE caller.cob], [0], [], [])
+AT_CHECK([COB_DUMP_FILE=dump.txt $COBCRUN_DIRECT ./caller], [1], [], ignore)
+AT_CAPTURE_FILE(./dump.txt)
+AT_CHECK([$GREP -E '^ *(01|05) +[[WL]]-' dump.txt], [0],
+[01        W-A                            'xyz'
+01        W-T.
+  05      W-E (1)                        'Q'
+  05      W-E (2)                        'R'
+01        L-ONE                          'abc'
+01        L-TWO                           005
+], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([PROGRAM-ID / CALL with hyphen and underscore])
 AT_KEYWORDS([runmisc])
 

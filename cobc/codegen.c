@@ -2404,8 +2404,12 @@ emit_mod_symtab (struct cb_program *prog)
 	for (f = prog->local_storage; f; f = f->sister) {
 		emit_symtab (f);
 	}
-	for (f = prog->linkage_storage; f; f = f->sister) {
-		emit_symtab (f);
+	/* the LINKAGE items of a RECURSIVE program have addresses per
+	   activation, not in the module */
+	if (!prog->flag_recursive) {
+		for (f = prog->linkage_storage; f; f = f->sister) {
+			emit_symtab (f);
+		}
 	}
 }
 
@@ -3074,8 +3078,7 @@ output_local_fields (struct cb_program *prog)
 	output_local ("\n/* End of fields */\n\n");
 
 	if (cb_flag_symbols
-	 && prog->prog_type == 0
-	 && !prog->flag_recursive) {	
+	 && prog->prog_type == 0) {
 		FILE			*svout = output_target;
 		int		max;
 		output_target = NULL;
@@ -13516,8 +13519,7 @@ output_internal_function (struct cb_program *prog, cb_tree parameter_list)
 	output_line ("module->cob_procedure_params = cob_procedure_params;");
 	output_newline ();
 	if (cb_flag_symbols
-	 && prog->prog_type == 0
-	 && !prog->flag_recursive) {
+	 && prog->prog_type == 0) {
 		output_line ("module->num_symbols = %s_num_sym;",prog->program_id);
 		output_line ("module->module_symbols = %s_sym_tab;",prog->program_id);
 	} else {
