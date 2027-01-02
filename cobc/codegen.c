@@ -110,18 +110,18 @@ struct string_list {
 struct pic_list {
 	struct pic_list		*next;
 	const cob_pic_symbol	*str;
-	int			length;
+	cob_u32_t	length;
 	int			id;
 };
 
 struct attr_list {
 	struct attr_list	*next;
-	int			pic_id;
 	int			id;
-	int			type;
-	cob_u32_t		digits;
-	int			scale;
-	cob_u32_t		flags;
+	int			pic_id;
+	cob_field_type_t	type;
+	cob_u16_t	digits;
+	cob_s16_t	scale;
+	cob_field_flags_t	flags;
 };
 
 struct field_list {
@@ -1382,7 +1382,13 @@ again:
 static void
 perform_label (const char *to_prefix, int to_lbl, int call_num)
 {
-	if (!cb_flag_computed_goto) {
+	if (cb_flag_computed_goto) {
+		if (call_num < 0) {
+			call_num = cb_id;
+		}
+		output_line ("frame_ptr->return_address_ptr = &&%s%d;",
+			CB_PREFIX_LABEL, call_num);
+	} else {
 		struct label_list	*l;
 		if (call_num > 0) {
 			for (l = label_cache; l && l->call_num != call_num; l = l->next);
@@ -1408,12 +1414,6 @@ perform_label (const char *to_prefix, int to_lbl, int call_num)
 		label_cache = l;
 		output_line ("frame_ptr->return_address_num = %d; /* %s%d */",
 			l->call_num, CB_PREFIX_LABEL, cb_id);
-	} else {
-		if (call_num < 0) {
-			call_num = cb_id;
-		}
-		output_line ("frame_ptr->return_address_ptr = &&%s%d;",
-			CB_PREFIX_LABEL, call_num);
 	}
 	output_line ("goto %s%d;", to_prefix, to_lbl);
 	output_line ("%s%d:", CB_PREFIX_LABEL, cb_id);
@@ -1452,7 +1452,7 @@ cb_emit_decl_case (struct cb_report *r, struct cb_field *f)
 
 	for (p = f; p; p = p->sister) {
 		if (p->report_decl_id) {
-			output_line ("case %d:\t/* %s */",p->report_decl_id,p->name);
+			output_line ("case %d:\t/* %s */", p->report_decl_id, p->name);
 			output_line ("\tframe_ptr++;");
 			output_line ("\tframe_ptr->perform_through = %d;", p->report_decl_id);
 			perform_label (CB_PREFIX_LABEL, p->report_decl_id, generate_bgn_lbl);
@@ -1539,8 +1539,8 @@ output_pic_cache (void)
 /* Attributes */
 
 static int
-lookup_attr (const int type, const cob_u32_t digits, const int scale,
-	     const cob_u32_t flags, cob_pic_symbol *pic, const int lenstr)
+lookup_attr (const cob_field_type_t type, const cob_u32_t digits, const int scale,
+	     const cob_field_flags_t flags, cob_pic_symbol *pic, const int lenstr)
 {
 	const int		pic_id = pic ? lookup_pic (pic, lenstr) : -1;
 	struct attr_list	*l;
@@ -2139,7 +2139,7 @@ output_local_base_cache (void)
 		} else if (fld->index_type == CB_STATIC_INT_INDEX) {
 			output_local ("static int	%s%d;",
 				      CB_PREFIX_BASE, fld->id);
-		} else if( !(fld->report_flag & COB_REPORT_REF_EMITTED)) {
+		} else if (!(fld->report_flag & COB_REPORT_REF_EMITTED)) {
 #ifdef  HAVE_ATTRIBUTE_ALIGNED
 			output_local ("static cob_u8_t	%s%d[%d]%s;",
 				      CB_PREFIX_BASE, fld->id,
@@ -2340,7 +2340,7 @@ output_field_sub (cb_tree x, int subscript)
 	output ("{");
 	output_size (x);
 	output (", ");
-	output_data_sub (x,subscript);
+	output_data_sub (x, subscript);
 	output (", ");
 	output_attr (x);
 	output ("}");
@@ -2373,7 +2373,7 @@ output_emit_field (cb_tree x, const char *cmt)
 					output ("static cob_field %s%d_%d\t= ", CB_PREFIX_FIELD, f->id,i);
 				}
 				output_field_sub (x, i);
-				output_local(";\t/* col%3d %s [%d] */\n",
+				output_local (";\t/* col%3d %s [%d] */\n",
 					f->report_column + (f->size * (i-1)), f->name, i);
 			}
 		} else {
@@ -2387,18 +2387,18 @@ output_emit_field (cb_tree x, const char *cmt)
 				output_local ("%s ", f->name);
 			}
 			if ((f->report_flag & COB_REPORT_COLUMN_RIGHT)) {
-				output_local("RIGHT ");
+				output_local ("RIGHT ");
 			} else
 			if ((f->report_flag & COB_REPORT_COLUMN_LEFT)) {
-				output_local("LEFT ");
+				output_local ("LEFT ");
 			} else
 			if ((f->report_flag & COB_REPORT_COLUMN_CENTER)) {
-				output_local("CENTER ");
+				output_local ("CENTER ");
 			}
 			if (cmt) {
 				output_local (": %s ", cmt);
 			}
-			output_local("*/\n");
+			output_local ("*/\n");
 		}
 	}
 }
@@ -2473,7 +2473,7 @@ output_local_field_cache (struct cb_program *prog)
 		}
 		for (l = prog->report_list; l; l = CB_CHAIN (l)) {
 			rep = CB_REPORT(CB_VALUE(l));
-			if(rep) {
+			if (rep) {
 				output_report_summed_field (rep->records);
 			}
 		}
@@ -4259,7 +4259,7 @@ output_funcall_typed_report (struct cb_funcall *p, const char type)
 			if (r->id) {
 				output_line ("frame_ptr++;");
 				output_line ("frame_ptr->perform_through = 0;");
-				perform_label ("rwmove_",r->id,-1);
+				perform_label ("rwmove_", r->id, -1);
 				output_line("frame_ptr--;");
 			}
 			output("\tctl = cob_report_generate (");
@@ -4277,7 +4277,7 @@ output_funcall_typed_report (struct cb_funcall *p, const char type)
 			if (r->id) {
 				output_line ("\tframe_ptr++;");
 				output_line ("\tframe_ptr->perform_through = 0;");
-				perform_label ("rwmove_",r->id,-1);
+				perform_label ("rwmove_", r->id, -1);
 				output_line ("\tframe_ptr--;");
 				output("\t");
 			}
@@ -4292,7 +4292,7 @@ output_funcall_typed_report (struct cb_funcall *p, const char type)
 	case 'T':	/* Terminate REPORT */
 		generate_id++;
 		generate_bgn_lbl  = -1;
-		if(r->has_declarative) {
+		if (r->has_declarative) {
 			output_block_open ();
 			output_line("static\tint ctl;");
 			output_line("\tctl = 0;");
@@ -4303,7 +4303,7 @@ output_funcall_typed_report (struct cb_funcall *p, const char type)
 			if (r->id) {
 				output_line ("\tframe_ptr++;");
 				output_line ("\tframe_ptr->perform_through = 0;");
-				perform_label ("rwfoot_",r->id,-1);
+				perform_label ("rwfoot_", r->id, -1);
 				output_line ("\tframe_ptr--;");
 			}
 			output ("\tctl = cob_report_terminate (");
@@ -4315,9 +4315,9 @@ output_funcall_typed_report (struct cb_funcall *p, const char type)
 			output_newline ();
 			output_block_close ();
 		} else {
-			if(r->id) {
+			if (r->id) {
 				output_line ("\tframe_ptr++;");
-				perform_label ("rwfoot_", r->id,-1);
+				perform_label ("rwfoot_", r->id, -1);
 				output_line ("\tframe_ptr--;");
 				output ("\t");
 			}
@@ -4346,7 +4346,7 @@ output_funcall_typed_report (struct cb_funcall *p, const char type)
 		break;
 
 	case 'I':	/* Initiate REPORT */
-		if(r->t_lines) {
+		if (r->t_lines) {
 			output_line ("/* Page Limit is %s */",cb_name (r->t_lines));
 			output_prefix ();
 			output ("%s%s.def_lines = ", CB_PREFIX_REPORT, r->cname);
@@ -4354,7 +4354,7 @@ output_funcall_typed_report (struct cb_funcall *p, const char type)
 			output (";");
 			output_newline ();
 		}
-		if(r->t_columns) {
+		if (r->t_columns) {
 			output_line ("/* Page Limit is %s */",cb_name (r->t_columns));
 			output_prefix ();
 			output ("%s%s.def_cols = ", CB_PREFIX_REPORT, r->cname);
@@ -4362,7 +4362,7 @@ output_funcall_typed_report (struct cb_funcall *p, const char type)
 			output (";");
 			output_newline ();
 		}
-		if(r->t_heading) {
+		if (r->t_heading) {
 			output_line ("/* Heading is %s */",cb_name (r->t_heading));
 			output_prefix ();
 			output ("%s%s.def_heading = ", CB_PREFIX_REPORT, r->cname);
@@ -4370,7 +4370,7 @@ output_funcall_typed_report (struct cb_funcall *p, const char type)
 			output (";");
 			output_newline ();
 		}
-		if(r->t_footing) {
+		if (r->t_footing) {
 			output_line ("/* Footing is %s */",cb_name (r->t_footing));
 			output_prefix ();
 			output ("%s%s.def_footing = ", CB_PREFIX_REPORT, r->cname);
@@ -4378,7 +4378,7 @@ output_funcall_typed_report (struct cb_funcall *p, const char type)
 			output (";");
 			output_newline ();
 		}
-		if(r->t_first_detail) {
+		if (r->t_first_detail) {
 			output_line ("/* First Detail is %s */",cb_name (r->t_first_detail));
 			output_prefix ();
 			output ("%s%s.def_first_detail = ", CB_PREFIX_REPORT, r->cname);
@@ -4386,7 +4386,7 @@ output_funcall_typed_report (struct cb_funcall *p, const char type)
 			output (";");
 			output_newline ();
 		}
-		if(r->t_last_detail) {
+		if (r->t_last_detail) {
 			output_line ("/* Last Detail is %s */",cb_name (r->t_last_detail));
 			output_prefix ();
 			output ("%s%s.def_last_detail = ", CB_PREFIX_REPORT, r->cname);
@@ -4394,7 +4394,7 @@ output_funcall_typed_report (struct cb_funcall *p, const char type)
 			output (";");
 			output_newline ();
 		}
-		if(r->t_last_control) {
+		if (r->t_last_control) {
 			output_line ("/* Last Control is %s */",cb_name (r->t_last_control));
 			output_prefix ();
 			output ("%s%s.def_last_control = ", CB_PREFIX_REPORT, r->cname);
@@ -6374,13 +6374,13 @@ output_search (struct cb_search *p)
 static void
 debug_call_by_value(cb_tree x, cb_tree l) {
 	struct cb_field	*f;
-	printf("CB_TREE_TAG(x) = %d\n", CB_TREE_TAG(x));
-	printf("CB_TREE_CLASS(x) = %d\n", CB_TREE_CLASS(x));
-	printf("CB_TREE_TAG(l) = %d\n", CB_TREE_TAG(l));
-	printf("CB_TREE_CLASS(l) = %d\n", CB_TREE_CLASS(l));
+	printf ("CB_TREE_TAG(x) = %d\n", CB_TREE_TAG(x));
+	printf ("CB_TREE_CLASS(x) = %d\n", CB_TREE_CLASS(x));
+	printf ("CB_TREE_TAG(l) = %d\n", CB_TREE_TAG(l));
+	printf ("CB_TREE_CLASS(l) = %d\n", CB_TREE_CLASS(l));
 
 	f = cb_code_field (x);
-	printf("cb_code_field(x)->usage = %d\n", f->usage);
+	printf ("cb_code_field(x)->usage = %d\n", f->usage);
 	return;
 }
 #endif
@@ -6773,8 +6773,8 @@ output_bin_field (const cb_tree x, const cob_u32_t id)
 {
 	int		i;
 	cob_u32_t	size;
-	cob_u32_t	aflags;
 	cob_u32_t	digits;
+	cob_field_flags_t	aflags;
 
 	if (!CB_NUMERIC_LITERAL_P (x)) {
 		return;
@@ -10238,16 +10238,16 @@ output_report_data (struct cb_field *p)
 		|| (p->report_flag & COB_REPORT_PAGE_FOOTING)) {
 			prev_col_pos = report_col_pos = 1;
 		} else {
-			if((p->report_flag & COB_REPORT_COLUMN_PLUS)
+			if ((p->report_flag & COB_REPORT_COLUMN_PLUS)
 			 && p->report_column > 0) {
 				p->report_column = report_col_pos + p->report_column - 1;
 				/*p->report_flag &= ~COB_REPORT_COLUMN_PLUS;*/
-			} else if(p->report_column <= 0) {	/* No COLUMN was given */
+			} else if (p->report_column <= 0) {	/* No COLUMN was given */
 				p->report_column = report_col_pos;
 			}
 			prev_col_pos = report_col_pos;
-			if(p->flag_occurs && p->occurs_max > 1) {
-				if(p->step_count < p->size)
+			if (p->flag_occurs && p->occurs_max > 1) {
+				if (p->step_count < p->size)
 					p->step_count = p->size;
 				x = NULL;
 				idx = 0;
@@ -10255,27 +10255,27 @@ output_report_data (struct cb_field *p)
 					x = CB_VALUE (l);
 					idx++;
 				}
-				if(x && idx >= p->occurs_max) {
+				if (x && idx >= p->occurs_max) {
 					report_col_pos = cb_get_int(x) + p->step_count;
 				} else
-				if(x && idx > 1) {
+				if (x && idx > 1) {
 					report_col_pos = cb_get_int(x) + (p->step_count * (p->occurs_max - idx + 1));
 				} else {
 					report_col_pos = p->report_column + (p->step_count * p->occurs_max);
 				}
-				for(pp=p->parent; pp; pp = pp->parent) {
-					if(pp->flag_occurs) {
+				for (pp=p->parent; pp; pp = pp->parent) {
+					if (pp->flag_occurs) {
 						CB_PENDING_X(CB_TREE(pp), _("Nested OCCURS in report"));
 						break;
 					}
 				}
 			} else
-			if((p->report_flag & COB_REPORT_COLUMN_RIGHT)) {
+			if ((p->report_flag & COB_REPORT_COLUMN_RIGHT)) {
 				report_col_pos = p->report_column + 1;
 				p->report_column =  report_col_pos - p->size;
 			} else
-			if((p->report_flag & COB_REPORT_COLUMN_CENTER)) {
-				if(p->size & 1) {
+			if ((p->report_flag & COB_REPORT_COLUMN_CENTER)) {
+				if (p->size & 1) {
 					p->report_column = p->report_column - ((p->size - 1) / 2);
 					report_col_pos = p->report_column + (p->size / 2) + 1;
 				} else {
@@ -10378,71 +10378,72 @@ output_report_control (struct cb_report *p, int id, cb_tree ctl, cb_tree nx)
 	int	i, bfound, prvid, seq;
 
 	x = CB_VALUE (ctl);
-	s = cb_code_field(x);
-	if(nx) {
-		output_report_control(p, id, nx, CB_CHAIN(nx));
+	s = cb_code_field (x);
+	if (nx) {
+		output_report_control (p, id, nx, CB_CHAIN(nx));
 	}
-	output_local("/* Report %s: CONTROL %s */\n",p->name,s->name);
+	output_local ("/* Report %s: CONTROL %s */\n", p->name, s->name);
 	prvid = 0;
 	for(i = 0; i < p->num_lines; i++) {
-		if(p->line_ids[i]->report_control) {
+		if (p->line_ids[i]->report_control) {
 			struct cb_field *c = cb_code_field (p->line_ids[i]->report_control);
-			if(c == s) {
+			if (c == s) {
 				f = p->line_ids[i];
-				if(f->report_flag & COB_REPORT_CONTROL_HEADING) {
-					output_local("/* CONTROL HEADING: %s */\n",s->name);
-				} else if(f->report_flag & COB_REPORT_CONTROL_FOOTING) {
-					output_local("/* CONTROL FOOTING: %s */\n",s->name);
+				if (f->report_flag & COB_REPORT_CONTROL_HEADING) {
+					output_local ("/* CONTROL HEADING: %s */\n", s->name);
+				} else if (f->report_flag & COB_REPORT_CONTROL_FOOTING) {
+					output_local ("/* CONTROL FOOTING: %s */\n", s->name);
 				}
-				output_local("static cob_report_control_ref %s%d = {",
-						CB_PREFIX_REPORT_REF,p->line_ids[i]->id);
-				if(prvid == 0) {
-					output_local("NULL,");
+				output_local ("static cob_report_control_ref %s%d = {",
+						CB_PREFIX_REPORT_REF, p->line_ids[i]->id);
+				if (prvid == 0) {
+					output_local ("NULL,");
 				} else {
-					output_local("&%s%d,",CB_PREFIX_REPORT_REF,prvid);
+					output_local ("&%s%d,", CB_PREFIX_REPORT_REF, prvid);
 				}
-				output_local("&%s%d",CB_PREFIX_REPORT_LINE,p->line_ids[i]->id);
-				output_local("};\n");
+				output_local ("&%s%d", CB_PREFIX_REPORT_LINE, p->line_ids[i]->id);
+				output_local ("};\n");
 				prvid = p->line_ids[i]->id;
 			}
 		}
 	}
-	output_local ("static cob_report_control   %s%d_%d\t= {", CB_PREFIX_REPORT_CONTROL,id,s->id);
-	if(nx) {
-		output_local("&%s%d_%d,",CB_PREFIX_REPORT_CONTROL,id,cb_code_field(CB_VALUE(nx))->id);
+	output_local ("static cob_report_control   %s%d_%d\t= {", CB_PREFIX_REPORT_CONTROL, id, s->id);
+	if (nx) {
+		output_local ("&%s%d_%d,", CB_PREFIX_REPORT_CONTROL, id, cb_code_field (CB_VALUE(nx))->id);
 	} else {
-		output_local("NULL,");
+		output_local ("NULL,");
 	}
-	output_local ("\"%s\",",s->name);
-	output_local("&%s%d,NULL,NULL",CB_PREFIX_FIELD,s->id);
+	output_local ("\"%s\",", s->name);
+	output_local ("&%s%d, NULL, NULL", CB_PREFIX_FIELD, s->id);
 	bfound = 0;
 	/* CB_PREFIX_REPORT_REF */
 	for(i= p->num_lines-1; i >= 0; i--) {
-		if(p->line_ids[i]->report_control) {
+		if (p->line_ids[i]->report_control) {
 			struct cb_field *c = cb_code_field (p->line_ids[i]->report_control);
-			if(c == s) {
+			if (c == s) {
 				bfound = 1;
-				output_local(",&%s%d",CB_PREFIX_REPORT_REF,p->line_ids[i]->id);
+				output_local (",&%s%d",CB_PREFIX_REPORT_REF, p->line_ids[i]->id);
 				break;
 			}
 		}
 	}
-	if(!bfound) {
-		printf("Control field %s is not referenced in report\n",s->name);
-		output_local(",NULL");
+	if (!bfound) {
+		cb_warning (cb_warn_filler, "control field %s is not referenced in report",
+			s->name);
+		output_local (", NULL");
 	}
 	seq = i = 0;
 	for (l = p->controls; l; l = CB_CHAIN (l)) {
 		x = CB_VALUE (l);
 		f = cb_code_field(x);
 		i++;
-		if(s == f) {
+		if (s == f) {
 			seq = i;
 			break;
 		}
 	}
-	output_local(",%d,0,0,0,0",seq);
-	output_local("};\n");
+	output_local (",%d,0,0,0,0", seq);
+	output_local ("};\n");
 }
 
 static void
@@ -10485,69 +10486,69 @@ output_report_def_fields (int bgn, int id, struct cb_field *f, struct cb_report 
 			output_report_def_fields (0,id,f->children,r,0);
 		}
 		if (f->report_source || f->report_control || (f->report_flag & COB_REPORT_PRESENT)) {
-			output_local("\t\t/* ");
+			output_local ("\t\t/* ");
 			if (f->report_source) {
 				struct cb_field *s = cb_code_field (f->report_source);
-				if(s) output_local("SOURCE %s; ",s->name);
+				if (s) output_local ("SOURCE %s; ", s->name);
 			}
 			if ((f->report_flag & COB_REPORT_PRESENT)) {
-				output_local("PRESENT ");
+				output_local ("PRESENT ");
 				if ((f->report_flag & COB_REPORT_BEFORE))
-					output_local("BEFORE ");
+					output_local ("BEFORE ");
 				else
-					output_local("AFTER ");
+					output_local ("AFTER ");
 				if ((f->report_flag & COB_REPORT_ALL))
-					output_local("ALL ");
+					output_local ("ALL ");
 				if ((f->report_flag & COB_REPORT_PAGE))
-					output_local("PAGE ");
+					output_local ("PAGE ");
 				if (f->report_control) {
 					struct cb_field *s = cb_code_field (f->report_control);
 					if ((f->report_flag & COB_REPORT_PAGE))
-						output_local("OR ");
-					if (s) output_local("%s; ",s->name);
+						output_local ("OR ");
+					if (s) output_local ("%s; ", s->name);
 				}
 			} else
 			if (f->report_control) {
 				struct cb_field *s = cb_code_field (f->report_control);
-				if(s) output_local("CONTROL %s; ",s->name);
+				if (s) output_local ("CONTROL %s; ", s->name);
 			}
-			output_local("*/\n");
+			output_local ("*/\n");
 		}
 		output_local ("static cob_report_field %s%d\t= {", CB_PREFIX_REPORT_FIELD,f->id);
 		if (report_field_id == 0)
-			output_local("NULL,");
+			output_local ("NULL,");
 		else
-			output_local("&%s%d,",CB_PREFIX_REPORT_FIELD,report_field_id);
-		output_local("&%s%d,",CB_PREFIX_FIELD,f->id);
+			output_local ("&%s%d,",CB_PREFIX_REPORT_FIELD,report_field_id);
+		output_local ("&%s%d,",CB_PREFIX_FIELD,f->id);
 	} else {
 		if (subscript == 1) {
 			output_local ("static cob_report_field %s%d\t= {", CB_PREFIX_REPORT_FIELD,f->id);
-			output_local("&%s%d_2,",CB_PREFIX_REPORT_FIELD,f->id);
-			output_local("&%s%d,",CB_PREFIX_FIELD,f->id);
-		} else if(subscript == f->occurs_max) {
-			output_local ("static cob_report_field %s%d_%d\t= {", CB_PREFIX_REPORT_FIELD,f->id,subscript);
+			output_local ("&%s%d_2,",CB_PREFIX_REPORT_FIELD,f->id);
+			output_local ("&%s%d,",CB_PREFIX_FIELD,f->id);
+		} else if (subscript == f->occurs_max) {
+			output_local ("static cob_report_field %s%d_%d\t= {", CB_PREFIX_REPORT_FIELD,f->id, subscript);
 			if (report_field_id == 0)
-				output_local("NULL,");
+				output_local ("NULL,");
 			else
-				output_local("&%s%d,",CB_PREFIX_REPORT_FIELD,report_field_id);
-			output_local("&%s%d_%d,",CB_PREFIX_FIELD,f->id,subscript);
+				output_local ("&%s%d,",CB_PREFIX_REPORT_FIELD,report_field_id);
+			output_local ("&%s%d_%d,",CB_PREFIX_FIELD,f->id, subscript);
 		} else {
-			output_local ("static cob_report_field %s%d_%d\t= {", CB_PREFIX_REPORT_FIELD,f->id,subscript);
-			output_local("&%s%d_%d,",CB_PREFIX_REPORT_FIELD,f->id,subscript+1);
-			output_local("&%s%d_%d,",CB_PREFIX_FIELD,f->id,subscript);
+			output_local ("static cob_report_field %s%d_%d\t= {", CB_PREFIX_REPORT_FIELD,f->id, subscript);
+			output_local ("&%s%d_%d,",CB_PREFIX_REPORT_FIELD,f->id, subscript+1);
+			output_local ("&%s%d_%d,",CB_PREFIX_FIELD,f->id, subscript);
 		}
 	}
 	report_field_id = f->id;
 
 	if (f->report_source) {
 		output_param (f->report_source, 0);
-	} else if(f->report_sum_counter) {
+	} else if (f->report_sum_counter) {
 		output_local ("/* SUM */");
 		output_param (f->report_sum_counter, 0);
 	} else {
 		output_local ("NULL");
 	}
-	output_local(",");
+	output_local (",");
 	if (f->report_control) {
 		output_param (f->report_control, 0);
 	} else {
@@ -10626,7 +10627,7 @@ output_report_def_fields (int bgn, int id, struct cb_field *f, struct cb_report 
 	} else {
 		output_local ("0x%X,%d", f->report_flag&~COB_REPORT_EMITTED, f->report_line);
 	}
-	if(subscript > 1) {
+	if (subscript > 1) {
 		idx = 1;
 		colnum = 1;
 		x = NULL;
@@ -10635,11 +10636,11 @@ output_report_def_fields (int bgn, int id, struct cb_field *f, struct cb_report 
 			x = CB_VALUE (l);
 			colnum = cb_get_int(x);
 		}
-		if(l) {
+		if (l) {
 			x = CB_VALUE (l);
 			output_local (",%d", cb_get_int (x));
 		} else
-		if(idx > 2) {
+		if (idx > 2) {
 			output_local (",%d", colnum + (f->step_count * (subscript - idx + 1)));
 		} else {
 			output_local (",%d", f->report_column + (f->step_count * (subscript - 1)));
@@ -10693,19 +10694,19 @@ output_report_define_lines (int top, struct cb_field *f, struct cb_report *r)
 	if (f->flag_filler) {
 		if (f->report_flag & COB_REPORT_PAGE_HEADING) {
 			strcpy(fname,"PAGE HEADING");
-		} else if(f->report_flag & COB_REPORT_PAGE_FOOTING) {
+		} else if (f->report_flag & COB_REPORT_PAGE_FOOTING) {
 			strcpy(fname,"PAGE HEADING");
-		} else if(f->report_flag & COB_REPORT_HEADING) {
+		} else if (f->report_flag & COB_REPORT_HEADING) {
 			strcpy(fname,"REPORT HEADING");
-		} else if(f->report_flag & COB_REPORT_FOOTING) {
+		} else if (f->report_flag & COB_REPORT_FOOTING) {
 			strcpy(fname,"REPORT FOOTING");
-		} else if(f->report_flag & COB_REPORT_CONTROL_HEADING) {
+		} else if (f->report_flag & COB_REPORT_CONTROL_HEADING) {
 			strcpy(fname,"CONTROL HEADING");
-		} else if(f->report_flag & COB_REPORT_CONTROL_FOOTING) {
+		} else if (f->report_flag & COB_REPORT_CONTROL_FOOTING) {
 			strcpy(fname,"CONTROL FOOTING");
-		} else if(f->report_flag & COB_REPORT_CONTROL_FOOTING_FINAL) {
+		} else if (f->report_flag & COB_REPORT_CONTROL_FOOTING_FINAL) {
 			strcpy(fname,"CONTROL FOOTING FINAL");
-		} else if(f->report_flag & COB_REPORT_CONTROL_HEADING_FINAL) {
+		} else if (f->report_flag & COB_REPORT_CONTROL_HEADING_FINAL) {
 			strcpy(fname,"CONTROL HEADING FINAL");
 		} else {
 			strcpy(fname,"");
@@ -10720,61 +10721,66 @@ output_report_define_lines (int top, struct cb_field *f, struct cb_report *r)
 	} else {
 		sprintf (fname, "%s of ", f->name);
 	}
-	output_local("\n/* %s%s ",fname,r->name);
+	output_local ("\n/* %s%s ",fname,r->name);
 	if ((f->report_flag & COB_REPORT_LINE)
 	&& f->children
 	&& (f->children->report_flag & COB_REPORT_LINE)) {
-		printf("Warning: Ignoring nested LINE %s %d\n",
+		cb_warning (cb_warn_filler, "ignoring nested LINE %s %d\n",
 			(f->report_flag & COB_REPORT_LINE_PLUS)?"PLUS":"",
 			f->report_line);
 		f->report_line = 0;
 		f->report_flag &= ~COB_REPORT_LINE_PLUS;
 		f->report_flag &= ~COB_REPORT_LINE;
 	}
-	if (f->report_flag & COB_REPORT_LINE)
-		output_local("LINE %s %d ",
+	if (f->report_flag & COB_REPORT_LINE) {
+		output_local ("LINE %s %d ",
 			(f->report_flag & COB_REPORT_LINE_PLUS)?"PLUS":"",
 			f->report_line);
-	output_local("*/\n");
+	}
+	output_local ("*/\n");
 	fld_id = 0;
-	if((f->report_flag & COB_REPORT_LINE)
+	if ((f->report_flag & COB_REPORT_LINE)
 	 && f->children != NULL) {
 		output_report_def_fields (1,f->id,f->children,r,0);
 		fld_id = f->children->id;
-	} else if(f->children == NULL) {
-		if(f->report_flag & COB_REPORT_LINE) {
+	} else if (f->children == NULL) {
+		if (f->report_flag & COB_REPORT_LINE) {
 			output_report_def_fields (1,f->id,f,r,0);
 			fld_id = f->id;
 		}
 	}
 	output_local ("static cob_report_line  %s%d\t= {", CB_PREFIX_REPORT_LINE,f->id);
-	if(n == NULL) {
-		output_local("NULL,");
-	} else if(n->level > 1
-	&& !(n->report_flag & COB_REPORT_LINE)) {
-		output_local("NULL, ");
+	if (n == NULL) {
+		output_local ("NULL,");
+	} else
+	if (n->level > 1
+	 && !(n->report_flag & COB_REPORT_LINE)) {
+		output_local ("NULL, ");
 	} else {
-		output_local("&%s%d,",CB_PREFIX_REPORT_LINE,n->id);
+		output_local ("&%s%d,",CB_PREFIX_REPORT_LINE,n->id);
 	}
-	if(c == NULL)
-		output_local("NULL,");
-	else
-		output_local("&%s%d,",CB_PREFIX_REPORT_LINE,c->id);
-	if(fld_id != 0)
-		output_local("&%s%d,",CB_PREFIX_REPORT_FIELD,fld_id);
-	else
-		output_local("NULL,");
-	if(f->report_control) {
+	if (c == NULL) {
+		output_local ("NULL,");
+	} else {
+		output_local ("&%s%d,",CB_PREFIX_REPORT_LINE,c->id);
+	}
+	if (fld_id != 0) {
+		output_local ("&%s%d,",CB_PREFIX_REPORT_FIELD,fld_id);
+	} else {
+		output_local ("NULL,");
+	}
+	if (f->report_control) {
 		output_param (f->report_control, 0);
 	} else {
-		output_local("NULL");
+		output_local ("NULL");
 	}
-	output_local(",%d",f->report_decl_id);
-	if(f->report_decl_id)
-		output_local("/* Declaratives */");
-	output_local(",%d,%d,%d,%d",f->report_flag&~COB_REPORT_EMITTED,
+	output_local (",%d",f->report_decl_id);
+	if (f->report_decl_id) {
+		output_local ("/* Declaratives */");
+	}
+	output_local (",%d,%d,%d,%d",f->report_flag&~COB_REPORT_EMITTED,
 				f->report_line, f->step_count,f->next_group_line);
-	output_local(",%d,0",f->report_flag&~COB_REPORT_EMITTED);
+	output_local (",%d,0",f->report_flag&~COB_REPORT_EMITTED);
 	output_local ("};\n");
 }
 
@@ -10843,56 +10849,56 @@ output_report_sum_counters (const int top, struct cb_field *f, struct cb_report 
 	f->report_flag |= COB_REPORT_SUM_EMITTED;
 
 	if (f->flag_filler) {
-		if(f->report_flag & COB_REPORT_PAGE_HEADING) {
-			strcpy(fname,"PAGE HEADING");
-		} else if(f->report_flag & COB_REPORT_PAGE_FOOTING) {
-			strcpy(fname,"PAGE HEADING");
-		} else if(f->report_flag & COB_REPORT_CONTROL_HEADING) {
-			strcpy(fname,"CONTROL HEADING");
-		} else if(f->report_flag & COB_REPORT_CONTROL_FOOTING) {
-			strcpy(fname,"CONTROL FOOTING");
-		} else if(f->report_flag & COB_REPORT_CONTROL_FOOTING_FINAL) {
-			strcpy(fname,"CONTROL FOOTING FINAL");
-		} else if(f->report_flag & COB_REPORT_CONTROL_HEADING_FINAL) {
-			strcpy(fname,"CONTROL HEADING FINAL");
-		} else {
-			strcpy(fname,"");
+		if (f->report_flag & COB_REPORT_PAGE_HEADING) {
+			strcpy (fname,"PAGE HEADING");
+		} else if (f->report_flag & COB_REPORT_PAGE_FOOTING) {
+			strcpy (fname,"PAGE HEADING");
+		} else if (f->report_flag & COB_REPORT_CONTROL_HEADING) {
+			strcpy (fname,"CONTROL HEADING");
+		} else if (f->report_flag & COB_REPORT_CONTROL_FOOTING) {
+			strcpy (fname,"CONTROL FOOTING");
+		} else if (f->report_flag & COB_REPORT_CONTROL_FOOTING_FINAL) {
+			strcpy (fname,"CONTROL FOOTING FINAL");
+		} else if (f->report_flag & COB_REPORT_CONTROL_HEADING_FINAL) {
+			strcpy (fname,"CONTROL HEADING FINAL");
+		} else { 
+			strcpy (fname,"");
 		}
-		if(f->report_control) {
-			sprintf(&fname[strlen(fname)]," %s",cb_code_field(f->report_control)->name);
+		if (f->report_control) {
+			sprintf (&fname[strlen(fname)]," %s",cb_code_field(f->report_control)->name);
 		}
 	} else {
-		sprintf(fname,"%s",f->name);
+		sprintf (fname,"%s",f->name);
 	}
-	output_local("\n/* %s SUM ",fname);
+	output_local ("\n/* %s SUM ",fname);
 	for (l = f->report_sum_list; l; l = CB_CHAIN (l)) {
 		x = CB_VALUE (l);
-		output_local("%s ",cb_code_field(x)->name);
+		output_local ("%s ",cb_code_field(x)->name);
 	}
-	if(f->report_flag & COB_REPORT_RESET_FINAL)
-		output_local(" RESET ON FINAL ");
-	if(f->report_reset) {
+	if (f->report_flag & COB_REPORT_RESET_FINAL)
+		output_local (" RESET ON FINAL ");
+	if (f->report_reset) {
 		x = CB_VALUE(f->report_reset);
-		output_local(" RESET ON %s ",cb_code_field(x)->name);
+		output_local (" RESET ON %s ",cb_code_field(x)->name);
 	}
-	output_local("*/\n");
+	output_local ("*/\n");
 	ctl_foot = sub_ttl = cross_foot = 0;
 	rsid = f->id;
 	rsseq = rsprv = 0;
 	for (l = f->report_sum_list; l; l = CB_CHAIN (l)) {
 		x = CB_VALUE (l);
-		output_local("static cob_report_sum %s%d_%d = {",CB_PREFIX_REPORT_SUM,rsid,++rsseq);
-		if(rsprv) {
-			output_local("&%s%d_%d,",CB_PREFIX_REPORT_SUM,rsid,rsprv);
+		output_local ("static cob_report_sum %s%d_%d = {",CB_PREFIX_REPORT_SUM,rsid,++rsseq);
+		if (rsprv) {
+			output_local ("&%s%d_%d,",CB_PREFIX_REPORT_SUM,rsid,rsprv);
 		} else {
-			output_local("NULL,");
+			output_local ("NULL,");
 		}
 		z = get_sum_data_field(r, cb_code_field(x));
 		if (z) {
-			output_local("&%s%d",CB_PREFIX_FIELD, z->id);
+			output_local ("&%s%d",CB_PREFIX_FIELD, z->id);
 			sub_ttl = 1;
 		} else {
-			output_local("&%s%d",CB_PREFIX_FIELD, cb_code_field(x)->id);
+			output_local ("&%s%d",CB_PREFIX_FIELD, cb_code_field(x)->id);
 		}
 		output_local ("};");
 		output_local ("\n");
@@ -10900,44 +10906,44 @@ output_report_sum_counters (const int top, struct cb_field *f, struct cb_report 
 	}
 	output_local ("static cob_report_sum_ctr %s%d = {", CB_PREFIX_REPORT_SUM_CTR,++sum_nxt);
 	if (sum_prv) {
-		output_local("&%s%d,",CB_PREFIX_REPORT_SUM_CTR,sum_prv);
+		output_local ("&%s%d,",CB_PREFIX_REPORT_SUM_CTR, sum_prv);
 	} else {
-		output_local("NULL,");
+		output_local ("NULL,");
 	}
 	output_local ("\"%s\",",fname);
-	output_local("&%s%d_%d,",CB_PREFIX_REPORT_SUM,rsid,rsprv);
+	output_local ("&%s%d_%d,",CB_PREFIX_REPORT_SUM,rsid,rsprv);
 	if (f->report_sum_counter) {
-		output_local("&%s%d,",CB_PREFIX_FIELD, cb_code_field(f->report_sum_counter)->id);
+		output_local ("&%s%d,",CB_PREFIX_FIELD, cb_code_field(f->report_sum_counter)->id);
 		z = get_sum_data_field(r, cb_code_field(f->report_sum_counter));
 	} else {
-		output_local("NULL,");
+		output_local ("NULL,");
 		z = NULL;
 	}
 	if (z) {
-		output_local("&%s%d,",CB_PREFIX_FIELD, z->id);
+		output_local ("&%s%d,",CB_PREFIX_FIELD, z->id);
 	} else {
-		output_local("NULL,");
+		output_local ("NULL,");
 	}
 	for (p = f; p; p = p->parent) {
 		if (p->report_control) {
-			output_local("&%s%d_%d,",
+			output_local ("&%s%d_%d,",
 				CB_PREFIX_REPORT_CONTROL, r_ctl_id, cb_code_field(p->report_control)->id);
 			break;
-		} else if(p->report_flag & COB_REPORT_CONTROL_FOOTING_FINAL) {
+		} else if (p->report_flag & COB_REPORT_CONTROL_FOOTING_FINAL) {
 			ctl_foot = 1;
-			output_local("NULL,");
+			output_local ("NULL,");
 			break;
 		}
 	}
 	if (p == NULL) {
-		output_local("NULL, /* No CONTROL field */");
+		output_local ("NULL, /* No CONTROL field */");
 	}
 	if (f && f->report_flag & COB_REPORT_RESET_FINAL) {
-		output_local("1");
+		output_local ("1");
 	} else {
-		output_local("0");
+		output_local ("0");
 	}
-	output_local(",%d,%d,%d",ctl_foot,sub_ttl,cross_foot);
+	output_local (",%d,%d,%d", ctl_foot, sub_ttl, cross_foot);
 	output_local ("};\n");
 	sum_prv = sum_nxt;
 }
@@ -10949,18 +10955,18 @@ output_report_definition (struct cb_report *p, struct cb_report *n)
 	struct cb_field *s = NULL;
 	cb_tree	l;
 
-	output_local("\n");
+	output_local ("\n");
 	for(i= p->num_lines - 1; i >= 0; i--) {
-		if(p->line_ids[i]->level == 1)
-			output_report_define_lines(1,p->line_ids[i], p);
+		if (p->line_ids[i]->level == 1)
+			output_report_define_lines(1, p->line_ids[i], p);
 	}
 	output_local ("\n");
-	if(p->controls) {
+	if (p->controls) {
 		for (l = p->controls; l; l = CB_CHAIN (l)) {
 			s = cb_code_field(l);
 			s->count++;
 		}
-		output_report_control(p,++r_ctl_id,p->controls,CB_CHAIN(p->controls));
+		output_report_control(p,++r_ctl_id, p->controls,CB_CHAIN(p->controls));
 		output_local ("\n");
 	}
 	sum_prv = 0;
@@ -10971,9 +10977,9 @@ output_report_definition (struct cb_report *p, struct cb_report *n)
 	}
 
 	output_local ("\n");
-	output_local ("static cob_report %s%s = {\n", CB_PREFIX_REPORT,p->cname);
-	output_local ("\t\t\"%s\",\n\t\t",p->name);
-	if(n != NULL) {
+	output_local ("static cob_report %s%s = {\n", CB_PREFIX_REPORT, p->cname);
+	output_local ("\t\t\"%s\",\n\t\t", p->name);
+	if (n != NULL) {
 		output_local ("&%s%s,", CB_PREFIX_REPORT, n->cname);	/* next report */
 	} else {
 		output_local ("NULL,");
@@ -10983,37 +10989,37 @@ output_report_definition (struct cb_report *p, struct cb_report *n)
 		output_param (p->page_counter, 0);
 		output_local (",");
 	} else {
-		output_local("NULL,");
+		output_local ("NULL,");
 	}
 	if (p->line_counter) {
 		output_param (p->line_counter, 0);
 		output_local (",");
 	} else {
-		output_local("NULL,");
+		output_local ("NULL,");
 	}
-	if(p->num_lines > 0) {
-		output_local ("&%s%d,",CB_PREFIX_REPORT_LINE,p->line_ids[0]->id);
+	if (p->num_lines > 0) {
+		output_local ("&%s%d,",CB_PREFIX_REPORT_LINE, p->line_ids[0]->id);
 	} else {
-		output_local("NULL,");
+		output_local ("NULL,");
 	}
-	if(p->controls) {
+	if (p->controls) {
 		s = cb_code_field(p->controls);
-		output_local ("&%s%d_%d,",CB_PREFIX_REPORT_CONTROL,r_ctl_id,s->id);
+		output_local ("&%s%d_%d,",CB_PREFIX_REPORT_CONTROL, r_ctl_id, s->id);
 	} else {
-		output_local("NULL,");
+		output_local ("NULL,");
 	}
-	if(sum_prv > 0) {
-		output_local("&%s%d,",CB_PREFIX_REPORT_SUM_CTR,sum_prv);
+	if (sum_prv > 0) {
+		output_local ("&%s%d,",CB_PREFIX_REPORT_SUM_CTR, sum_prv);
 	} else {
-		output_local("NULL,");
+		output_local ("NULL,");
 	}
 	output_local ("\n");
 	output_local ("\t\t%d,%d,%d,%d,%d,%d,%d,\n",
-			p->lines,p->columns,p->heading,
-			p->first_detail,p->last_control,
-			p->last_detail,p->footing);
+			p->lines, p->columns, p->heading,
+			p->first_detail, p->last_control,
+			p->last_detail, p->footing);
 	output_local ("\t\t0,0,0,0,0,");
-	output_local ("%d,%d\n",p->control_final,p->global);
+	output_local ("%d,%d\n", p->control_final, p->global);
 	output_local ("};\n");
 }
 
@@ -12202,7 +12208,7 @@ output_internal_function (struct cb_program *prog, cb_tree parameter_list)
 		if (f->flag_item_based) {
 			if (!seen) {
 				seen = 1;
-				output_local("\n/* BASED WORKING-STORAGE SECTION */\n");
+				output_local ("\n/* BASED WORKING-STORAGE SECTION */\n");
 			}
 			output_local ("static unsigned char\t*%s%d = NULL; /* %s */\n",
 				CB_PREFIX_BASE, f->id, f->name);
@@ -12221,7 +12227,7 @@ output_internal_function (struct cb_program *prog, cb_tree parameter_list)
 		if (f->flag_item_based) {
 			if (!seen) {
 				seen = 1;
-				output_local("\n/* BASED LOCAL-STORAGE */\n");
+				output_local ("\n/* BASED LOCAL-STORAGE */\n");
 			}
 			output_local ("static unsigned char\t*%s%d = NULL; /* %s */\n",
 				CB_PREFIX_BASE, f->id, f->name);
@@ -12981,7 +12987,7 @@ output_internal_function (struct cb_program *prog, cb_tree parameter_list)
 		if (label_cache) {
 			output_line (" switch (frame_ptr->return_address_num) {");
 			for (pl = label_cache; pl; pl = pl->next) {
-				output_line (" case %d:", pl->call_num);
+				output_line (" case %u:", pl->call_num);
 				output_line ("   goto %s%d;", CB_PREFIX_LABEL, pl->id);
 			}
 			output_line (" }");

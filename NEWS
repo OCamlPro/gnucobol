@@ -92,7 +92,21 @@ NEWS - user visible changes				-*- outline -*-
 
   more work in progress
 
-* Changes that potentially effect recompilation of existing programs:
+* Changes that potentially affect existing programs:
+
+** MOVE statement: if the source item has a floating-point data-type and the
+   target does not, then the behaviour is implementor defined; previous versions
+   truncated so a MOVE to and back from floating-point was often off by 1 in the
+   last digit;
+   we now follow IBM, so in those cases use an intermediate item and a final
+   COMPUTE no-float-dest = intermediate ROUNDED NEAREST-AWAY-FROM-ZERO
+
+** SEQUENTIAL files: READ of an incomplete last record now returns io status
+   04 instead of 00; for variable-length records, a bad record length on READ
+   now returns io status 30 instead of 39, and a REWRITE after an incomplete
+   READ returns io status 44
+
+* Changes that potentially affect recompilation of existing programs:
 
 ** runtime checks for invalid numerical data in emitter fields of MOVE or SET
    statements are now performed only when at least one receiver field
@@ -104,6 +118,10 @@ NEWS - user visible changes				-*- outline -*-
    and need to preserve the behaviour (we highly suggest to fix the programs
    instead), you can disable the most likely ones by compiling with
    -fno-ec=SIZE-TRUNCATION -fno-ec=SIZE-ZERO-DIVIDE
+
+** the check for maximum digits now applies to all numeric data items, including
+   those of category numeric-edited, and also takes dialect-specific limits into
+   account, see -fnumeric-literal-length
 
 ** The common extension CALL ... USING numeric-literal now passes data according
    to the specified -std which may switch to big-endian and truncates passed
@@ -136,6 +154,12 @@ NEWS - user visible changes				-*- outline -*-
 
 ** a division by zero in a subscript or a reference modification does not
    abort with SIGFPE any more, but raises EC-SIZE-ZERO-DIVIDE
+
+** variable-length RECORD SEQUENTIAL files: REWRITE of a record shorter than
+   the maximum size was refused with io status 44, and REWRITE after a
+   truncated READ wrote the data at the wrong position in the file
+
+** LINE SEQUENTIAL files: REWRITE with COB_LS_NULLS wrote bad data
 
 * Changes to the COBOL compiler (cobc) options:
 
@@ -176,6 +200,9 @@ NEWS - user visible changes				-*- outline -*-
 
 ** New option --gentable to build EBCDIC/ASCII translation tables,
    for use with -febcdic-table
+
+** New warning -Wmove-alnum-to-num (not enabled by -Wall or -Wextra) for
+   MOVE of an alphanumeric item to a numeric item
 
 ** Option -ftab-width can now receive a list of comma-separated widths,
    such as "6,1,4", indicating the width of each tabulation, the last one
@@ -351,7 +378,7 @@ For more known issues see the bug tracker.
 
 ** the system function x'91' has been extended to support more functions
 
-* Changes that potentially effect existing programs:
+* Changes that potentially affect existing programs:
 
 ** ALLOCATE statement: earlier versions of GnuCOBOL initialized the memory
    (to binary zero) if the INITIALIZED clause was not specified,
@@ -452,7 +479,7 @@ For more known issues see the bug tracker.
    if you set those via COB_SWITCH environment variables you need to adjust
    their numbers
 
-* Changes that potentially effect recompilation of existing programs:
+* Changes that potentially affect recompilation of existing programs:
 
 ** the reserved word list and intrinsic functions was updated, especially
    to cater for new features of COBOL 2023; if compiling with any non-strict

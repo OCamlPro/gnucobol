@@ -965,7 +965,7 @@ copy_into_field (struct cb_field *source, struct cb_field *target)
 						newsize = 36;
 					}
 					sprintf (pic, "9(%u)", newsize);
-					new_pic = cb_build_picture (pic);
+					new_pic = cb_build_picture (pic, 0);
 					break;
 				}
 
@@ -980,7 +980,7 @@ copy_into_field (struct cb_field *source, struct cb_field *target)
 					if (modifier > 0) {
 						sprintf (pic, "9(%d)", modifier);
 						strcat (pic, target->pic->orig);
-						new_pic = cb_build_picture (pic);
+						new_pic = cb_build_picture (pic, 0);
 					} else {
 						CB_PENDING_X (CB_TREE (target), "LIKE ... negative-integer");
 					}
@@ -1007,14 +1007,14 @@ copy_into_field (struct cb_field *source, struct cb_field *target)
 			} else {
 				sprintf (pic, "X(%d)", size_implied);
 			}
-			new_pic = cb_build_picture (pic);
+			new_pic = cb_build_picture (pic, 0);
 #endif
 		}
 		if (new_pic) {
 			target->pic = new_pic;
 		} else if (target->pic) {
 			/* CHECKME: is there any use in re-building the PIC? */
-			target->pic = cb_build_picture (target->pic->orig);
+			target->pic = cb_build_picture (target->pic->orig, 0);
 		}
 	}
 
@@ -1132,7 +1132,7 @@ create_implicit_picture (struct cb_field *f)
 			/* done later*/
 		} else {
 			f->flag_no_field = 1;
-			f->pic = cb_build_picture ("X");
+			f->pic = cb_build_picture ("X", 1);
 			return 0;
 		}
 
@@ -1147,7 +1147,7 @@ create_implicit_picture (struct cb_field *f)
 		} else {
 			sprintf (pic, "X(%d)", size_implied);
 		}
-		f->pic = cb_build_picture (pic);
+		f->pic = cb_build_picture (pic, 1);
 		if (f->size < size_implied) {
 			f->size = size_implied;
 		}
@@ -1177,7 +1177,7 @@ create_implicit_picture (struct cb_field *f)
 			size_implied = 1;
 			strcpy (pic, "X");
 		}
-		f->pic = cb_build_picture (pic);
+		f->pic = cb_build_picture (pic, 1);
 		if (f->size < size_implied) {
 			f->size = size_implied;
 		}
@@ -1209,11 +1209,11 @@ create_implicit_picture (struct cb_field *f)
 				f->usage = CB_USAGE_DISPLAY;
 				f->size = lp->size;
 			}
-			f->pic = cb_build_picture (pic);
+			f->pic = cb_build_picture (pic, 1);
 			f->pic->category = CB_CATEGORY_NUMERIC;
 		} else {
 			sprintf (pic, "X(%d)", (int)lp->size);
-			f->pic = cb_build_picture (pic);
+			f->pic = cb_build_picture (pic, 1);
 			f->pic->category = CB_CATEGORY_ALPHANUMERIC;
 			f->usage = CB_USAGE_DISPLAY;
 			f->size = lp->size;
@@ -1252,7 +1252,7 @@ create_implicit_picture (struct cb_field *f)
 	} else {
 		sprintf (pic, "X(%d)", size_implied);
 	}
-	f->pic = cb_build_picture (pic);
+	f->pic = cb_build_picture (pic, 1);
 	f->pic->category = CB_CATEGORY_ALPHANUMERIC;
 	f->usage = CB_USAGE_DISPLAY;
 	if (f->size < size_implied) {
@@ -1286,7 +1286,7 @@ validate_any_length_item (struct cb_field *f)
 
 	if (!f->pic) {
 		const char *pic = f->flag_any_numeric ? "9" : "X";
-		f->pic = cb_build_picture (pic);
+		f->pic = cb_build_picture (pic, 0);
 		return 0;
 	}
 	
@@ -2467,8 +2467,7 @@ setup_parameters (struct cb_field *f)
 	case CB_USAGE_HNDL_MENU:
 	case CB_USAGE_HNDL_VARIANT:
 	case CB_USAGE_HNDL_LM:
-		f->pic = cb_build_picture ("S9(9)");
-		f->pic->flag_is_calculated = 1;
+		f->pic = cb_build_picture ("S9(9)", 1);;
 #if 0
 		/* REMIND: The category should be set, but doing so causes
 		 * other problems as more checks need to be added to
@@ -2481,40 +2480,33 @@ setup_parameters (struct cb_field *f)
 		break;
 
 	case CB_USAGE_LENGTH:
-		f->pic = cb_build_picture ("9(9)");
-		f->pic->flag_is_calculated = 1;
+		f->pic = cb_build_picture ("9(9)", 1);
 		break;
 
 	case CB_USAGE_POINTER:
 	case CB_USAGE_PROGRAM_POINTER:
 #ifdef COB_64_BIT_POINTER
-		f->pic = cb_build_picture ("9(17)");
+		f->pic = cb_build_picture ("9(17)", 1);
 #else
-		f->pic = cb_build_picture ("9(10)");
+		f->pic = cb_build_picture ("9(10)", 1);
 #endif
-		f->pic->flag_is_calculated = 1;
 		break;
 	case CB_USAGE_FLOAT:
-		f->pic = cb_build_picture ("S9(7)V9(8)");
-		f->pic->flag_is_calculated = 1;
+		f->pic = cb_build_picture ("S9(7)V9(8)", 1);
 		break;
 	case CB_USAGE_LONG_DOUBLE:
-		f->pic = cb_build_picture ("S9(19)V9(19)");
-		f->pic->flag_is_calculated = 1;
+		f->pic = cb_build_picture ("S9(19)V9(19)", 1);
 		break;
 	case CB_USAGE_DOUBLE:
-		f->pic = cb_build_picture ("S9(17)V9(17)");
-		f->pic->flag_is_calculated = 1;
+		f->pic = cb_build_picture ("S9(17)V9(17)", 1);
 		break;
 	case CB_USAGE_FP_DEC64:
 		/* RXWRXW - Scale Fix me */
-		f->pic = cb_build_picture ("S9(17)V9(16)");
-		f->pic->flag_is_calculated = 1;
+		f->pic = cb_build_picture ("S9(17)V9(16)", 1);
 		break;
 	case CB_USAGE_FP_DEC128:
 		/* RXWRXW - Scale Fix me */
-		f->pic = cb_build_picture ("S999V9(34)");
-		f->pic->flag_is_calculated = 1;
+		f->pic = cb_build_picture ("S999V9(34)", 1);
 		break;
 
 	case CB_USAGE_COMP_5:
@@ -2524,11 +2516,11 @@ setup_parameters (struct cb_field *f)
 	case CB_USAGE_COMP_N:
 		if (f->pic->category == CB_CATEGORY_ALPHANUMERIC) {
 			if (f->pic->size > 8) {
-				f->pic = cb_build_picture ("9(36)");
+				f->pic = cb_build_picture ("9(36)", 1);
 			} else {
 				char		pic[8];
 				sprintf (pic, "9(%u)", pic_digits[f->pic->size - 1]);
-				f->pic = cb_build_picture (pic);
+				f->pic = cb_build_picture (pic, 1);
 			}
 		}
 #ifndef WORDS_BIGENDIAN

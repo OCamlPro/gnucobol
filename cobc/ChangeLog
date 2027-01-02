@@ -1,4 +1,43 @@
 
+2026-12-14  Simon Sobisch <simonsobisch@gnu.org>
+
+	* tree.c, tree.h, scanner.l (check_lit_length): externalize the function
+	  and use it in scanner.l for deduplication
+	* typeck.c (check_num_pic_length): moved test out of cb_build_picture and
+	  additionally compare with dialect-specific numeric literal length
+	* typeck.c (cb_build_picture): check max-digits in PICTURE also for
+	  numeric-edited items, new parameter is_computed to skip this check,
+	  especially for internal PIC originating from USAGEs
+	* field.c, parser.y, scanner.l, tree.c, typeck.c: adjusted for new
+	  parameter in cb_build_picture
+	* codegen.c (pic_list, attr_list): apply some of the libcob types
+	  to the matching part in codegen as well
+	* codegen.c: minor refactor, move two user messages to cb_warning
+
+2026-12-12  David Declerck <david.declerck@ocamlpro.com>
+
+	* parser.y (collating_sequence_clause, collating_sequence_clause_key,
+	  coll_sequence_values): fix crash on COLLATING SEQUENCE IS NATIVE,
+	  also FOR NATIONAL
+	* parser.y (pending_national_collation): new helper
+	* typeck.c (cb_validate_program_environment): fix crash on SYMBOLIC
+	  CHARACTERS IN STANDARD-1 / STANDARD-2
+	* typeck.c (validate_alphabet): fix SYMBOLIC CHARACTERS IN an alphabet
+	  that IS NATIVE
+
+2026-12-12  David Declerck <david.declerck@ocamlpro.com>
+
+	* cobc.c (cobc_xref_set_receiving): skip targets not
+	  resolving to a field
+
+2026-11-20  David Declerck <david.declerck@ocamlpro.com>
+	    Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
+
+	* warning.def: new CB_EXPLWARNDEF for warnings only enabled explicitly
+	* cobc.h, cobc.c, error.c, help.c: handle CB_EXPLWARNDEF
+	* warning.def: new warning -Wmove-alnum-to-num (CB_EXPLWARNDEF)
+	* typeck.c (validate_move): raise it on MOVE of alphanumeric to numeric
+
 2026-11-12  Simon Sobisch <simonsobisch@gnu.org>
 
 	* typeck.c, tree.h, parser.y (cb_setup_prototype): renamed + moved from

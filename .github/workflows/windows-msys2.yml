@@ -21,6 +21,7 @@ jobs:
         run: |
           git config --global user.name github-actions
           git config --global user.email github-actions-bot@users.noreply.github.com
+          git config --global core.autocrlf false
 
       - name: Checkout code
         uses: actions/checkout@v7
@@ -49,13 +50,14 @@ jobs:
           # without any optional packages as one-time build speeding up this part
           ../configure --without-curses --without-db --without-xml2 --without-json \
                        --without-iconv --disable-dependency-tracking
+          cp config.log ../config-dist.log
 
       - name: Upload config.log
         uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: config-dist.log
-          path: _build/config.log
+          path: config-dist.log
+          archive: false
 
       - name: Build GnuCOBOL source distribution
         shell: msys2 {0}
@@ -89,7 +91,7 @@ jobs:
     steps:
 
       - name: Get CI dist tarball
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: gnucobol-ci source distribution msys2
 
@@ -108,12 +110,13 @@ jobs:
             echo CFGOPT="--with-pkgversion=GnuCOBOL-CI-MSYS2-Debug --enable-debug --enable-cobc-internal-checks --enable-hardening" >> $env:GITHUB_ENV
           }
           # Common options (dependencies)
-          echo CFGOPT="$env:CFGOPT --with-math=gmp --with-curses=ncursesw --with-xml2" >> $env:GITHUB_ENV
-          # Conditional inclusion of --with-db (MSYS2 does not provide 32bit builds for BDB any more)
-          if ("${{ matrix.sys }}" -ne "mingw32") {
-            echo CFGOPT="$env:CFGOPT --with-db --with-json=json-c" >> $env:GITHUB_ENV
+          echo CFGOPT="$env:CFGOPT --with-math=gmp" >> $env:GITHUB_ENV
+          # Conditional inclusion of many packages as upstream MSYS2 removes builds for deprecated mingw
+          # Note: we may switch to local building for at least some of them (or alternative packages)
+          if ("${{ matrix.sys }}" -notlike "mingw*") {
+            echo CFGOPT="$env:CFGOPT --with-curses=ncursesw --with-xml2 --with-db --with-json=json-c" >> $env:GITHUB_ENV
           } else {
-            echo CFGOPT="$env:CFGOPT --without-db --without-xml2 --with-json=local" >> $env:GITHUB_ENV
+            echo CFGOPT="$env:CFGOPT --without-curses --without-xml2 --without-db --with-json=local" >> $env:GITHUB_ENV
           }
 
       - name: Install packages
@@ -122,23 +125,25 @@ jobs:
           release: false
           update: true
           msystem: ${{ matrix.sys }}
-          install: autoconf automake make libtool flex bison
+          suppress-deprecation-warnings: msystem-mingw32 msystem-mingw64
+          install: make sed diffutils perl
                    mingw-w64-${{ matrix.env }}-cc
                    mingw-w64-${{ matrix.env }}-gmp
-                   mingw-w64-${{ matrix.env }}-ncurses
 
       - name: Install BDB, JSON-C and LibXML packages
-        if: ${{ matrix.sys != 'mingw32' }}  # MSYS2 does not provide 32-bit builds for these any more
+        if: ${{ !startsWith(matrix.sys, 'mingw') }}  # MSYS2 does not provide builds for these any more
         uses: msys2/setup-msys2@v2
         with:
           release: false
           msystem: ${{ matrix.sys }}
-          install: mingw-w64-${{ matrix.env }}-db
+          suppress-deprecation-warnings: msystem-mingw32 msystem-mingw64
+          install: mingw-w64-${{ matrix.env }}-ncurses
+                   mingw-w64-${{ matrix.env }}-db
                    mingw-w64-${{ matrix.env }}-json-c
                    mingw-w64-${{ matrix.env }}-libxml2
 
       - name: Download cJSON
-        if: ${{ matrix.sys == 'mingw32' }}  # MSYS2 32-bit : use cJSON instead of JSON-C
+        if: ${{ startsWith(matrix.sys, 'mingw') }} # MSYS2 mingw : use cJSON instead of JSON-C
         shell: cmd
         run: curl -LO %CJSON_URL%/cJSON.{c,h} --output-dir libcob
 
@@ -151,13 +156,14 @@ jobs:
           # this no longer seems necessary today
           # PATH="$PATH:/c/Program Files/Git/usr/bin"
           ../configure $CFGOPT
+          cp config.log ../config-${{ matrix.sys }}-${{ matrix.target }}.log
 
       - name: Upload config.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: config-${{ matrix.sys }}-${{ matrix.target }}.log
-          path: _build/config.log
+          path: config-${{ matrix.sys }}-${{ matrix.target }}.log
+          archive: false
 
       - name: Build GnuCOBOL
         shell: msys2 {0}
@@ -203,13 +209,15 @@ jobs:
           # and the later only with 2 jobs
           make -C _build check TESTSUITEFLAGS="--jobs=2" || \
           make -C _build check TESTSUITEFLAGS="--recheck --verbose"
+          cp _build/tests/testsuite.log \
+             testsuite-${{ matrix.sys }}-${{ matrix.target }}.log
 
       - name: Upload testsuite.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: testsuite-${{ matrix.sys }}-${{ matrix.target }}.log
-          path: _build/tests/testsuite.log
+          path: testsuite-${{ matrix.sys }}-${{ matrix.target }}.log
+          archive: false
 
       - name: Package GnuCOBOL MinGW nightly
         shell: msys2 {0}

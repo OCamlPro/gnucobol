@@ -51,14 +51,15 @@ jobs:
                        --enable-cobc-internal-checks \
                        --enable-hardening \
                        --with-pkgversion="GnuCOBOL CI"
+          cp config.log ../config-${{ matrix.os }}.log
           echo "VERSION=PACKAGE_VERSION" | cpp -P -imacros config.h | tr -d \" >> $GITHUB_ENV
 
       - name: Upload config.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: config-${{ matrix.os }}.log
-          path: _build/config.log
+          path: config-${{ matrix.os }}.log
+          archive: false
 
       - name: Build GnuCOBOL
         run: make -C _build --jobs=$(($(nproc)+1))
@@ -71,13 +72,14 @@ jobs:
         run: |
           make -C _build check TESTSUITEFLAGS="--jobs=$(($(nproc)+1))" || \
           make -C _build check TESTSUITEFLAGS="--recheck --verbose"
+          cp _build/tests/testsuite.log testsuite-${{ matrix.os }}.log
 
       - name: Upload testsuite.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: testsuite-${{ matrix.os }}.log
-          path: _build/tests/testsuite.log
+          path: testsuite-${{ matrix.os }}.log
+          archive: false
 
       - name: Cache newcob.val
         uses: actions/cache@v6

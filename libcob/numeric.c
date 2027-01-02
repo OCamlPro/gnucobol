@@ -1,5 +1,5 @@
 /*
-   Copyright (C) 2001-2012, 2014-2024 Free Software Foundation, Inc.
+   Copyright (C) 2001-2012, 2014-2026 Free Software Foundation, Inc.
    Written by Keisuke Nishida, Roger While, Simon Sobisch, Ron Norman,
    Chuck Haatveet
 
@@ -848,11 +848,13 @@ cob_decimal_set_ieee128dec (cob_decimal *d, const cob_field *f)
 
 /* Decimal <-> GMP float */
 
+/* converting from mpf_t to cob_decimal up to given digits,
+   note: expects the caller to check for zero value */
 static void
-cob_decimal_set_mpf_core (cob_decimal *d, const mpf_t src)
+cob_decimal_set_mpf_core_digits (cob_decimal *d, const mpf_t src,
+		const size_t digits)
 {
-	cob_sli_t	scale;
-	cob_sli_t	len;
+	cob_sli_t	len, scale;
 
 	/* we now convert from mpf to cob_decimal, to do so without
 	   loosing anything we need to use an intermediate string conversion
@@ -860,14 +862,12 @@ cob_decimal_set_mpf_core (cob_decimal *d, const mpf_t src)
 		the string conversion provides us with the scale already) */
 	{
 		char buffer[COB_MAX_INTERMEDIATE_FLOATING_SIZE + 2];
-		mpf_get_str (buffer, &scale, 10, COB_MAX_INTERMEDIATE_FLOATING_SIZE, src);
+
+		mpf_get_str (buffer, &scale, 10, digits, src);
 		len = (cob_sli_t)strlen (buffer);
+		mpz_set_str (d->value, buffer, 10);
 		if (buffer[0] == '-') {
-			mpz_set_str (d->value, buffer + 1, 10);
-			mpz_neg (d->value, d->value);
 			len--;
-		} else {
-			mpz_set_str (d->value, buffer, 10);
 		}
 	}
 
@@ -889,7 +889,7 @@ cob_decimal_set_mpf (cob_decimal *d, const mpf_t src)
 		d->scale = 0;
 		return;
 	}
-	cob_decimal_set_mpf_core (d, src);
+	cob_decimal_set_mpf_core_digits (d, src, COB_MAX_INTERMEDIATE_FLOATING_SIZE);
 }
 
 void
@@ -910,11 +910,72 @@ cob_decimal_get_mpf (mpf_t dst, const cob_decimal *d)
 	}
 }
 
+#define COB_POW5_MAX	112	/* 2^53 * 5^112 < 10^95: never hits the 96 digit rounding */
+#define COB_POW2_MAX	260	/* 2^(53+260) < 10^96 */
+
+static mpz_t	cob_pow5[COB_POW5_MAX + 1];	/* init/clear next to cob_mpft */
+static int  	cob_pow5_used = 0;
+
+static void
+init_cob_pow5 ()
+{
+	int i;
+	for (i = 0; i <= COB_POW5_MAX ; i++) {
+		mpz_init (cob_pow5[i]);
+		mpz_ui_pow_ui (cob_pow5[i], 5UL, (cob_uli_t)i);
+	}
+	cob_pow5_used = 1;
+}
+
 /* Double */
+
+/* exact, string-free conversion for everything that fits into 96 digits;
+   this also provides a fast-path for all integers; caller needs to ensure
+   a nonzero value, returns 0 if string-based conversion is needed */
+static int
+cob_decimal_set_double_exact (cob_decimal *d, const double frac, const int exponent)
+{
+	int 	e2 = exponent - 53;
+	unsigned long	tz;
+
+	/* work on |frac|, apply the sign at the end */
+	mpz_set_d (d->value, ldexp (frac < 0.0 ? -frac : frac, 53));
+
+	tz = mpz_scan1 (d->value, 0UL);	/* value != 0, so never ULONG_MAX */
+	if (tz != 0) {
+		mpz_tdiv_q_2exp (d->value, d->value, tz);
+		e2 += (int)tz;
+	}
+
+	if (e2 >= 0) {
+		if (e2 > COB_POW2_MAX) {
+			return 0;	/* d->value is overwritten by the fallback */
+		}
+		mpz_mul_2exp (d->value, d->value, (unsigned long)e2);
+		d->scale = 0;
+	} else {
+		if (-e2 > COB_POW5_MAX) {
+			return 0;
+		}
+		if (!cob_pow5_used) {
+			init_cob_pow5 ();
+		}
+		mpz_mul (d->value, d->value, cob_pow5[-e2]);
+		d->scale = -e2;
+	}
+	if (frac < 0.0) {
+		mpz_neg (d->value, d->value);
+	}
+	return 1;
+}
 
 static void
 cob_decimal_set_double (cob_decimal *d, const double v)
 {
+	size_t	digits = COB_MAX_INTERMEDIATE_FLOATING_SIZE;
+	double	frac;
+	int 	exponent;
+
 	/* checking for unlikely but possible exceptions
 	   (CHECKME: that may should actually raise an EXCEPTION,
 	    possibly depending on context) */
@@ -933,12 +994,30 @@ cob_decimal_set_double (cob_decimal *d, const double v)
 		}
 	}
 
-	/* we now convert from float to cob_decimal, to do so without
-	   loosing anything we need to use an intermediate string conversion
+	frac = frexp (v, &exponent);
+
+	/* exact, string-free conversion for everything that fits into 96 digits;
+	   this also provides a fast-path for all integers */
+	if (cob_decimal_set_double_exact (d, frac, exponent)) {
+		return;
+	}
+
+	/* fallback for tiny (< ~1e-34) and huge (> ~1e94) values:
+	   check if we can safely decrease precision */
+	if (exponent < 53) {
+		const int k = 53 - exponent;     /* upper bound for the binary scale */
+		digits = 17 + (size_t)((k * 7) / 10);
+		if (digits > COB_MAX_INTERMEDIATE_FLOATING_SIZE) {
+			digits = COB_MAX_INTERMEDIATE_FLOATING_SIZE;
+		}
+	}
+ 
+	/* intermediate string conversion, needed to convert from float
+	   to decimal without loosing anything
 	   (direct conversion to mpz would truncate non-integer parts,
 	    the string conversion provides us with the scale already) */
 	mpf_set_d (cob_mpft, v);
-	cob_decimal_set_mpf_core (d, cob_mpft);
+	cob_decimal_set_mpf_core_digits (d, cob_mpft, digits);
 }
 
 static double
@@ -1245,7 +1324,8 @@ cob_decimal_set_packed (cob_decimal *d, cob_field *f)
    with the field unchanged);
    note: the scale is ignored so has to be aligned up-front */
 static int
-cob_decimal_get_packed (cob_decimal *d, cob_field *f, const int opt)
+cob_decimal_get_packed (cob_decimal *d, cob_field *f,
+		const cob_store_flags_t opt)
 {
 	char	buff[COB_MAX_BINARY + 1];
 	register unsigned char	*p;
@@ -1719,7 +1799,8 @@ cob_decimal_set_binary (cob_decimal *d, cob_field *f)
 }
 
 static int
-cob_decimal_get_binary (cob_decimal *d, cob_field *f, const int opt)
+cob_decimal_get_binary (cob_decimal *d, cob_field *f,
+		const cob_store_flags_t opt)
 {
 	const int	field_sign = COB_FIELD_HAVE_SIGN (f);
 	const int	sign = mpz_sgn (d->value);
@@ -1861,7 +1942,14 @@ cob_decimal_set_field (cob_decimal *dec, cob_field *field)
 			long double lval;
 			double	dval;
 			memcpy ((void *)&lval, field->data, sizeof(long double));
-			dval = (double)lval;	/* need internal switching to mpfr ... */
+			dval = (double)lval;
+			/* integer shortcut */
+			if (lval == floor (dval) && fabs (dval) < 1.0e18) {
+				mpz_set_d (dec->value, dval);
+				dec->scale = 0;
+				break;
+			}
+			/* too big, likely need internal switching to mpfr ... */
 			cob_decimal_set_double (dec, dval);
 			break;
 		}
@@ -1937,7 +2025,8 @@ cob_print_realbin (const cob_field *f, FILE *fp, const int size)
 /* do rounding on the decimal,
    returns 1 if needed and PROHIBITED */
 static int
-cob_decimal_do_round (cob_decimal *d, cob_field *f, const int opt)
+cob_decimal_do_round (cob_decimal *d, cob_field *f,
+		const cob_store_flags_t opt)
 {
 	const int	sign = mpz_sgn (d->value);
 	const int	scale = COB_FIELD_SCALE (f);
@@ -2055,7 +2144,8 @@ cob_decimal_do_round (cob_decimal *d, cob_field *f, const int opt)
 }
 
 int
-cob_decimal_get_field (cob_decimal *d, cob_field *f, const int opt)
+cob_decimal_get_field (cob_decimal *d, cob_field *f,
+		const cob_store_flags_t opt)
 {
 	if (unlikely (d->scale == COB_DECIMAL_NAN)) {
 		if (!cobglobptr->cob_exception_code
@@ -2164,10 +2254,42 @@ cob_decimal_get_field (cob_decimal *d, cob_field *f, const int opt)
 		{
 			cob_field		temp;
 			cob_field_attr		attr;
-			char buffer[COB_MAX_DIGITS];
-			COB_ATTR_INIT (COB_TYPE_NUMERIC_DISPLAY, COB_FIELD_DIGITS(f),
-					COB_FIELD_SCALE (f), COB_FLAG_HAVE_SIGN, NULL);
-			temp.size = COB_FIELD_DIGITS(f);
+			char	buffer[COB_MAX_DIGITS];
+			int 	digits = COB_FIELD_DIGITS (f);
+			int 	scale  = COB_FIELD_SCALE (f);
+			if (digits > COB_MAX_DIGITS) {
+				/* floating-point: attr reports max precision, not a real PIC */
+				int need_int, reduced_scale;
+				/* integer digits this value actually needs */
+				need_int = (int)mpz_sizeinbase (d->value, 10) - d->scale;
+				if (need_int < 1) {
+					need_int = 1;
+				}
+				digits = COB_MAX_DIGITS;
+				reduced_scale = digits - need_int;
+				if (reduced_scale < 0) {
+#if 0				/* CHECKME with tests - possibly needs adjustment */
+					/* more integer digits than fit - can't be represented:
+					   drop all decimals, high-order digits are
+					   truncated by cob_decimal_get_display  */
+					reduced_scale = 0;
+#else
+					/* can't be represented at all */
+					cob_set_exception (COB_EC_SIZE_OVERFLOW);
+					return cobglobptr->cob_exception_code;
+#endif
+				}
+				if (reduced_scale < scale) {
+					scale = reduced_scale;
+				}
+			}
+			/* bring d to temp's scale (truncates excess decimals) */
+			if (d->scale != scale) {
+				shift_decimal (d, scale - d->scale);
+			}
+			COB_ATTR_INIT (COB_TYPE_NUMERIC_DISPLAY, digits,
+				scale, COB_FLAG_HAVE_SIGN, NULL);
+			temp.size = digits;
 			temp.data = (unsigned char *) &buffer;
 			temp.attr = &attr;
 			if (cob_decimal_get_display (d, &temp, opt) != 0) {
@@ -2482,6 +2604,10 @@ cob_div_remainder (cob_field *fld_remainder, const int opt)
 void
 cob_decimal_setget_fld (cob_field *src, cob_field *dst, const int opt)
 {
+	/* TODO: only partially set the decimal - we do truncate at the end, so
+	   can truncate (potentially with some buffer) when setting the decimal;
+	   also consider rounding (at least for MOVE) if the source is floating-point
+	   and the destination isn't */
 	cob_decimal_set_field (&cob_d1, src);
 	(void)cob_decimal_get_field (&cob_d1, dst, opt | COB_STORE_NO_SIZE_ERROR);
 }
@@ -2808,8 +2934,8 @@ static unsigned char   b2h[256] =
 
 static COB_INLINE COB_A_INLINE int
 handle_bcd_rounding (int *byte, const int round_half_nibble,
-	const int all_zeros, const int final_positive,
-	const int opt)
+		const int all_zeros, const int final_positive,
+		const cob_store_flags_t opt)
 {
 	unsigned char	round;
 	if (*byte < 0) {
@@ -2932,8 +3058,8 @@ count_leading_zeros (unsigned char *ptr_char, int len)
 
 /* check for overflow and set the final sign into the working buffer */
 static int
-check_overflow_and_set_sign (cob_field *f, const int opt,
-	int final_positive, unsigned char *buff, unsigned char *pos)
+check_overflow_and_set_sign (cob_field *f, const cob_store_flags_t opt,
+		int final_positive, unsigned char *buff, unsigned char *pos)
 {
 	const int	buff_size = 48 - (int)(pos - buff);
 	const int	fsize = (int)f->size;
@@ -3100,8 +3226,8 @@ cob_add_bcd (cob_field *fdst,
 		   the result being exactly between the two nearest values */
 		if (opt
 		  & ( COB_STORE_AWAY_FROM_ZERO | COB_STORE_PROHIBITED
-		    | COB_STORE_TOWARD_GREATER | COB_STORE_TOWARD_LESSER
-		    | COB_STORE_NEAR_TOWARD_ZERO)) {
+			| COB_STORE_TOWARD_GREATER | COB_STORE_TOWARD_LESSER
+			| COB_STORE_NEAR_EVEN | COB_STORE_NEAR_TOWARD_ZERO)) {
 			check_all_zeros = 1;
 			all_zeros = 1;
 		}
@@ -4727,6 +4853,11 @@ cob_exit_numeric (void)
 	mpz_clear (cob_mpz_ten16m1);
 	for (i = 0; i <= COB_MAX_BINARY; i++) {
 		mpz_clear (cob_mpze10[i]);
+	}
+	if (cob_pow5_used) {
+		for (i = 0; i <= COB_POW5_MAX; i++) {
+			mpz_clear (cob_pow5[i]);
+		}
 	}
 
 	mpf_clear (cob_mpft_get);

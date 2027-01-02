@@ -87,14 +87,15 @@ jobs:
                        --enable-cobc-internal-checks \
                        --enable-hardening \
                        --with-pkgversion="GnuCOBOL CI"
+          cp config.log ../config-${{ github.job }}-${{ matrix.isam }}.log
           echo "VERSION=PACKAGE_VERSION" | cpp -P -imacros config.h | tr -d \" >> $GITHUB_ENV
 
       - name: Upload config.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: config-${{ github.job }}-${{ matrix.isam }}.log
-          path: _build/config.log
+          path: config-${{ github.job }}-${{ matrix.isam }}.log
+          archive: false
 
       - name: Build GnuCOBOL
         run: make -C _build --jobs=$(($(nproc)+1))
@@ -121,22 +122,29 @@ jobs:
                    AT_SKIP_IF(\[true\])' run_file.at
 
       # Note1: distcheck also creates the dist tarball
-      # Note2: gnucobol-VERSION removed on success
+      # Note2: anything inside the self-contained distcheck target
+      #        cannot be tackled in the script, we may use a workaround by adding
+      #        code to tests/Makefile.am (installcheck-local) to do things like
+      #        rerunning if failed and/or copy testsuite.log somewhere;
+      #        or - cleaner - checking a variable only in set in the distcheck case
+      #        to do that in the (check-local) target
       - name: Build distribution archive & run tests
         run: |
-          make -C _build distcheck --jobs=$(($(nproc)+1))           \
-                         TESTSUITEFLAGS="--jobs=$(($(nproc)+1))" || \
-          make -C _build/gnucobol-$VERSION/_build/sub/tests check   \
-                         TESTSUITEFLAGS="--recheck --verbose"
+          make -C _build distcheck --jobs=$(($(nproc)+1))       \
+                         TESTSUITEFLAGS="--jobs=$(($(nproc)+1))"
+          # cp _build/gnucobol-${{ env.VERSION }}/_build/sub/tests/testsuite.log \
+          #   testsuite-${{ github.job }}-${{ matrix.isam }}.log
           make -C _build --jobs=$(($(nproc)+1)) dist DIST_TARGETS="dist-gzip distwin-zip"
           make -C _build --jobs=$(($(nproc)+1)) distbin DISTBIN_TARGETS="distbin-xz"
 
-      - name: Upload testsuite.log
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: testsuite-${{ github.job }}-${{ matrix.isam }}.log
-          path: _build/gnucobol-${{ env.VERSION }}/_build/sub/tests/testsuite.log
+      # as noted above: would need adjustment in tests/Makefile.am... or an extra-run
+      # only done if the tests fail
+      #- name: Upload testsuite.log
+      #  if: ${{ !cancelled() }}
+      #  uses: actions/upload-artifact@v7
+      #  with:
+      #    name: testsuite-${{ github.job }}-${{ matrix.isam }}.log
+      #    archive: false
 
       - name: Upload dist tarball
         if: ${{ matrix.isam != 'vbisam' }}
@@ -269,14 +277,15 @@ jobs:
                        --enable-hardening \
                        --with-pkgversion="GnuCOBOL CI" \
                        CC=clang
+          cp config.log ../config-${{ github.job }}-${{ matrix.isam }}.log
           echo "VERSION=PACKAGE_VERSION" | cpp -P -imacros config.h | tr -d \" >> $GITHUB_ENV
 
       - name: Upload config.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: config-${{ github.job }}-${{ matrix.isam }}.log
-          path: _build/config.log
+          path: config-${{ github.job }}-${{ matrix.isam }}.log
+          archive: false
 
       - name: Build GnuCOBOL
         run: make -C _build --jobs=$(($(nproc)+1))
@@ -306,13 +315,15 @@ jobs:
         run: |
           make -C _build check TESTSUITEFLAGS="--jobs=$(($(nproc)+1))" || \
           make -C _build check TESTSUITEFLAGS="--recheck --verbose"
+          cp _build/tests/testsuite.log \
+             testsuite-${{ github.job }}-${{ matrix.isam }}.log
 
       - name: Upload testsuite.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: testsuite-${{ github.job }}-${{ matrix.isam }}.log
-          path: _build/tests/testsuite.log
+          path: testsuite-${{ github.job }}-${{ matrix.isam }}.log
+          archive: false
 
       - name: Cache newcob.val
         uses: actions/cache@v6
@@ -347,7 +358,7 @@ jobs:
     steps:
 
       - name: Get CI dist tarball
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: gnucobol-ci source distribution
 
@@ -375,6 +386,7 @@ jobs:
                        --enable-hardening \
                        CC="gcc-9 -m32" \
                        CFLAGS="-fno-tree-coalesce-vars"
+          cp config.log ../config-${{ github.job }}.log
           # Note: we pass -fno-tree-coalesce-vars to workaround a bug
           # occurring with gcc on x86 at optimization level -O1
 
@@ -382,8 +394,8 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: config-${{ github.job }}.log
-          path: _build/config.log
+          path: config-${{ github.job }}.log
+          archive: false
 
       - name: Build GnuCOBOL
         run: make -C _build --jobs=$(($(nproc)+1))
@@ -392,13 +404,15 @@ jobs:
         run: |
           make -C _build check TESTSUITEFLAGS="--jobs=$(($(nproc)+1))" || \
           make -C _build check TESTSUITEFLAGS="--recheck --verbose"
+          cp _build/tests/testsuite.log \
+             testsuite-${{ github.job }}.log
 
       - name: Upload testsuite.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: testsuite-${{ github.job }}.log
-          path: _build/tests/testsuite.log
+          path: testsuite-${{ github.job }}.log
+          archive: false
 
       - name: Cache newcob.val
         uses: actions/cache@v6
@@ -433,7 +447,7 @@ jobs:
     steps:
 
       - name: Get CI dist tarball
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: gnucobol-ci source distribution
 
@@ -452,13 +466,14 @@ jobs:
           ../configure --without-curses --without-db --without-xml2 \
                        --without-json --without-iconv --disable-nls \
                        --disable-dependency-tracking
+          cp config.log ../config-${{ github.job }}.log
 
       - name: Upload config.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: config-${{ github.job }}.log
-          path: _build/config.log
+          path: config-${{ github.job }}.log
+          archive: false
 
       - name: Build GnuCOBOL
         run: make -C _build --jobs=$(($(nproc)+1))
@@ -467,13 +482,14 @@ jobs:
         run: |
           make -C _build check TESTSUITEFLAGS="--jobs=$(($(nproc)+1))" || \
           make -C _build check TESTSUITEFLAGS="--recheck --verbose"
+          cp _build/tests/testsuite.log testsuite-${{ github.job }}.log
 
       - name: Upload testsuite.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: testsuite-${{ github.job }}.log
-          path: _build/tests/testsuite.log
+          path: testsuite-${{ github.job }}.log
+          archive: false
 
       - name: Cache newcob.val
         uses: actions/cache@v6
@@ -506,7 +522,7 @@ jobs:
     steps:
 
       - name: Get CI dist tarball
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: gnucobol-ci source distribution
 
@@ -532,13 +548,14 @@ jobs:
                        --with-db --with-xml2 --with-json=cjson --with-curses=ncursesw \
                        CFLAGS="-std=c89" \
                        CPPFLAGS="-Werror=declaration-after-statement"
+          cp config.log ../config-${{ github.job }}.log
 
       - name: Upload config.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: config-${{ github.job }}.log
-          path: _build/config.log
+          path: config-${{ github.job }}.log
+          archive: false
 
       - name: Build GnuCOBOL
         run: make -C _build --jobs=$(($(nproc)+1))
@@ -547,6 +564,7 @@ jobs:
         run: |
           # make -C _build check-code-coverage # <- (ignores errors)
           make -C _build check TESTSUITEFLAGS="--jobs=$(($(nproc)+1))"
+          cp _build/tests/testsuite.log testsuite-${{ github.job }}.log
           make -C _build code-coverage-capture \
                          CODE_COVERAGE_DIRECTORY="$(realpath .)/_build" \
                          CODE_COVERAGE_LCOV_SHOPTS="--rc lcov_branch_coverage=1 --ignore-errors inconsistent" \
@@ -556,8 +574,8 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: testsuite-${{ github.job }}.log
-          path: _build/tests/testsuite.log
+          path: testsuite-${{ github.job }}.log
+          archive: false
 
       - name: Upload coverage report
         uses: actions/upload-artifact@v7
@@ -591,7 +609,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload coverage to codecov
-        uses: codecov/codecov-action@v3
+        uses: codecov/codecov-action@v7
         with:
           # token: ${{ secrets.CODECOV_TOKEN }} # not required for public repos
           directory: _build
@@ -638,7 +656,7 @@ jobs:
     steps:
 
       - name: Get CI dist tarball
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: gnucobol-ci source distribution
 
@@ -842,13 +860,14 @@ jobs:
         run: |
           mkdir _build
           %MSYS_BASH% -lc "cd _build && ../configure --with-db --with-xml2 --with-json=local --with-curses=pdcurses --prefix=/mingw %CFGOPT%"
+          copy "_build\config.log" "config-msys-${{ matrix.target }}.log"
 
       - name: Upload config.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: config-msys-${{ matrix.target }}.log
-          path: _build/config.log
+          path: config-msys-${{ matrix.target }}.log
+          archive: false
 
       - name: Build GnuCOBOL
         run: |
@@ -894,13 +913,14 @@ jobs:
           rem To work around regular hangs we run NIST first, then the internal
           rem and the later only with 2 jobs -> --jobs does not seem to have any effect in this env
           %MSYS_BASH% -lc "make -C _build check TESTSUITEFLAGS=\"--jobs=2\""
+          copy "_build\tests\testsuite.log" "testsuite-msys-${{ matrix.target }}.log"
 
       - name: Upload testsuite.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: testsuite-msys-${{ matrix.target }}.log
-          path: _build/tests/testsuite.log
+          path: testsuite-msys-${{ matrix.target }}.log
+          archive: false
 
       - name: Package GnuCOBOL MinGW nightly
         run: |

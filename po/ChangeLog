@@ -1,4 +1,12 @@
 
+2026-12-03  Simon Sobisch <simonsobisch@gnu.org>
+
+	* lv.po, LINGUAS: added Latvian provided by translation project
+	* de.po, fr.po, sr.po, sv.po: updated translation from TP
+	* LINGUAS: removed it, ja, nl (while keeping them in the repository)
+	  as those message catalogs are too outdated to be useful
+	* gnucobol.pot: recreated by running `make update-gmo`
+
 2023-02-10  Simon Sobisch <simonsobisch@gnu.org>
 
 	* fr.po, tr.po: updated translation from TP
@@ -108,7 +116,8 @@
 	* new folder - created with gettextize
 
 
-Copyright 2002,2010,2011,2014-2018,2020,2022-2023 Free Software Foundation, Inc.
+Copyright 2002,2010,2011,2014-2018,2020,2022-2023,2026 Free Software
+Foundation, Inc.
 
 Copying and distribution of this file, with or without modification, are
 permitted provided the copyright notice and this notice are preserved.

@@ -1594,7 +1594,7 @@ cb_build_generic_register (const char *name, const char *external_definition,
 		const enum cb_warn_val backup = get_warn_opt_value (cb_warn_unfinished);
 		(void)extract_next_word_from_buffer (p, word);
 		set_warn_opt_value (cb_warn_unfinished, COBC_WARN_DISABLED);
-		field->pic = cb_build_picture (word);
+		field->pic = cb_build_picture (word, 1);
 		set_warn_opt_value (cb_warn_unfinished, backup);
 		if (field->pic->size == 0) {
 			ret = 1;
@@ -1807,7 +1807,7 @@ cb_build_register_internal_code (const char* name, const char* definition)
 	tfield = cb_build_field (cb_build_reference (name));
 	field = CB_FIELD (tfield);
 	field->usage = CB_USAGE_BINARY;
-	field->pic = cb_build_picture ("S9(9)");
+	field->pic = cb_build_picture ("S9(9)", 1);
 	cb_validate_field (field);
 	field->values = cb_zero;
 	field->flag_no_init = 1;
@@ -4122,6 +4122,7 @@ validate_alphabet (cb_tree alphabet)
 		}
 		ap->low_val_char = 0;
 		ap->high_val_char = 0xff;
+		memcpy (ap->alphachr, ap->values, memsize);
 		return;
 	}
 
@@ -4553,6 +4554,10 @@ cb_validate_program_environment (struct cb_program *prog)
 				cb_error_x (x, _("invalid ALPHABET name"));
 				continue;
 			}
+			if (!CB_ALPHABET_NAME (x)->alphachr) {
+				/* implicit alphabet (STANDARD-1, ...) */
+				validate_alphabet (x);
+			}
 		} else {
 			x = NULL;
 		}
@@ -4635,35 +4640,35 @@ cb_build_debug_item (void)
 	l = cb_build_reference ("DEBUG-LINE");
 	x = cb_build_field_tree (0, l, f, CB_STORAGE_WORKING, NULL, 3);
 	f = CB_FIELD (x);
-	f->pic = cb_build_picture ("X(6)");
+	f->pic = cb_build_picture ("X(6)", 1);
 	cb_validate_field (f);
 	cb_debug_line = l;
 
 	l = cb_build_filler ();
 	x = cb_build_field_tree (0, l, f, CB_STORAGE_WORKING, NULL, 3);
 	f = CB_FIELD (x);
-	f->pic = cb_build_picture ("X");
+	f->pic = cb_build_picture ("X", 1);
 	f->flag_filler = 1;
 	cb_validate_field (f);
 
 	l = cb_build_reference ("DEBUG-NAME");
 	x = cb_build_field_tree (0, l, f, CB_STORAGE_WORKING, NULL, 3);
 	f = CB_FIELD (x);
-	f->pic = cb_build_picture ("X(30)");
+	f->pic = cb_build_picture ("X(30)", 1);
 	cb_validate_field (f);
 	cb_debug_name = l;
 
 	l = cb_build_filler ();
 	x = cb_build_field_tree (0, l, f, CB_STORAGE_WORKING, NULL, 3);
 	f = CB_FIELD (x);
-	f->pic = cb_build_picture ("X");
+	f->pic = cb_build_picture ("X", 1);
 	f->flag_filler = 1;
 	cb_validate_field (f);
 
 	l = cb_build_reference ("DEBUG-SUB-1");
 	x = cb_build_field_tree (0, l, f, CB_STORAGE_WORKING, NULL, 3);
 	f = CB_FIELD (x);
-	f->pic = cb_build_picture ("S9(4)");
+	f->pic = cb_build_picture ("S9(4)", 1);
 	f->flag_sign_leading = 1;
 	f->flag_sign_separate = 1;
 	cb_validate_field (f);
@@ -4672,14 +4677,14 @@ cb_build_debug_item (void)
 	l = cb_build_filler ();
 	x = cb_build_field_tree (0, l, f, CB_STORAGE_WORKING, NULL, 3);
 	f = CB_FIELD (x);
-	f->pic = cb_build_picture ("X");
+	f->pic = cb_build_picture ("X", 1);
 	f->flag_filler = 1;
 	cb_validate_field (f);
 
 	l = cb_build_reference ("DEBUG-SUB-2");
 	x = cb_build_field_tree (0, l, f, CB_STORAGE_WORKING, NULL, 3);
 	f = CB_FIELD (x);
-	f->pic = cb_build_picture ("S9(4)");
+	f->pic = cb_build_picture ("S9(4)", 1);
 	f->flag_sign_leading = 1;
 	f->flag_sign_separate = 1;
 	cb_validate_field (f);
@@ -4688,14 +4693,14 @@ cb_build_debug_item (void)
 	l = cb_build_filler ();
 	x = cb_build_field_tree (0, l, f, CB_STORAGE_WORKING, NULL, 3);
 	f = CB_FIELD (x);
-	f->pic = cb_build_picture ("X");
+	f->pic = cb_build_picture ("X", 1);
 	f->flag_filler = 1;
 	cb_validate_field (f);
 
 	l = cb_build_reference ("DEBUG-SUB-3");
 	x = cb_build_field_tree (0, l, f, CB_STORAGE_WORKING, NULL, 3);
 	f = CB_FIELD (x);
-	f->pic = cb_build_picture ("S9(4)");
+	f->pic = cb_build_picture ("S9(4)", 1);
 	f->flag_sign_leading = 1;
 	f->flag_sign_separate = 1;
 	cb_validate_field (f);
@@ -4704,14 +4709,14 @@ cb_build_debug_item (void)
 	l = cb_build_filler ();
 	x = cb_build_field_tree (0, l, f, CB_STORAGE_WORKING, NULL, 3);
 	f = CB_FIELD (x);
-	f->pic = cb_build_picture ("X");
+	f->pic = cb_build_picture ("X", 1);
 	f->flag_filler = 1;
 	cb_validate_field (f);
 
 	l = cb_build_reference ("DEBUG-CONTENTS");
 	x = cb_build_field_tree (0, l, f, CB_STORAGE_WORKING, NULL, 3);
 	f = CB_FIELD (x);
-	f->pic = cb_build_picture ("X(" CB_XSTRINGIFY(DFLT_DEBUG_CONTENTS_SIZE) ")");
+	f->pic = cb_build_picture ("X(" CB_XSTRINGIFY(DFLT_DEBUG_CONTENTS_SIZE) ")", 1);
 	cb_validate_field (f);
 	cb_debug_contents = l;
 
@@ -5193,7 +5198,7 @@ cb_validate_program_data (struct cb_program *prog)
 		if (x == cb_error_node) {
 			struct cb_field		*p = CB_FIELD (cb_build_field (l));
 			p->usage = CB_USAGE_DISPLAY;
-			p->pic = cb_build_picture ("9(4)");
+			p->pic = cb_build_picture ("9(4)", 1);
 			cb_validate_field (p);
 			p->flag_no_init = 1;
 			/* Do not initialize/bump ref count here
@@ -12125,6 +12130,9 @@ validate_move (cb_tree src, cb_tree dst, const unsigned int is_value, int *move_
 		case CB_CATEGORY_ALPHANUMERIC:
 			switch (CB_TREE_CATEGORY (dst)) {
 			case CB_CATEGORY_NUMERIC:
+				move_warning (src, dst, is_value, cb_warn_move_alnum_to_num, 1,
+					_("MOVE of alphanumeric item to numeric item"));
+				/* Fall through */
 			case CB_CATEGORY_NUMERIC_EDITED:
 				if (size > (int)fdst->pic->digits) {
 					goto size_overflow_2;

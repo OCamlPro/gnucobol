@@ -9,7 +9,7 @@ on:
 env:
   GC_VERSION: GnuCOBOL 3.3-dev
 
-  FLEXBISON: https://github.com/lexxmark/winflexbison/releases/download/v2.5.25/win_flex_bison-2.5.25.zip
+  FLEXBISON_VERSION: 2.5.26
 
   VCPKG_ROOT: C:\vcpkg
   VCPKGS: mpir pdcurses berkeleydb libxml2 cjson
@@ -101,21 +101,22 @@ jobs:
         uses: actions/cache/restore@v6
         id: restore-flexbison
         with:
-          key: cache-flexbison-${{ matrix.arch }}-${{ matrix.target }}
+          key: cache-flexbison-${{ env.FLEXBISON_VERSION }}
           path: flexbison
 
       - name: Install WinFlexBison
         if: steps.restore-flexbison.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri $env:FLEXBISON -OutFile flexbison.zip
+          $url = "https://github.com/lexxmark/winflexbison/releases/download/v$env:FLEXBISON_VERSION/win_flex_bison-$env:FLEXBISON_VERSION.zip"
+          Invoke-WebRequest -Uri $url -OutFile flexbison.zip
           Expand-Archive flexbison.zip -DestinationPath flexbison
 
       - name: Save WinFlexBison cache
         if: steps.restore-flexbison.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          key: cache-flexbison-${{ matrix.arch }}-${{ matrix.target }}
+          key: cache-flexbison-${{ env.FLEXBISON_VERSION }}
           path: flexbison
 
       - name: Configure GnuCOBOL
@@ -198,14 +199,15 @@ jobs:
           cd tests
           rem Instruct the MSYS2 shell to preserve the current PATH
           set MSYS2_PATH_TYPE=inherit
-          C:\shells\msys2bash.cmd -c "./testsuite --jobs=4 || ./testsuite --recheck --verbose"
+          C:\shells\msys2bash.cmd -c "(./testsuite --jobs=4 || ./testsuite --recheck --verbose); cp testsuite.log ../testsuite-${{ matrix.arch }}-${{ matrix.target }}.log"
+          rem Note: any command after msys2bash is not executed
 
       - name: Upload testsuite.log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: testsuite-${{ matrix.arch }}-${{ matrix.target }}.log
-          path: tests/testsuite.log
+          path: testsuite-${{ matrix.arch }}-${{ matrix.target }}.log
+          archive: false
 
       - name: Package GnuCOBOL and dependencies
         run: |
@@ -218,6 +220,7 @@ jobs:
           rem Needed until gcvsvars.cmd is updated
           call "%VCVARS%"
           cmd /C .\build_windows\makedist.cmd ${{ matrix.target }} <NUL
+          for %%F in (build_windows\GnuCOBOL_*.7z) do copy "%%F" "GnuCOBOL-${{ matrix.arch }}-${{ matrix.target }}.7z"
 
       - name: Upload dependencies
         uses: actions/upload-artifact@v7
@@ -229,6 +232,6 @@ jobs:
       - name: Upload distribution
         uses: actions/upload-artifact@v7
         with:
-          name: GnuCOBOL-${{ matrix.arch }}-${{ matrix.target }}.7z
-          path: build_windows/GnuCOBOL_*.7z
+          path: GnuCOBOL-${{ matrix.arch }}-${{ matrix.target }}.7z
           if-no-files-found: error
+          archive: false

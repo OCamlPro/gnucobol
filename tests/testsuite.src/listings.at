@@ -3683,6 +3683,7 @@ error: 'UNSEEN-CONSTANT' is not defined
 000080             03  PIC $(integer-constant).
 000081             03  PIC $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 warning: uncommon parentheses
+error: numeric field cannot be larger than 38 digits
 000082        -(integer-constant).   *> CHECKME: should this be really valid?
 000083
 000084
@@ -3851,9 +3852,10 @@ prog.cob:68: error: 'FLOAT-CONSTANT' is not an unsigned positive integer
 prog.cob:69: error: 'SIGNED-CONSTANT' is not an unsigned positive integer
 prog.cob:70: error: 'UNSEEN-CONSTANT' is not defined
 prog.cob:81: warning: uncommon parentheses
+prog.cob:81: error: numeric field cannot be larger than 38 digits
 
 1 warning in compilation group
-50 errors in compilation group
+51 errors in compilation group
 ])
 
 AT_CHECK([$DIFF expected.lst prog.lst], [0])
@@ -5883,6 +5885,51 @@ EDITOR.cob:220: warning: ALTER is obsolete in GnuCOBOL
 EDITOR.cob:221: warning: ALTER is obsolete in GnuCOBOL
 EDITOR.cob: in paragraph 'DELETE-A-RECORD':
 EDITOR.cob:254: warning: ALTER is obsolete in GnuCOBOL
+])
+
+AT_CLEANUP
+
+
+AT_SETUP([Cross reference with invalid target])
+AT_KEYWORDS([listing xref])
+
+# see bug #1219
+AT_DATA([prog.cob], [
+       IDENTIFICATION   DIVISION.
+       PROGRAM-ID.      prog.
+       PROCEDURE        DIVISION.
+           MOVE 0 TO NOTDEFINED.
+])
+
+AT_CHECK([$COMPILE_LISTING0 -Xref -t- prog.cob], [1],
+[GnuCOBOL V.R.P               prog.cob
+
+LINE    PG/LN  A...B............................................................
+
+000001
+000002         IDENTIFICATION   DIVISION.
+000003         PROGRAM-ID.      prog.
+000004         PROCEDURE        DIVISION.
+000005             MOVE 0 TO NOTDEFINED.
+error: 'NOTDEFINED' is not defined
+
+NAME                           DEFINED                REFERENCES
+
+      No fields defined.
+
+
+LABEL                          DEFINED                REFERENCES
+
+E prog                         5
+
+
+Error/Warning summary:
+
+prog.cob:5: error: 'NOTDEFINED' is not defined
+
+0 warnings in compilation group
+1 error in compilation group
+], [prog.cob:5: error: 'NOTDEFINED' is not defined
 ])
 
 AT_CLEANUP

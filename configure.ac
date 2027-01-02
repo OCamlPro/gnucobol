@@ -624,8 +624,21 @@ AS_IF([test "x$LIBCOB_LIBS" != x], [
 		  [AC_MSG_RESULT([yes])],
 		  [AC_MSG_RESULT([no])
 		   AC_MSG_FAILURE([cannot link with LIBCOB_LIBS="$LIBCOB_LIBS"])])
+	LIBS="$curr_libs"
 ])
 LIBCOB_LIBS_extern="$LIBCOB_LIBS"
+
+AC_ARG_VAR([MATH_LIBS], [see LIBS, but only checked for math and only applied during generation of libcob])
+AS_IF([test "x$MATH_LIBS" != x], [
+	AC_MSG_CHECKING([whether linking with MATH_LIBS works])
+	LIBS="$LIBS $MATH_LIBS"
+	AC_LINK_IFELSE([AC_LANG_PROGRAM([],
+		  [[return 0;]])],
+		  [AC_MSG_RESULT([yes])],
+		  [AC_MSG_RESULT([no])
+		   AC_MSG_FAILURE([cannot link with MATH_LIBS="$MATH_LIBS"])])
+	LIBS="$curr_libs"
+])
 
 AC_ARG_VAR([PROGRAMS_LIBS], [see LIBS, but only applied during generation of programs: cobc, cobcrun])
 AS_IF([test "x$PROGRAMS_LIBS" != x], [
@@ -699,10 +712,21 @@ AC_PROG_LN_S
 AC_PROG_INSTALL
 
 AC_PROG_MAKE_SET
-AC_LIB_RPATH
+
+dnl set PKG_CONFIG to use (cross-compile aware)
+PKG_PROG_PKG_CONFIG
+
+dnl Add --enable-code-coverage and test for code-coverage tools if enabled
+AX_CODE_COVERAGE
+
+if test "$COB_USES_GCC_NO_ICC" != yes -a "$enable_code_coverage" = yes; then
+	AC_MSG_ERROR([Code coverage checks are only usable with GCC!])
+fi
 
 # more things to save...
 AC_CACHE_SAVE
+
+AC_LIB_RPATH
 
 # Checks for header files.
 dnl entries only used from external includes -> likely no need to check here
@@ -752,7 +776,8 @@ AC_FUNC_VPRINTF
 AC_CHECK_FUNCS([memmove memset setlocale fcntl strerror strcasecmp
 	strchr strrchr strdup strstr strtol gettimeofday localeconv
 	getexecname canonicalize_file_name popen raise readlink realpath
-	setenv strcoll flockfile])
+	setenv strcoll
+	flockfile])
 
 # more things to save...
 AC_CACHE_SAVE
@@ -790,18 +815,6 @@ fi
 CFLAGS="$curr_cflags"
 
 
-dnl Add --enable-code-coverage and test for code-coverage tools if enabled
-AX_CODE_COVERAGE
-
-if test "$COB_USES_GCC_NO_ICC" != yes -a "$enable_code_coverage" = yes; then
-	AC_MSG_ERROR([Code coverage checks are only usable with GCC!])
-fi
-
-
-dnl set PKG_CONFIG to use (cross-compile aware)
-PKG_PROG_PKG_CONFIG
-
-
 # more things to save...
 AC_CACHE_SAVE
 
@@ -836,32 +849,43 @@ fi
 # (all other computations are used from GMP)
 #
 AC_MSG_NOTICE([Checks for math library ...])
-# FIXME - Check for necessary math lib - in most cases they are part of the C library
-# for now: explicit pass them to configure via MATH_LIBS
-dnl if test "x$MATH_LIBS" = "x"; then
-dnl 	if test "$COB_USES_ICC_ONLY" = yes; then
-dnl 		MATH_LIBS="-limf -lm"
-dnl 	else
-dnl 		curr_libs=$LIBS
-dnl 		AC_SEARCH_LIBS([cos], [m], [], [
-dnl 		  AC_MSG_ERROR([unable to find the cos() function])
-dnl 		])
-dnl 		if test "x$curr_libs" = x; then
-dnl 			MATH_LIBS=$LIBS
-dnl 		else
-dnl 			MATH_LIBS=$(echo "$LIBS" | $SED -e 's#'"$curr_libs"'##')
-dnl 		fi
-dnl 		LIBS=$curr_libs
-dnl 	fi
-dnl fi
-if test "x$MATH_LIBS" = x; then
-	AC_MSG_NOTICE([none needed])
-else
-	AC_MSG_NOTICE([using $MATH_LIBS])
-	case " $LIBCOB_LIBS " in
-	  *" $MATH_LIBS "*) ;;
-	  *) LIBCOB_LIBS="$LIBCOB_LIBS $MATH_LIBS" ;;
-	esac
+# Check for necessary math lib - in most cases they are either part of the C library
+# or will be inlined by the compiler where possible;
+# we check (and the compiler can still inline)
+# manually setting MATH_LIBS to have alternate libraries will always work
+# for example MATH_LIBS="-limf -lm" if using intel libs, but not icc
+
+dnl GC_MATH_FUNC(func): search func, add to MATH_LIBS as needed, error if missing
+AC_DEFUN([GC_MATH_FUNC], [
+  AC_SEARCH_LIBS([$1], [m], [],
+    [AC_MSG_ERROR([expected to find $1(), please report as a bug])])
+  case $ac_cv_search_$1 in
+    "none required") ;;
+    *)
+      if test -z "$MATH_LIBS"; then
+        MATH_LIBS=$ac_cv_search_$1
+      else
+        MATH_LIBS="$MATH_LIBS $ac_cv_search_$1"
+      fi
+      ;;
+  esac
+])
+
+curr_libs="$LIBS"
+LIBS="$LIBS $MATH_LIBS"
+# GC_MATH_FUNC([cos])  currently not used
+GC_MATH_FUNC([floor])
+GC_MATH_FUNC([frexp])
+# note: we expect the functions to be easily available, if not then we add
+# AC_CHECK_FUNCS([floor frexp])
+# to create HAVE_func definitions and #ifdef out used shortcuts (GMP can handle all)
+
+LIBS="$curr_libs"
+if ! test -z "$MATH_LIBS"; then
+  case " $LIBCOB_LIBS " in
+    *" $MATH_LIBS "*) ;;
+    *) LIBCOB_LIBS="$LIBCOB_LIBS $MATH_LIBS" ;;
+  esac
 fi
 
 
@@ -1106,7 +1130,7 @@ dnl 	 AC_MSG_RESULT([yes])],
 dnl 	[AC_MSG_RESULT([no])])
 
 AM_GNU_GETTEXT([external])
-AM_GNU_GETTEXT_VERSION([0.19.8])
+AM_GNU_GETTEXT_REQUIRE_VERSION([0.19.8])
 if test "x$LTLIBINTL" != x; then
   if test "x$PROGRAMS_LIBS" != x; then
     PROGRAMS_LIBS="$PROGRAMS_LIBS $LTLIBINTL"

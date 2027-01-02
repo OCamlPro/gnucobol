@@ -746,11 +746,15 @@ static const struct option long_options[] = {
 #define	CB_ERRWARNDEF(opt,name,doc)			\
 	{"W" name,		CB_NO_ARG, &warn_opt_val[opt], COBC_WARN_ENABLED_EXPL},	\
 	{"Wno-" name,		CB_NO_ARG, &warn_opt_val[opt], COBC_WARN_DISABLED_EXPL},
+#define	CB_EXPLWARNDEF(opt,name,doc)			\
+	{"W" name,		CB_NO_ARG, &warn_opt_val[opt], COBC_WARN_ENABLED_EXPL},	\
+	{"Wno-" name,		CB_NO_ARG, &warn_opt_val[opt], COBC_WARN_DISABLED_EXPL},
 #include "warning.def"
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 	{"Wfatal-errors",	CB_NO_ARG, &fatal_errors_flag, 1},
 	{"Wno-fatal-errors",	CB_NO_ARG, &fatal_errors_flag, 0},
 
@@ -4185,11 +4189,13 @@ process_command_line (const int argc, char **argv)
 #define	CB_ONWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_DISABLED);
 #define	CB_NOWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_DISABLED);
 #define	CB_ERRWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_DISABLED);
+#define	CB_EXPLWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_DISABLED);
 #include "warning.def"
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 			break;
 
 		case 'W':
@@ -4198,11 +4204,13 @@ process_command_line (const int argc, char **argv)
 #define	CB_ONWARNDEF(opt,name,doc)
 #define	CB_NOWARNDEF(opt,name,doc)
 #define	CB_ERRWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_AS_ERROR);
+#define	CB_EXPLWARNDEF(opt,name,doc)
 #include "warning.def"
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 			break;
 
 		case 'Y':
@@ -4211,11 +4219,13 @@ process_command_line (const int argc, char **argv)
 #define	CB_ONWARNDEF(opt,name,doc)
 #define	CB_NOWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_ENABLED);
 #define	CB_ERRWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_AS_ERROR);
+#define	CB_EXPLWARNDEF(opt,name,doc)
 #include "warning.def"
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 			break;
 
 #if 0 /* TODO */
@@ -4240,12 +4250,14 @@ process_command_line (const int argc, char **argv)
 #define	CB_ONWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt, name)
 #define	CB_NOWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt, name)
 #define	CB_ERRWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt, name)
+#define	CB_EXPLWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt, name)
 #include "warning.def"
 #undef	CB_CHECK_WARNING
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 				/* note: ends block from last CB_CHECK_WARNING */
 				/* else */ if (verbose_output) {
 					cobc_err_msg (_("unknown warning option '%s'"),
@@ -4270,12 +4282,14 @@ process_command_line (const int argc, char **argv)
 #define	CB_ONWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt, name)
 #define	CB_NOWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt, name)
 #define	CB_ERRWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt, name)
+#define	CB_EXPLWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt, name)
 #include "warning.def"
 #undef	CB_CHECK_WARNING
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 				/* note: ends block from last CB_CHECK_WARNING */
 				/* else */ if (verbose_output) {
 					cobc_err_msg (_("unknown warning option '%s'"),
@@ -4480,12 +4494,14 @@ process_command_line (const int argc, char **argv)
 #define	CB_ONWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt)
 #define	CB_NOWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt)
 #define	CB_ERRWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt)
+#define	CB_EXPLWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt)
 #include "warning.def"
 #undef	CB_CHECK_WARNING
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 	}
 	/* Set active warnings to errors, if requested */
 	if (error_all_warnings) {
@@ -4498,12 +4514,14 @@ process_command_line (const int argc, char **argv)
 #define	CB_ONWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt)
 #define	CB_NOWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt)
 #define	CB_ERRWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt)
+#define	CB_EXPLWARNDEF(opt,name,doc)	CB_CHECK_WARNING(opt)
 #include "warning.def"
 #undef	CB_CHECK_WARNING
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 	}
 
 	if (fatal_errors_flag) {
@@ -6257,7 +6275,13 @@ cobc_xref_set_receiving (const cb_tree target_ext)
 	if (!CB_REF_OR_FIELD_P (target)) {
 		return;
 	}
-	target_fld = CB_FIELD_PTR (target);
+	{
+		const cb_tree	x = CB_REFERENCE_P (target) ? cb_ref (target) : target;
+		if (!CB_FIELD_P (x)) {
+			return;		/* invalid target, error already raised */
+		}
+		target_fld = CB_FIELD (x);
+	}
 	target_fld->count++;
 #ifdef COB_INTERNAL_XREF
 	if (CB_REFERENCE_P (target)) {
@@ -9422,11 +9446,13 @@ begin_setup_internal_and_compiler_env (void)
 #define	CB_ONWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_ENABLED);
 #define	CB_NOWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_DISABLED);
 #define	CB_ERRWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_AS_ERROR);
+#define	CB_EXPLWARNDEF(opt,name,doc)	set_warn_opt_value (opt, COBC_WARN_DISABLED);
 #include "warning.def"
 #undef	CB_WARNDEF
 #undef	CB_ONWARNDEF
 #undef	CB_NOWARNDEF
 #undef	CB_ERRWARNDEF
+#undef	CB_EXPLWARNDEF
 
 	/* minimal initialization of the environment like binding textdomain,
 	   allowing test to be run under WIN32 (implied in cob_init(),
