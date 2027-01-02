@@ -1,6 +1,10 @@
 
 2027-01-02  Fabrice Le Fessant <fabrice.le_fessant@ocamlpro.com>
 
+	* codegen.c (emit_one_sym): add the offset of the level 01 in the local
+	  storage to the offset of LOCAL-STORAGE items, which were all dumped
+	  at the place of the first level 01
+
 	* cobc.c (add_c_debug_flags): new function, adding the C debugging
 	  flags (COB_DEBUG_FLAGS or -O0) once, extracted from process_command_line
 	* cobc.c (process_command_line): -G adds the C debugging flags too, as -g

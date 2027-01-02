@@ -2226,6 +2226,8 @@ emit_one_sym (struct cb_field *f)
 			offset = 0;
 			is_indirect = SYM_ADRS_DATA;
 		} else {
+			/* the level 01 is at mem_offset in the local storage */
+			offset += fp->mem_offset;
 			output (",&cob_local_save");
 		}
 	} else 

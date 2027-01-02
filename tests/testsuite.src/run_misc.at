@@ -10899,6 +10899,41 @@ AT_CHECK([$DIFF reference dumpall.sed], [0], [], [])
 AT_CLEANUP
 
 
+AT_SETUP([dump feature with LOCAL-STORAGE])
+AT_KEYWORDS([runmisc Dump LOCAL-STORAGE])
+
+AT_DATA([prog.cob], [
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. prog.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 W-I PIC 9 VALUE 9.
+       LOCAL-STORAGE SECTION.
+       01 L-ONE PIC X(6) VALUE "LOCAL1".
+       01 L-TWO PIC 9(4) VALUE 1234.
+       01 L-T.
+          05 L-E PIC X OCCURS 3 VALUE "Q".
+       PROCEDURE DIVISION.
+           MOVE "R" TO L-E (2)
+           CALL "nonexistentprg"
+           STOP RUN.
+])
+
+AT_CHECK([$COMPILE -fdump=ALL prog.cob], [0], [], [])
+AT_CHECK([COB_DUMP_FILE=dump.txt $COBCRUN_DIRECT ./prog], [1], [], ignore)
+AT_CAPTURE_FILE(./dump.txt)
+AT_CHECK([$GREP -E '^ *(01|05) +L-' dump.txt], [0],
+[01        L-ONE                          'LOCAL1'
+01        L-TWO                           1234
+01        L-T.
+  05      L-E (1)                        'Q'
+  05      L-E (2)                        'R'
+  05      L-E (3)                        'Q'
+], [])
+
+AT_CLEANUP
+
+
 AT_SETUP([PROGRAM-ID / CALL with hyphen and underscore])
 AT_KEYWORDS([runmisc])
 
